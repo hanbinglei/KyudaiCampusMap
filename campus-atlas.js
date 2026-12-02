@@ -560,12 +560,12 @@ function attach(layer,meta) {
     })) : null;
   const original=layer._project,flatHit=layer._containsPoint;
   layer._project=function() {
-    original.call(this);
+    if(this.gesturePreview)this._pxBounds=new L.Bounds();else original.call(this);
     this.atlasItem=null;
-    if(!camera.active || !this._rings.length || !this._pxBounds) return;
+    if(!camera.active || (!this.gesturePreview && !this._rings.length) || !this._pxBounds) return;
     const map=this._map,scale=2**(map.getZoom()-14),origin=map.getPixelOrigin();
     const at=(p,height)=>project14(p,height).multiplyBy(scale).subtract(origin);
-    const grounds=meta.x && !meta.mainRings ? this._rings.map(r=>r.map(p=>[p.x,p.y])) :
+    const grounds=!this.gesturePreview && meta.x && !meta.mainRings ? this._rings.map(r=>r.map(p=>[p.x,p.y])) :
       footprint.map((r,k)=>r.map((p,i)=>{
         const q=at(p,siteHeights[k][i]);this._pxBounds.extend(q);return [q.x,q.y];
       }));
@@ -601,7 +601,9 @@ function attach(layer,meta) {
     const detail=meta.i===Gym.id ? (camera.cityReference ? Gym.lod1 : Gym) : meta.i===HE10.id ? HE10 : pavilion || CompoundBuildings[meta.i];
     if(detail && (!camera.study || camera.study===meta.i)) {
       const verticalScale=!camera.study && meta.i===HE10.id ? (roof-floor)/(roof-baseLevel) : 1;
-      const model=detail.placement(this._map,camera.angle,camera.pitch,Boolean(camera.study),verticalScale);
+      const model=detail.placement(this._map,
+        this.gesturePreview ? Math.round(camera.angle/4)*4 : camera.angle,
+        this.gesturePreview ? Math.round(camera.pitch*32)/32 : camera.pitch,Boolean(camera.study),verticalScale);
       const anchor=base.latLngToPoint(L.latLng(detail.anchorLatLng),14);
       model.y+=(ItoTerrain.elevation(anchor.x,anchor.y)-(pavilion?.base ?? floor))*terrainLift()*scale;
       this.atlasItem.detail=detail;
@@ -724,6 +726,7 @@ const Renderer=L.Canvas.extend({
     for(const layer of layers){
       if(!extent.intersects(layer.atlasFootBounds))continue;
       const preview=Object.create(layer);
+      preview.gesturePreview=true;
       preview._project();
       if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
     }

@@ -349,6 +349,7 @@
 #camera-hint{position:absolute;left:54px;bottom:44px;width:max-content;max-width:min(250px,65vw);padding:7px 10px;border-radius:7px;background:#fffdf7;color:#384339;box-shadow:0 2px 8px #0002;font-size:12px;line-height:1.5;pointer-events:none}
 .atlas-stage{position:absolute;inset:0;transform-origin:0 0}
 .atlas-gesture{cursor:grabbing}
+.atlas-gesture .bus-marker,.atlas-gesture .bus-ring{transition:none!important}
 .atlas-gesture .bldg-canvas,.atlas-gesture .bldg-label{visibility:hidden}
 .atlas-preview{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 #atlas-mode[aria-pressed=true]{background:#405845;color:white}
@@ -430,7 +431,7 @@ window.addEventListener('error',showMapScriptError,true);
 <!-- 右下角控制簇。#ctrl 的样式一直在（是删掉旧控件时留下的），
      元素这次才补上 —— 定位按钮正好接手这个位置。 -->
 <div id="ctrl">
-  <button id="atlas-bus-demo" type="button" hidden aria-pressed="false" aria-label="昭和巴士行驶演示">🚌▷</button>
+  <button id="atlas-bus-fleet" type="button" hidden aria-label="查看公交班次">🚌</button>
   <button id="atlas-fit" type="button" aria-label="Campus overview">⛶</button>
   <button id="atlas-mode" type="button" aria-pressed="true">3D</button>
   <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true">▲</span></button>
@@ -465,6 +466,7 @@ window.addEventListener('error',showMapScriptError,true);
 <script src="terrain-grid.js"></script>
 <script src="terrain.js"></script>
 <script src="campus-atlas.js"></script>
+<script src="showa-fleet.js"></script>
 <script src="map-camera.js"></script>
 <script>
 'use strict';
@@ -1090,7 +1092,8 @@ Promise.all([
   loadData('faculty-offices').catch(() => []),
   loadData('faculty-unlocated').catch(() => []),
   loadData('bus-platforms').catch(() => null),
-]).then(([geo, ann, poi, g, rooms, fac, boundary, basemap, off, bsch, brt, bhol, lots, plans, faculty, unlocated, platforms]) => {
+  loadData('showa-trips').catch(() => null),
+]).then(([geo, ann, poi, g, rooms, fac, boundary, basemap, off, bsch, brt, bhol, lots, plans, faculty, unlocated, platforms, showa]) => {
   facultyOffices = Array.isArray(faculty) ? faculty : [];
   facultyUnlocated = Array.isArray(unlocated) ? unlocated : [];
   offices = (off && off.offices) || [];
@@ -1125,7 +1128,10 @@ Promise.all([
   if (graph) buildGraphIndex();
   renderBasemap(basemap);
   buildPlaceSearch();
+  officialShowa=showa && showaFleet(showa);
   busInit(bsch, brt, bhol, platforms);
+  const liveUrl=document.querySelector('meta[name="showa-position-feed"]')?.content;
+  if(officialShowa && liveUrl)refreshShowaPositions(liveUrl);
   buildLangSwitch();
   applyLang();
   window.removeEventListener('error',showMapScriptError,true);
@@ -1999,7 +2005,7 @@ function busInit(sch, rts, hol, platforms) {
       };
       if (Array.isArray(s.path) && s.path.length > 1) s._cum = cumOf(s.path);
     }
-  $('atlas-bus-demo').hidden=!showaDemoStop();
+  $('atlas-bus-fleet').hidden=!BUS_ANIM;
   if (BUS_ANIM) {
     drawBusNetwork(rts.routes);
     busRender();
@@ -2422,12 +2428,13 @@ function busPositions() {
   for (const day of days) {
     if (!busHolidayLast || day.iso > busHolidayLast) day.dayType = null;
   }
-  return scheduledVehicles(busRoutes.routes, busSchedule.lines, days, t.min,
+  const scheduled=scheduledVehicles(busRoutes.routes, busSchedule.lines, days, t.min,
     (stops,t)=>{
       // H5 插值供 Leaflet 使用，返回纬度、经度；共用的班次函数接收经度、纬度。
       const ll=busInterpolate(stops,t);
       return ll && [ll[1],ll[0]];
     }, busHeading, BUS_FADE_MIN);
+  return officialShowa ? scheduled.concat(officialShowa.combine(officialShowa.vehicles(days,t.min),showaFixes,days,Date.now()/1000)) : scheduled;
 }
 
 function drawBusNetwork(routes) {
@@ -2518,6 +2525,7 @@ function busFade(m, fade) {
 function updateVehicleFacing(marker,heading) {
   const sprite=marker.getElement()?.querySelector('.showa-sprite');
   if(!Number.isFinite(heading)) return;
+  marker._roadHeading=heading;
   const camera=CampusAtlas.camera;
   let screen=heading;
   if(camera.active) {
@@ -2533,7 +2541,7 @@ function updateVehicleFacing(marker,heading) {
   sprite.style.backgroundPosition=(frame*100/3)+'% center';
 }
 const SHOWA_ICON='<span class="showa-sprite" role="img" aria-label="昭和バス"></span>';
-const busText=()=>({ja:['走行デモ','時刻表上の発車','車両画像'],en:['Route demo','Scheduled departure','Vehicle artwork']})[lang]||['行驶演示','本站计划发车','车图参考'];
+const busText=()=>({ja:['キャンパス内の運行便','時刻表上の発車','車両画像'],en:['Current campus buses','Scheduled departure','Vehicle artwork']})[lang]||['校区当前公交班次','本站计划发车','车图参考'];
 const photoCredit='<a href="https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg" target="_blank" rel="noopener">F.Kana0217 · CC BY-SA 4.0</a>';
 function roadHeading(a,b) {return Math.atan2((b[0]-a[0])*MLON,(b[1]-a[1])*MLAT)*180/Math.PI;}
 // 只采用同线路、有序站名和相邻站均能对上的 OSM platform 节点。
@@ -2558,6 +2566,7 @@ function indexBusPlatforms(data,facilities,routes){
   return result;
 }
 // 逐站时刻表没有同车班次编号，仅在该站列出的发车分钟显示，不跨站配对。
+let officialShowa=null;
 let stationMinute='',stationCars=[];
 function showaDepartures() {
   const t=tokyoNow(),minute=Math.floor(t.min),key=t.iso+'/'+minute;
@@ -2583,36 +2592,40 @@ function showaDepartures() {
   }
   return stationCars;
 }
-let demoFrame=0,demoCar=null;
-function showaDemoStop(){
-  return busRoutes?.routes['gakuen-campus']?.stops.find(s=>s.name==='九大ビッグオレンジ' && s._cum?.at(-1)>0);
-}
-function stopShowaDemo() {
-  cancelAnimationFrame(demoFrame);
-  if(demoCar) demoCar.remove();
-  demoCar=null;$('atlas-bus-demo').setAttribute('aria-pressed','false');
-}
-$('atlas-bus-demo').onclick=()=>{
-  if(demoCar){stopShowaDemo();return;}
-  const st=showaDemoStop();
-  if(!st) return;
-  const pts=st.path, dist=st._cum.at(-1);
-  map.fitBounds(L.latLngBounds(pts.map(p=>[p[1],p[0]])),{padding:[85,100],maxZoom:18,animate:false});
-  demoCar=L.marker([st.lat,st.lon],{zIndexOffset:800,icon:L.divIcon({className:'bus-demo',html:SHOWA_ICON,iconSize:[36,30],iconAnchor:[18,15]})})
-    .bindTooltip(busText()[0],{permanent:true,direction:'top',offset:[0,-14]})
-    .bindPopup('昭和バス · '+busText()[0]+'<br>'+photoCredit).addTo(map);
-  $('atlas-bus-demo').setAttribute('aria-pressed','true');
-  const start=performance.now();
-  function frame(now) {
-    if(!demoCar) return;
-    const t=Math.min(1,(now-start)/18000);
-    const ll=alongPath(pts,st._cum,t),ahead=alongPath(pts,st._cum,Math.min(1,t+8/dist));
-    demoCar.setLatLng(ll);
-    if(t<1) updateVehicleFacing(demoCar,roadHeading([ll[1],ll[0]],[ahead[1],ahead[0]]));
-    if(t<1) demoFrame=requestAnimationFrame(frame);else stopShowaDemo();
+let showaFixes=[];
+async function refreshShowaPositions(url){
+  if(document.visibilityState!=='hidden'){
+    try{
+      const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(res.ok){const rows=await res.json();if(Array.isArray(rows))showaFixes=rows;}
+    }catch{/* 每次绘车都会检查定位时间；接口中断时自动回到时刻表。 */}
+    busRender();
   }
-  demoFrame=requestAnimationFrame(frame);
-};
+  setTimeout(()=>refreshShowaPositions(url),30000);
+}
+function positionLabel(bus){
+  return bus.stamp ? 'GPS · '+new Date(bus.stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST' : TB('est');
+}
+function openBusFleet(){
+  if(!busRoutes)return;
+  const bounds=L.latLngBounds([33.584,130.201],[33.609,130.239]);
+  const buses=busPositions().filter(b=>bounds.contains([b.lat,b.lon]));
+  const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。'})[lang]||'No scheduled buses on campus now.';
+  const box=document.createElement('div');
+  const head=document.createElement('strong');head.textContent=busText()[0];box.append(head);
+  if(!buses.length)box.append(document.createElement('br'),empty);
+  for(const b of buses){
+    const row=document.createElement('button');row.type='button';row.style.display='block';
+    row.textContent=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
+    row.onclick=()=>{map.closePopup();map.setView([b.lat,b.lon],18,{animate:false});busMarkers.get(b.id||b.line.id+'@'+b.dep)?.fire('click',{latlng:L.latLng(b.lat,b.lon)});};
+    box.append(row);
+  }
+  const locator=document.createElement('a');locator.href='https://www.showa-bus.jp/2022/04/25/バスロケーションシステム本格運用開始！%EF%BC%88福岡/';
+  locator.target='_blank';locator.rel='noopener';locator.textContent=({zh:'昭和巴士官方实时查询说明',ja:'昭和バスのバスロケーション案内'})[lang]||'Official live bus locator information';
+  box.append(document.createElement('br'),locator);
+  L.popup({maxHeight:240}).setLatLng(map.getCenter()).setContent(box).openOn(map);
+}
+$('atlas-bus-fleet').onclick=openBusFleet;
 function busRender() {
   if (!BUS_ANIM || !busRoutes) return;
   // 用地图实际的 minZoom 兜底：闸门永远不会高于用户能达到的最小缩放
@@ -2623,12 +2636,12 @@ function busRender() {
      稍微放宽一点边界（pad），免得车在屏幕边缘反复进出、一闪一闪。 */
   const view = map.getBounds().pad(0.25);
   const okZoom = map.getZoom() >= gate;
-  const list = okZoom ? busPositions().concat(showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
+  const list = okZoom ? busPositions().concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
 
   for (const b of list) {
-    const id = b.line.id + '@' + b.dep + (b.station?'@'+b.station:'');
+    const id = b.id || b.line.id + '@' + b.dep + (b.station?'@'+b.station:'');
     alive.add(id);
     let m = busMarkers.get(id);
     if (m) {
@@ -2639,11 +2652,12 @@ function busRender() {
       m = L.marker([b.lat, b.lon], { keyboard: false, zIndexOffset: 500, icon: L.divIcon({
         className: 'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
         html: b.line.operator==='昭和バス' ? SHOWA_ICON : '<div class="bus-ring"><i></i></div><div class="bus-dot">🚌</div>' }) });
-      m.on('click', e => L.popup().setLatLng(e.latlng).setContent(
+      m.on('click', e => {const b=m._bus;
+        L.popup().setLatLng(e.latlng).setContent(
         `<div class="popup-name">🚌 ${busEsc(busLineName(b.line))}</div>
          <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
-         <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(TB('est'))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`
-      ).openOn(map));
+         <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`
+      ).openOn(map);});
       m.addTo(busLayer);
       busMarkers.set(id, m);
       updateVehicleFacing(m,b.heading);
@@ -2653,23 +2667,25 @@ function busRender() {
       if (el) { el.style.transition = 'none'; requestAnimationFrame(() => {
         if (m.getElement()) m.getElement().style.transition = ''; }); }
     }
+    m._bus=b;
   }
   // 已经到终点或已发车太久的，从池子里摘掉
   for (const [id, m] of busMarkers) {
     if (!alive.has(id)) { busLayer.removeLayer(m); busMarkers.delete(id); }
   }
 
-  busNote(list.length > 0);
+  busNote(list.length > 0, list.some(b=>b.stamp),list.some(b=>!b.stamp));
 }
 
 /** 有车在屏幕上时的角标。plan-bus.md §2.4：这条是必须的，
     不能让人把推算出来的位置当成实时定位。 */
-function busNote(on) {
+function busNote(on,live,estimated) {
+  const note='🚌 '+[live?'GPS':'',estimated?TB('est'):''].filter(Boolean).join(' / ');
   if (!on) { if (busNoteEl) { busNoteEl.remove(); busNoteEl = null; } return; }
-  if (busNoteEl) { busNoteEl.textContent = '🚌 ' + TB('est'); return; }
+  if (busNoteEl) { busNoteEl.textContent = note; return; }
   busNoteEl = document.createElement('div');
   busNoteEl.className='bus-estimate-note';
-  busNoteEl.textContent = '🚌 ' + TB('est');
+  busNoteEl.textContent = note;
   busNoteEl.style.cssText = 'position:fixed;left:10px;bottom:34px;z-index:1100;' +
     'background:rgba(255,255,255,0.9);border-radius:8px;padding:3px 8px;' +
     'font-size:10px;color:#777;box-shadow:0 1px 6px rgba(0,0,0,0.1);pointer-events:none';
@@ -3811,8 +3827,8 @@ $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampu
 function applyLang() {
   document.documentElement.lang = lang;
   const controls=({ja:['鳥瞰表示','地図を回転'],en:['Bird’s-eye view','Rotate map']})[lang]||['鸟瞰视图','旋转地图'];
-  $('atlas-bus-demo').title='昭和バス · '+busText()[0];
-  $('atlas-bus-demo').setAttribute('aria-label',$('atlas-bus-demo').title);
+  $('atlas-bus-fleet').title='昭和バス · '+busText()[0];
+  $('atlas-bus-fleet').setAttribute('aria-label',$('atlas-bus-fleet').title);
   $('atlas-fit').title=({ja:'キャンパス全体',en:'Campus overview'})[lang]||'全校范围';
   $('atlas-fit').setAttribute('aria-label',$('atlas-fit').title);
   $('atlas-mode').title=controls[0]; $('atlas-mode').setAttribute('aria-label',controls[0]);

@@ -6,7 +6,7 @@
 
 - 在桌面用右键拖动或 Ctrl 加拖动旋转视角，在手机上用双指旋转、捏合或上下滑动。
 - 搜索 **2304** 可以查看教室所在楼层。步行导航通往楼栋附近。
-- 点公交站查看下一班与乘车侧。发车图标按时刻表显示，站牌资料不足的班次会标注「站牌待确认」。
+- 点公交站查看下一班与乘车侧。昭和巴士按官方 GTFS 的运行日、停站时间和道路轨迹显示推算位置，点 🚌 查看校区当前班次。车辆外观为昭和巴士四向示意图，站牌资料不足的班次会标注「站牌待确认」。
 - [查看 HE10 建筑模型](https://hanbinglei.github.io/KyudaiCampusMap/?model=he10) · [查看中央区连廊](https://hanbinglei.github.io/KyudaiCampusMap/?view=center12) · [查看停车区](https://hanbinglei.github.io/KyudaiCampusMap/?view=parking)
 
 ## 本地运行
@@ -14,6 +14,8 @@
 在仓库根目录运行以下命令，再打开[本地地图](http://127.0.0.1:8123/)。
 
     python -m http.server 8123 --bind 127.0.0.1
+
+静态网页及离线版用时刻表推算。若要接入车载定位，在本地安装 `gtfs-realtime-bindings`，运行 `python tools/serve_map.py` 并打开同一地址。每 30 秒读取一次官方 GTFS-RT，只有匹配九大线路班次且在 120 秒内更新的定位才标记为 GPS。运营方没有回传位置时继续显示时刻表推算。更新静态班次可下载[佐賀県公交 GTFS](http://opendata.sagabus.info/)，运行 `python tools/import_showa_trips.py 数据包.zip` 后重新生成离线版。
 
 ## 测试与离线版
 

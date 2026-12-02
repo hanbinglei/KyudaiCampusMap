@@ -10,6 +10,25 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   const delta=a=>((a+180)%360+360)%360-180;
   const enabled=()=>atlas.camera.active && !atlas.camera.study;
   let gesture=null,frame=0,blockClick=0,touchDrain=false,restoreDrag=false,hintTimer=0;
+  // 保留 Leaflet 管理的锚点、图标边距和弹窗尖角，仅给屏幕图层补偿相机变换。
+  const overlays=new Map(), screenPanes=['markerPane','shadowPane','tooltipPane','popupPane'].map(n=>map.getPane(n));
+  function track(layer){
+    if(!(layer instanceof L.Marker || layer instanceof L.DivOverlay))return;
+    for(const el of [layer.getElement(),layer._shadow]){
+      if(el && screenPanes.includes(el.parentNode) && !el.classList.contains('bldg-label'))overlays.set(el,layer);
+    }
+  }
+  map.eachLayer(track);
+  map.on('layeradd',e=>track(e.layer));
+  map.on('layerremove',({layer})=>{
+    if(layer instanceof L.Marker || layer instanceof L.DivOverlay){
+      for(const [el,owner] of overlays)if(owner===layer){el.style.translate='';overlays.delete(el);}
+    }
+  });
+  function clearOverlayTransforms(){
+    for(const pane of screenPanes)pane.style.transform='';
+    for(const el of overlays.keys())el.style.translate='';
+  }
   function indicator(angle,pitch){
     // 屏幕上的北向也受俯仰投影影响。
     const direction=Math.atan2(Math.sin(angle*rad),Math.cos(angle*rad)*pitch)/rad;
@@ -37,6 +56,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       map.getZoom()!==zoom || map.latLngToContainerPoint(g.geo).distanceTo(g.screen)>1;
     atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
     const centre=map.unproject(map.project(g.geo,zoom).add(map.getSize().divideBy(2)).subtract(g.screen),zoom);
+    clearOverlayTransforms();
     stage.style.transform='';root.classList.remove('atlas-gesture');canvas.remove();
     if(changed)map._resetView(centre,zoom,true);
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
@@ -57,16 +77,30 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       g.screen.y-b*g.baseScreen.x-d*g.baseScreen.y]);
     stage.style.transform=matrix.toString();
     root.classList.add('atlas-gesture');
+    const offset=map.layerPointToContainerPoint([0,0]),inverse=matrix.inverse();
+    const counter=new DOMMatrix().translate(-offset.x,-offset.y).multiply(inverse).translate(offset.x,offset.y);
+    for(const pane of screenPanes){pane.style.transformOrigin='0 0';pane.style.transform=counter.toString();}
+    const anchors=[];
+    for(const [el,layer] of overlays){
+      const ll=layer.getLatLng();
+      if(ll)anchors.push([el,layer,ll,map.latLngToContainerPoint(ll)]);
+    }
     if(renderer._container){
       if(!canvas.isConnected)renderer._container.before(canvas);
       if(canvas.width!==size.x)canvas.width=size.x;
       if(canvas.height!==size.y)canvas.height=size.y;
-      const offset=map.layerPointToContainerPoint([0,0]);
-      canvas.style.transform='translate('+(-offset.x)+'px,'+(-offset.y)+'px) '+matrix.inverse().toString();
+
+      canvas.style.transform='translate('+(-offset.x)+'px,'+(-offset.y)+'px) '+inverse.toString();
       ctx.clearRect(0,0,size.x,size.y);
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
+        const anchor=map.project(g.geo,map.getZoom());
+        for(const [el,layer,ll,basePoint] of anchors){
+          const target=map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
+          el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
+          if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
+        }
         renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
