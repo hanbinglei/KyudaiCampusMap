@@ -24,7 +24,7 @@ const ItoTerrain=(()=>{
         }
         const step=2*scale, stride=8;
         const mip=mips[Math.max(0,Math.min(mips.length-1,Math.floor(Math.log2(step*4))))];
-        const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size),dest=img.data;
+        const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size),dest=new Uint32Array(img.data.buffer);
         function line(row){
           const points=[];
           for(let col=0;col<=size;col+=stride)points.push(atlas.groundXY(left+(col+.5)*step,top+(row+.5)*step));
@@ -39,12 +39,11 @@ const ItoTerrain=(()=>{
               const t=j/stride;
               let u=a.x+(c.x-a.x)*t,v=a.y+(c.y-a.y)*t;
               const du=(b.x+(d.x-b.x)*t-u)/stride,dv=(b.y+(d.y-b.y)*t-v)/stride;
-              let pos=((row+j)*size+col)*4;
-              for(let i=0;i<stride;i++,pos+=4,u+=du,v+=dv){
+              let pos=(row+j)*size+col;
+              for(let i=0;i<stride;i++,pos++,u+=du,v+=dv){
                 const tx=Math.floor((u-x)*mip.scale),ty=Math.floor((v-y)*mip.scale);
                 if(tx<0 || ty<0 || tx>=mip.w || ty>=mip.h)continue;
-                const q=(ty*mip.w+tx)*4;
-                dest[pos]=mip.rgba[q];dest[pos+1]=mip.rgba[q+1];dest[pos+2]=mip.rgba[q+2];dest[pos+3]=255;
+                dest[pos]=mip.rgba[ty*mip.w+tx];
               }
             }
           }
@@ -61,7 +60,10 @@ const ItoTerrain=(()=>{
         const canvas=document.createElement('canvas');
         canvas.width=Math.ceil(texture.width/2**i);canvas.height=Math.ceil(texture.height/2**i);
         const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0,canvas.width,canvas.height);
-        mips.push({w:canvas.width,h:canvas.height,scale:4/2**i,rgba:ctx.getImageData(0,0,canvas.width,canvas.height).data});source=canvas;
+        // 读取时统一不透明度，重投影时直接复制整像素。
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        for(let j=3;j<pixels.length;j+=4)pixels[j]=255;
+        mips.push({w:canvas.width,h:canvas.height,scale:4/2**i,rgba:new Uint32Array(pixels.buffer)});source=canvas;
       }
       map.getContainer().classList.add('terrain-ready');tiles.redraw();
     }

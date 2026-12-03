@@ -41,12 +41,13 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     if(compass.hidden)hint.hidden=true;
   }
   function point(e){
-    const r=root.getBoundingClientRect();return L.point(e.clientX-r.left,e.clientY-r.top);
+    const r=gesture?.rect || root.getBoundingClientRect();return L.point(e.clientX-r.left,e.clientY-r.top);
   }
+  map.on('resize',()=>{if(gesture)gesture.rect=root.getBoundingClientRect();});
   function begin(kind,p){
     map.stop();clearHover();hint.hidden=true;
     const angle=atlas.camera.angle,pitch=atlas.camera.pitch,z=map.getZoom();
-    gesture={kind,start:p,screen:p,geo:map.containerPointToLatLng(p),angle,pitch,z,
+    gesture={kind,rect:root.getBoundingClientRect(),start:p,screen:p,geo:map.containerPointToLatLng(p),angle,pitch,z,
       startAngle:angle,startPitch:pitch,startZoom:z,baseAngle:angle,basePitch:pitch,
       baseScreen:p,layers:getBuildings(),moved:false};
   }
@@ -82,8 +83,10 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const g=gesture;if(!g || !g.moved)return;
     let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
     // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
-    if(Math.abs(turn)>.64 || k>2.2 || k<.82 || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
-      commit(g,false,k<.82 ? Math.floor(g.z) : Math.round(g.z));
+    // 默认画布两侧各有 10% 余量，缩到 1/1.2 之前直接切到下一级缓存。
+    const shrinking=k<.85;
+    if(Math.abs(turn)>.64 || k>2.2 || shrinking || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
+      commit(g,false,shrinking ? Math.floor(g.z) : Math.round(g.z));
       k=2**(g.z-map.getZoom());turn=0;
     }
     const co=Math.cos(turn),si=Math.sin(turn),p=g.pitch,base=g.basePitch;

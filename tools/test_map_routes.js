@@ -119,11 +119,12 @@ function campusRoutes(){
   const ctx=init(require('../data/route-graph.json'));
   const read=file=>fs.readFileSync(path.join(mapDir,file),'utf8');
   ctx.features=JSON.parse(read('data/osm-buildings.geojson')).features;
+  ctx.places=JSON.parse(read('data/facilities.json'));
   const atlas=read('campus-atlas.js');
   vm.runInContext(read('campus-levels.js')+'\n'+
-    atlas.slice(atlas.indexOf('const bridgeProfiles='),atlas.indexOf('function isBridgePath('))+
+    atlas.slice(atlas.indexOf('const bridgeDeck='),atlas.indexOf('function isBridgePath('))+
     html.slice(html.indexOf('function centroidOf('),html.indexOf('let classroomPlans ='))+
-    ';indoorNetwork=buildWalkways(features,bridgeProfiles,centroidOf);',ctx);
+    ';indoorNetwork=buildWalkways(features,bridgeProfiles,centroidOf,places);',ctx);
   const point=id=>ctx.centroidOf(ctx.features.find(f=>Number(f.properties.id)===id));
   return {ctx,point};
 }
@@ -155,6 +156,26 @@ test('连续过桥保留顺序，室外更短时默认不走桥',()=>{
   assert.equal(bridge.dist,r.alternative);
   assert.deepEqual(Array.from(bridge.bridges),['1388121576','1388121668','1388121573','1388121449']);
   assert.deepEqual(Array.from(ctx.routeBetween(point(329404792),a).bridges),['1388121673','1388121576']);
+});
+
+test('West 1 与 West 2 连桥双向经过同一折角，整座桥只提示一次',()=>{
+  const {ctx,point}=campusRoutes();
+  const a=point(10012235450),b=point(10019151271);
+  const r=ctx.routeBetween(a,b,'bridge'),back=ctx.routeBetween(b,a,'bridge');
+  assert.deepEqual(Array.from(r.bridges),['west12']);
+  assert.equal(r.spans[0].length,3);
+  assert.deepEqual(back.spans[0],r.spans[0].slice().reverse());
+  assert.ok(Math.abs(r.dist-back.dist)<.001);
+  assert.ok(r.dist>ctx.routeDistance(a,b));
+});
+
+test('室内目录按所属楼栋接入，楼外近点和同楼设施不产生过桥提示',()=>{
+  const {ctx,point}=campusRoutes();
+  const location=id=>{const f=ctx.places.find(f=>f.id===id);return [f.lon,f.lat];};
+  const a=location('indoor-salc'),b=location('w166556363');
+  assert.deepEqual(Array.from(ctx.routeBetween(a,b,'bridge').bridges),['1388121576','1388121668']);
+  assert.equal(ctx.walkwayRoute(a,point(165694547)),null);
+  assert.equal(ctx.walkwayRoute([a[0]+.000001,a[1]],b),null);
 });
 
 const fleetContext=vm.createContext({roadHeading:(a,b)=>Math.atan2((b[0]-a[0])*.833,b[1]-a[1])*180/Math.PI});

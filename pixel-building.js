@@ -35,13 +35,35 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       if(Math.abs(det)<.001)return;
       const x0=Math.floor(Math.min(a[0],b[0],c[0])),x1=Math.ceil(Math.max(a[0],b[0],c[0]));
       const y0=Math.floor(Math.min(a[1],b[1],c[1])),y1=Math.ceil(Math.max(a[1],b[1],c[1]));
-      for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
-        const vx=x+.5-a[0],vy=y+.5-a[1],u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
-        if(u<0 || v<0 || u+v>1.00001)continue;
-        const pos=(y-minY)*width+x-minX,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
-        if(z<zbuf[pos]-.00001)continue;
-        zbuf[pos]=z;const i=pos*4;
-        pixels.data[i]=color>>16;pixels.data[i+1]=(color>>8)&255;pixels.data[i+2]=color&255;pixels.data[i+3]=255;
+      // 斜向檐口、窗框等细长三角形的外接矩形大多为空。逐行收紧扫描范围，
+      // 仍由原有重心坐标和深度判断决定像素归属，保留共边容差。
+      const clip=x1-x0>20 && (x1-x0)*(y1-y0)>Math.max(256,Math.abs(det)*2);
+      let top=a,mid=b,last=c;
+      if(clip){
+        mid=[a[0]+dx*1.00001,a[1]+dy*1.00001];
+        last=[a[0]+ex*1.00001,a[1]+ey*1.00001];
+        if(top[1]>mid[1]){const p=top;top=mid;mid=p;}
+        if(mid[1]>last[1]){const p=mid;mid=last;last=p;}
+        if(top[1]>mid[1]){const p=top;top=mid;mid=p;}
+      }
+      for(let y=y0;y<y1;y++){
+        const row=y+.5,vy=row-a[1];
+        let left=x0,right=x1;
+        if(clip && row>top[1] && row<last[1]){
+          const p=row<mid[1]?top:mid,q=row<mid[1]?mid:last;
+          const s=top[0]+(row-top[1])*(last[0]-top[0])/(last[1]-top[1]);
+          const t=p[0]+(row-p[1])*(q[0]-p[0])/(q[1]-p[1]);
+          left=Math.max(left,Math.floor(Math.min(s,t))-1);
+          right=Math.min(right,Math.ceil(Math.max(s,t))+1);
+        }
+        for(let x=left;x<right;x++){
+          const vx=x+.5-a[0],u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
+          if(u<0 || v<0 || u+v>1.00001)continue;
+          const pos=(y-minY)*width+x-minX,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+          if(z<zbuf[pos]-.00001)continue;
+          zbuf[pos]=z;const i=pos*4;
+          pixels.data[i]=color>>16;pixels.data[i+1]=(color>>8)&255;pixels.data[i+2]=color&255;pixels.data[i+3]=255;
+        }
       }
     }
     for(const {p,colour} of projected){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}

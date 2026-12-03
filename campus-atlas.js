@@ -210,19 +210,33 @@ function building(ctx,item,fast,catColor,texture,pitch) {
   const profile=b.x ? null : CampusFacades[b.i];
   const colors=isLibrary ? library : styles[b.x?'outside':b.cat] || styles.other;
   const baseRoof=profile?.motif ? profile.wall : colors[0];
+  // 校外远景小楼的墙面合批，仍按原始轮廓和每个角点的地面高度绘制。
+  if(fast && b.x && item.width<36 && !item.holes.length && !item.contacts){
+    ctx.beginPath();
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[j],c=ring[i];
+      if((c[0]-a[0])*item.sign<=0)continue;
+      ctx.moveTo(a[0],a[1]-h);ctx.lineTo(c[0],c[1]-h);
+      ctx.lineTo(c[0],Math.max(c[1]-h,item.ground[i][1]));
+      ctx.lineTo(a[0],Math.max(a[1]-h,item.ground[j][1]));ctx.closePath();
+    }
+    ctx.fillStyle=colors[1];ctx.fill();
+    roofPath(ctx,item,h);ctx.fillStyle=baseRoof;ctx.fill();
+    return;
+  }
   const side=(r,ground,sign,contacts)=>{
     let travelled=0;
     for(let i=0,j=r.length-1;i<r.length;j=i++) {
       // 朝向观察者的边：外环和中庭的可见面相反。
       const dx=r[i][0]-r[j][0], dy=r[i][1]-r[j][1];
-      const length=fast ? 0 : Math.hypot(dx,dy/pitch);
+      const length=fast || !profile?.motif ? 0 : Math.hypot(dx,dy/pitch);
       if(dx*sign>0) {
         const axis=item.axis, along=Math.abs(dx*axis[0]+dy/pitch*axis[1])>length*.76;
         const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i]);
-        if(fast){
+        if(fast || !profile?.motif){
           poly(ctx,surface,profile?.wall || (dx*dy>0 ? colors[2] : colors[1]));
           // 远景转动时把密集窗格合成窗带，仍按坡地截断，避免逐墙裁切纹理。
-          if(profile?.rows && h>=4 && Math.abs(dx)>1.5){
+          if(profile?.motif && profile.rows && h>=4 && Math.abs(dx)>1.5){
             let visible=Math.min(h,h+ground[j][1]-r[j][1],h+ground[i][1]-r[i][1]);
             for(const [,y,f] of contacts?.[i] || [])visible=Math.min(visible,h+y-r[j][1]-dy*f);
             const step=h/Math.min(profile.rows,Math.floor(h/3));
@@ -412,6 +426,10 @@ const bridgeDeck=(CampusLevels[10012235450][2]+8*(CampusLevels[10012235450][3]-C
   +CampusLevels[10019151271][2]+6*(CampusLevels[10019151271][3]-CampusLevels[10019151271][2])/11)/2;
 // 桥面标高为估算值（米）。端点来自步道与建筑共用的 OSM 节点。
 const bridgeProfiles={
+  // 西区连桥属于 West 1 的原始轮廓，导航和桥面高亮共用折线。
+  west12:{walk:[10012235450,10019151271],level:'West 1 · 9F / West 2 · 7F',deck:bridgeDeck,
+    ends:[[130.2197269,33.5964549],[130.2191818,33.5962709]],bend:[130.219177,33.596437],
+    name_zh:'西1－2号馆连桥',name_ja:'ウエスト1・2号館連絡橋',name_en:'West 1–2 walkway'},
   // 中央区三跨均有独立的 PLATEAU 屋面。1－2 号馆按校方 30 m 通行层，
   // Big Sand 东侧沿用同层估算，西侧参考 West 1 号馆底标高。桥面宽度为示意。
   1388121576:{walk:[165694547,165694554],level:'3F',deck:30,cover:CampusLevels[1388121576][3]-30,deckWidth:4.5,
@@ -537,6 +555,8 @@ function attach(layer,meta) {
   }
   const pavilion=TimberPavilions.get(meta.i,vertices);
   const footprint=geographicRings.map(r=>r.map(ll=>base.latLngToPoint(ll,14)));
+  // 正交旋转和正俯仰比例不会翻转轮廓。以首点为原点计算，保留狭窄内院的方向。
+  const signs=footprint.map(r=>Math.sign(area(r.map(p=>[p.x-r[0].x,p.y-r[0].y]))));
   layer.atlasFootBounds=L.bounds(footprint[0]);
   const approach=footprint[0].map((p,i)=>{
     const ll=vertices[i];
@@ -546,7 +566,8 @@ function attach(layer,meta) {
   const heights=[...approach].sort((a,b)=>a-b);
   const survey=CampusFacades[meta.i],parts=CampusParts[meta.i];
   // 图书馆西侧临低地，屋顶是可步行平台。邻接讲堂与屋顶广场的 DEM 高程约为 41 m。
-  const span=meta.bridge ? {deck:bridgeDeck} : bridgeProfiles[meta.i];
+  const spanId=meta.bridge ? 'west12' : meta.i;
+  const span=bridgeProfiles[spanId];
   const city=CampusLevels[meta.i],type=layer.feature.properties.building;
   const platform=deckOccupants.has(meta.i),librarySite=meta.i===deckId;
   const ordinary=!span && !librarySite && !meta.x && !['stone','lawn','chamber'].includes(survey?.motif);
@@ -607,32 +628,42 @@ function attach(layer,meta) {
     flatUpdate.call(this);
   };
   layer.projectBuilding=function() {
-    this._pxBounds=new L.Bounds();
     const map=this._map,scale=2**(map.getZoom()-14),origin=map.getPixelOrigin();
     const at=(p,height)=>project14(p,height).multiplyBy(scale).subtract(origin);
     const lift=terrainLift()*scale;
-    const rings=footprint.map(r=>r.map(p=>{
-      const q=at(p,floor);
-      return [q.x,q.y];
-    }));
-    const grounds=rings.map((r,k)=>r.map(([x,y],i)=>{
-      const groundY=y+(floor-siteHeights[k][i])*lift;
-      const ground=meta.x && !this.gesturePreview ? [Math.round(x),Math.round(groundY)] : [x,groundY];
-      this._pxBounds.extend(ground);
-      return ground;
-    }));
+    // 每栋只换算一次投影原点。沿环投影时同步统计楼体和坡脚范围，避免每个顶点生成临时 Leaflet 对象。
+    const ox=origin14.x*scale-origin.x,oy=origin14.y*scale-origin.y-(floor-ItoTerrain.datum)*lift;
+    const snap=meta.x && !this.gesturePreview;
+    const box={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
+    const grounds=[];
+    let low=Infinity,high=-Infinity;
+    const rings=footprint.map((r,k)=>{
+      const ground=grounds[k]=[];
+      return r.map((p,i)=>{
+        const u=p.x-origin14.x,v=p.y-origin14.y;
+        const x=ox+(u*cos-v*sin)*scale,y=oy+(u*sin+v*cos)*camera.pitch*scale;
+        const gy=y+(floor-siteHeights[k][i])*lift;
+        ground.push(snap ? [Math.round(x),Math.round(gy)] : [x,gy]);
+        low=Math.min(low,gy);high=Math.max(high,gy);
+        if(k===0){
+          box.x0=Math.min(box.x0,x);box.x1=Math.max(box.x1,x);
+          box.y0=Math.min(box.y0,y);box.y1=Math.max(box.y1,y);
+        }
+        return [x,y];
+      });
+    });
+    const h=(roof-floor)*scale*Math.sqrt(1-camera.pitch**2)/ItoTerrain.metres;
+    const bb=this._pxBounds=L.bounds([snap?Math.floor(box.x0):box.x0,Math.min(box.y0-h-2,Math.floor(low))],
+      [snap?Math.ceil(box.x1):box.x1,Math.max(box.y1+2,Math.ceil(high))]);
     const contacts=breaks?.map(r=>r.map(edge=>edge?.map(({p,z,f})=>{
       const q=at(p,z);this._pxBounds.extend(q);return [q.x,q.y,f];
     })));
     const ring=rings[0];
-    const bb=this._pxBounds,h=(roof-floor)*scale*Math.sqrt(1-camera.pitch**2)/ItoTerrain.metres;
-    const xy=L.bounds(ring);
-    const box={x0:xy.min.x,y0:xy.min.y,x1:xy.max.x,y1:xy.max.y};
-    bb.extend([box.x0,box.y0-h-2]);bb.extend([box.x1,box.y1+2]);
-    const sign=-Math.sign(area(ring));
+
+    const sign=-signs[0];
     const holes=rings.slice(1).map((r,i)=>{
       // 天井朝内，正面判定与相同绕向的外墙相反。绘图和拾取共用此符号。
-      const wallSign=Math.sign(area(r));
+      const wallSign=signs[i+1];
       return {ring:r,ground:grounds[i+1],contacts:contacts?.[i+1],reverse:wallSign===-sign,wallSign};
     });
     this.atlasItem={b:meta,ring,ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
@@ -643,7 +674,9 @@ function attach(layer,meta) {
       const mesh=span ? (this.atlasItem.bridgeMesh=bridgeMesh(this.atlasItem,span,scale,at))
         : (this.atlasItem.canopy=canopyMesh(this.atlasItem,scale));
       if(span?.walk){
-        this.atlasItem.walkLine=span.ends.map(([lon,lat])=>{
+        this.atlasItem.spanId=spanId;
+        const line=span.bend ? [span.ends[0],span.bend,span.ends[1]] : span.ends;
+        this.atlasItem.walkLine=line.map(([lon,lat])=>{
           const q=at(base.latLngToPoint(L.latLng(lat,lon),14),span.deck+(span.cover||0));
           return [q.x,q.y];
         });
@@ -946,9 +979,10 @@ const Renderer=L.Canvas.extend({
     }
     if(t.bridgeMesh || t.canopy){
       drawBridge(ctx,t.bridgeMesh || t.canopy);
-      if(t.walkLine && this.routeBridges?.has(t.b.i)){
+      if(t.walkLine && this.routeBridges?.has(t.spanId)){
         ctx.save();
-        ctx.beginPath();ctx.moveTo(...t.walkLine[0]);ctx.lineTo(...t.walkLine[1]);
+        ctx.beginPath();ctx.moveTo(...t.walkLine[0]);
+        for(let i=1;i<t.walkLine.length;i++)ctx.lineTo(...t.walkLine[i]);
         ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();
         ctx.strokeStyle='#8b1f41';ctx.lineWidth=5;ctx.stroke();
         ctx.restore();

@@ -1132,7 +1132,7 @@ Promise.all([
     locateFromUrl();
   }
   if(graph){
-    indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf);
+    indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf,facilities);
     buildGraphIndex();
   }
   renderBasemap(basemap);
@@ -1402,7 +1402,7 @@ function renderBuildings() {
       layer.on('click', e => {
         if (!n) return;
         if (!CampusAtlas.camera.active && !offCampus.has(id)) showHalo(layer, feature);
-        openFeaturePopup(e.latlng, n, id, centroidOf(feature));
+        openFeaturePopup(e.latlng, n, id, centroidOf(feature===bridge ? west : feature));
       });
     }
   }).addTo(map);
@@ -2040,13 +2040,15 @@ function busInit(sch, rts, hol, platforms) {
     const busFreeze = () => map.getContainer().classList.add('bus-frozen');
     const busThaw = () => {
       const c = map.getContainer();
-        busRender();                                    // 先按新视野把车摆好
+      busRender();
       busMarkers.forEach(m => m.update());            // 逼 Leaflet 落实新像素位
-      void c.offsetWidth;                             // ② 强制回流
+      // 手势期间已有 CSS 禁用过渡，中途校准无需同步刷新整个地图布局。
+      if(!buildingRenderer.previewing && busMarkers.size)void c.offsetWidth;
       c.classList.remove('bus-frozen');
     };
     map.on('movestart zoomstart', busFreeze);
-    map.on('moveend zoomend', busThaw);               // 取代原来的 moveend→busRender
+    // Leaflet 缩放结束也会发 moveend，只在此时同步一次车辆。
+    map.on('moveend', busThaw);
   }
 }
 
@@ -2955,7 +2957,7 @@ function nearestEdgePoint(lon, lat) {
 }
 // 连廊桥头属于建筑的通行层。即使经纬度重合，也不能从桥跨中部接入地面步道。
 let indoorNetwork=null;
-function buildWalkways(features,profiles,centerOf){
+function buildWalkways(features,profiles,centerOf,places=[]){
   const nodes=[],adj=[],doors=new Map(),starts=new Map(),links=new Map();
   const add=p=>{adj.push([]);return nodes.push(p)-1;};
   function connect(i,j){
@@ -2972,16 +2974,30 @@ function buildWalkways(features,profiles,centerOf){
       group.push(index);
       return index;
     });
-    connect(pair[0],pair[1]);
-    links.set(pair.join('/'),id);
-    links.set(pair.slice().reverse().join('/'),id);
+    if(profile.bend)pair.splice(1,0,add(profile.bend));
+    for(let k=1;k<pair.length;k++){
+      const a=pair[k-1],b=pair[k];
+      connect(a,b);
+      links.set(a+'/'+b,id);
+      links.set(b+'/'+a,id);
+    }
+  }
+  function register(point,group){
+    const key=point.join(',');
+    if(starts.has(key))return;
+    const index=add(point);
+    starts.set(key,index);
+    for(const door of group)connect(index,door);
   }
   for(const f of features){
     const group=doors.get(Number(f.properties.id));
-    if(!group)continue;
-    const point=centerOf(f),index=add(point);
-    starts.set(point.join(','),index);
-    for(const door of group)connect(index,door);
+    if(group)register(centerOf(f),group);
+  }
+  // 只给目录明确标注楼栋的室内设施接入桥头，保留设施原坐标。
+  for(const place of places){
+    const group=doors.get(Number(place.building));
+    if(group && place.position_precision==='building' && Number.isFinite(place.lon) && Number.isFinite(place.lat))
+      register([place.lon,place.lat],group);
   }
   return {nodes,adj,starts,links};
 }
@@ -3002,10 +3018,13 @@ function walkwayRoute(from,to){
     const a=path[i-1],b=path[i],d=routeDistance(nodes[a],nodes[b]);
     const id=links.get(a+'/'+b);
     dist+=d;
-    if(id){bridges.push(id);spans.push([lls[i-1],lls[i]]);}
+    if(id){
+      if(bridges.at(-1)===id)spans.at(-1).push(lls[i]);
+      else{bridges.push(id);spans.push([lls[i-1],lls[i]]);}
+    }
     else{connector+=d;inside.push([lls[i-1],lls[i]]);}
   }
-  return {lls,dist,connector,bridges,spans,inside};
+  return bridges.length ? {lls,dist,connector,bridges,spans,inside} : null;
 }
 function routeBetween(from,to,preference='shorter'){
   const outside=outdoorRoute(from,to);
@@ -3285,8 +3304,8 @@ function markWalkways(ids){
   if(!previous?.size && !ids?.length)return;
   buildingRenderer.routeBridges=new Set(ids);
   buildingLayer.eachLayer(layer=>{
-    const id=layer.atlasBuilding.i;
-    if(layer.atlasItem && (previous?.has(id)||buildingRenderer.routeBridges.has(id))){
+    const id=layer.atlasItem?.spanId;
+    if(id && (previous?.has(id)||buildingRenderer.routeBridges.has(id))){
       buildingRenderer._requestRedraw(layer);
     }
   });
