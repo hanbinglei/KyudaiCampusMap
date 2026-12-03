@@ -183,6 +183,48 @@ vm.runInContext(fs.readFileSync(path.join(mapDir,'showa-fleet.js'),'utf8'),fleet
 const officialFeed=require('../data/showa-trips.json');
 const fleet=fleetContext.showaFleet(officialFeed);
 const workday=[{iso:'2026-12-03',shift:0}];
+
+test('同刻多站按里程连续行驶，保留停站、首发和末到时间',()=>{
+  const original=[0,0,0,0,60,65,90,90,90,90,120,120];
+  const timeline=fleetContext.showaMotionTimes(original,[0,1,3,4,6,8]);
+  assert.deepEqual(Array.from(timeline),[0,0,20,20,60,65,76,76,98,98,120,120]);
+  assert.equal(original[2],0);
+});
+
+test('全量昭和班次相邻异地站有正行驶时间，原表不变',()=>{
+  let ties=0;
+  for(const [id,,pattern,,,times] of officialFeed.trips){
+    const [shape,places]=officialFeed.patterns[pattern],points=officialFeed.shapes[shape];
+    const cum=[0];
+    for(let i=1;i<points.length;i++)cum.push(cum[i-1]+Math.hypot(
+      (points[i][0]-points[i-1][0])*92732,(points[i][1]-points[i-1][1])*111320));
+    const distances=places.map(p=>{
+      const i=Math.floor(p);
+      return cum[i]+(p-i)*((cum[i+1]??cum[i])-cum[i]);
+    });
+    const original=times.slice(),motion=fleetContext.showaMotionTimes(times,distances);
+    assert.deepEqual(times,original);
+    assert.equal(motion[1],times[1]);
+    assert.equal(motion.at(-2),times.at(-2));
+    for(let i=2;i<times.length;i+=2){
+      if(distances[i/2]>distances[i/2-1]){
+        if(times[i]===times[i-1])ties++;
+        assert.ok(motion[i]>motion[i-1],id);
+      }
+      if(times[i]<times[i+1])assert.deepEqual(motion.slice(i,i+2),times.slice(i,i+2));
+    }
+  }
+  assert.ok(ties>0);
+});
+
+test('07:03 班次跨过 07:17 同刻站时不瞬移，逐帧位置与重查一致',()=>{
+  const at=m=>fleet.vehicles(workday,m).find(v=>v.tripId==='3_平日_07時03分_系統32430');
+  const bus=at(436+59/60),a=bus.sample(.98),b=bus.sample(1.02);
+  assert.ok(Math.hypot((a.lon-b.lon)*92732,(a.lat-b.lat)*111320)<1);
+  const again=at(437+.02/60);
+  assert.ok(Math.hypot(again.lon-b.lon,again.lat-b.lat)<1e-10);
+  assert.equal(bus.sample(3600),null);
+});
 test('昭和官方班次沿真实轨迹前进，停车时段、班次日期、停运时段正确',()=>{
   const id='3_平日_07時03分_系統32430';
   const at=(day,min)=>fleet.vehicles(day,min).find(v=>v.tripId===id);

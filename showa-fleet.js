@@ -1,5 +1,28 @@
 /* 昭和巴士 GTFS。轨迹坐标为 [经度,纬度]，时刻以运行日零点后的秒表示。 */
+// 相邻站同一分钟时，沿轨迹里程重分配两侧锚点之间的行驶时间。
+// 只供动画用；真实停站、首发和末到时间都是固定锚点。
+function showaMotionTimes(times,distances){
+  const result=times.slice(),last=distances.length-1;
+  const flexible=i=>i>0 && i<last && times[2*i]===times[2*i+1] &&
+    (times[2*i]===times[2*i-1] || times[2*i+1]===times[2*i+2]);
+  let a=0;
+  while(a<last){
+    let b=a+1;
+    while(flexible(b))b++;
+    const from=times[2*a+1],duration=times[2*b]-from;
+    const length=distances[b]-distances[a];
+    if(length>0 && duration>0){
+      for(let j=a+1;j<b;j++){
+        const t=from+duration*(distances[j]-distances[a])/length;
+        result[2*j]=result[2*j+1]=t;
+      }
+    }
+    a=b;
+  }
+  return result;
+}
 function showaFleet(feed) {
+  const motion=new WeakMap();
   const lengths=new Map(), days=new Map();
   function active(date) {
     if(days.has(date))return days.get(date);
@@ -36,15 +59,26 @@ function showaFleet(feed) {
           lengths.set(shape,cum);
         }
         const cum=lengths.get(shape);
-        let i=1;
-        while(i<places.length-1 && now>=times[i*2+1])i++;
-        const start=distanceAt(cum,places[i-1]),end=distanceAt(cum,places[i]);
-        const from=times[i*2-1],to=times[i*2];
-        const d=start+(end-start)*Math.min(1,(now-from)/Math.max(1,to-from));
-        const [lon,lat]=pointAt(points,cum,d);
-        const a=pointAt(points,cum,Math.max(0,d-6)),b=pointAt(points,cum,Math.min(cum.at(-1),d+6));
+        if(!motion.has(times)){
+          const distances=places.map(p=>distanceAt(cum,p));
+          motion.set(times,{distances,timeline:showaMotionTimes(times,distances)});
+        }
+        const {distances,timeline}=motion.get(times);
+        // 每秒筛选班次，动画帧只对可见车辆按线路里程采样。跨站与停站共用同一时间轴。
+        const sample=elapsed=>{
+          const time=now+elapsed;
+          if(time>=times.at(-1))return null;
+          let i=1;
+          while(i<places.length-1 && time>=timeline[i*2+1])i++;
+          const start=distances[i-1],end=distances[i];
+          const from=timeline[i*2-1],to=timeline[i*2];
+          const d=start+(end-start)*Math.min(1,Math.max(0,time-from)/Math.max(.001,to-from));
+          const [lon,lat]=pointAt(points,cum,d);
+          const a=pointAt(points,cum,Math.max(0,d-6)),b=pointAt(points,cum,Math.min(cum.at(-1),d+6));
+          return {lon,lat,heading:roadHeading(a,b)};
+        };
         result.push({id:iso+'/'+tripId,tripId,line:{id:shape,operator:'昭和バス',name_ja:name,direction:head},
-          dep:times[1]/60+shift,lon,lat,heading:roadHeading(a,b),fade:1});
+          dep:times[1]/60+shift,...sample(0),sample,fade:1});
       }
     }
     return result;

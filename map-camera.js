@@ -52,7 +52,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       baseScreen:p,layers:getBuildings(),moved:false};
   }
   function commit(g,final,level=Math.round(g.z)){
-    g.zoomImage=null;
+    g.zoomImage=null;g.view=null;
     const zoom=clamp(level,map.getMinZoom(),map.getMaxZoom());
     const wasPreview=renderer.previewing;
     const changed=Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
@@ -101,7 +101,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const anchors=[];
     for(const [el,layer] of overlays){
       const ll=layer.getLatLng();
-      if(ll)anchors.push([el,layer,ll,map.latLngToContainerPoint(ll)]);
+      if(ll)anchors.push([el,layer,ll,layer._bus ? map.layerPointToContainerPoint(L.DomUtil.getPosition(el)) : map.latLngToContainerPoint(ll)]);
     }
     if(renderer._container){
       // 视角固定时整幅画面只做等比缩放和平移。缓冲区覆盖当前视野即可直接复用。
@@ -136,6 +136,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
+        g.view={angle:g.angle,pitch:g.pitch,screen:g.screen,anchor,k};
         for(const [el,layer,ll,basePoint] of anchors){
           const target=map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
@@ -309,5 +310,18 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     let show=true;try{show=!sessionStorage.getItem('ito-camera-hint');sessionStorage.setItem('ito-camera-hint','1');}catch{}
     hint.hidden=!show || !enabled();hintTimer=setTimeout(()=>{hint.hidden=true;},6500);
   }
-  sync();return {sync,setLanguage,finish};
+  // 两次相机事件之间车辆仍在移动，沿用上一帧已显示的视角补偿位置。
+  function alignVehicle(marker,heading){
+    const view=gesture?.view;
+    if(!view){updateVehicleFacing(marker,heading);return;}
+    const el=marker.getElement(),base=map.layerPointToContainerPoint(L.DomUtil.getPosition(el));
+    const {angle,pitch}=atlas.camera;
+    try{
+      atlas.setAngle(view.angle);atlas.camera.pitch=view.pitch;
+      const target=map.project(marker.getLatLng()).subtract(view.anchor).multiplyBy(view.k).add(view.screen);
+      el.style.translate=(target.x-base.x)+'px '+(target.y-base.y)+'px';
+      updateVehicleFacing(marker,heading);
+    }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
+  }
+  sync();return {sync,setLanguage,finish,alignVehicle};
 }

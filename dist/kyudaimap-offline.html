@@ -121,11 +121,7 @@
   .result-item .r-tag-away { background: #eee; color: #888; }
   .result-item-off { opacity: .62; }
   /* 模糊兜底的结果必须显式标注，否则会被当成精确答案 */
-  /* 行驶中的巴士。
-     过渡时长与 BUS_TICK_MS 一致：每秒给一个新位置，浏览器把这一秒补满，
-     视觉上就是连续移动而不是每秒一跳。linear 而非 ease —— 巴士是匀速的，
-     用缓动会让它每秒起步一次、到点一停，比跳格还怪。
-     ⚠️ Leaflet 用 transform 定位 marker，所以过渡的是 transform，不是 left/top。 */
+  /* 车辆坐标由帧时钟控制，不能给 Leaflet 的地图定位叠加位移过渡。 */
   /* ⚠️ 千万不要在这里写 position: relative。
      Leaflet 的 .leaflet-marker-icon 是 position:absolute，写 relative 会把它
      覆盖掉，marker 于是回到正常文档流里一个叠一个往下排 —— 第 N 辆车比正确
@@ -133,17 +129,7 @@
      实测同屏 7 辆时最后一辆偏 90px，而且缩放/平移会改变视野内的车辆集合，
      于是一动全体跳位，看着就是「车飘出道路」（2026-08-17 用户反馈）。
      内部的 .bus-ring / .bus-dot 用不着它 —— absolute 本身就是包含块。 */
-  /* opacity 也走过渡：退场淡出是每秒一步算出来的，不补间就是一格一格地跳。
-     （.bus-frozen 会把它一起关掉 —— 地图平移那一瞬间不淡出，看不出来。） */
-  .bus-marker { transition: transform 1s linear, opacity 1s linear; }
-  /* ⚠️ 缩放/平移期间必须把过渡关掉。
-     Leaflet 用 transform 给 marker 定位，而我们又把 transform 做成了动画属性——
-     于是【地图重定位】和【车沿路前进】用的是同一个通道，浏览器分不出来，
-     把重定位也当成一秒的补间播出去：行内 style 已经是新坐标了，屏幕上却还在
-     旧位置慢慢滑，看起来就是车脱离道路乱飘（2026-08-17 用户报的就是这个）。
-     实测缩放两级后偏差 238px。 */
-  .bus-frozen .bus-marker, .bus-frozen .bus-ring { transition: none !important; }
-  /* aimo（校内接驳）用同一套过渡与冻结规则 —— 它和昭和バス走的是同一个渲染循环。 */
+  .bus-marker { transition: opacity 1s linear; }
   .aimo-marker { transition: transform 1s linear, opacity 1s linear; }
   .bus-frozen .aimo-marker, .bus-frozen .aimo-ring { transition: none !important; }
   /* aimo 的徽章刻意和昭和バス【形状不同】，不是只换个颜色：
@@ -3096,9 +3082,135 @@ const ItoTerrain=(()=>{
   }
   const texture=new Image(),mips=[];
   texture.src=document.currentScript.dataset.land || 'terrain.webp';
+  // 将全校的地表颜色和高程各上传一次，视角改变时只更新投影参数。
+  function groundLayer(map,atlas,fallback){
+    const canvas=document.createElement('canvas');
+    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,failIfMajorPerformanceCaveat:true});
+    if(!gl || Math.max(texture.width,texture.height)>gl.getParameter(gl.MAX_TEXTURE_SIZE))return false;
+    const program=gl.createProgram();
+    function shader(type,src){
+      const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+      gl.attachShader(program,s);gl.deleteShader(s);
+    }
+    shader(gl.VERTEX_SHADER,`#version 300 es
+      uniform highp isampler2D heights;
+      uniform vec2 origin,clipScale;
+      uniform vec4 axes;
+      uniform ivec2 start;
+      uniform float lift;
+      out vec2 uv;
+      void main(){
+        ivec2 p=start+ivec2(gl_VertexID/2,gl_InstanceID+(gl_VertexID&1));
+        float z=float(texelFetch(heights,p,0).r)*0.1-${datum.toFixed(1)};
+        vec2 q=vec2(p);
+        vec2 screen=origin+vec2(dot(q,axes.xy),dot(q,axes.zw)-lift*z);
+        gl_Position=vec4(screen*clipScale+vec2(-1,1),-dot(q,axes.zw)*0.0005,1);
+        uv=q/vec2(textureSize(heights,0));
+      }`);
+    shader(gl.FRAGMENT_SHADER,`#version 300 es
+      precision highp float;
+      in vec2 uv;
+      uniform sampler2D land;
+      out vec4 color;
+      void main(){color=vec4(texture(land,uv).rgb,1.0);}`);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
+    gl.useProgram(program);
+    const uniform=name=>gl.getUniformLocation(program,name);
+    function bind(name,index,filter){
+      gl.activeTexture(gl.TEXTURE0+index);
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+      gl.uniform1i(uniform(name),index);
+    }
+    bind('land',0,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,texture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    bind('heights',1,gl.NEAREST);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R16I,w,h,0,gl.RED_INTEGER,gl.SHORT,grid);
+    if(gl.getError()!==gl.NO_ERROR)return false;
+    gl.enable(gl.DEPTH_TEST);
+    canvas.className='ito-ground leaflet-layer';
+    canvas.style.pointerEvents='none';
+    map.getPane('tilePane').appendChild(canvas);
+    let previous='',cachedOrigin;
+    function draw(){
+      const cam=atlas.camera;
+      canvas.hidden=!!cam.study;
+      if(cam.study)return;
+      const size=map.getSize(),pad=size.multiplyBy(.2).ceil();
+      const origin=map.getPixelOrigin(),scale=2**(map.getZoom()-14);
+      const corner=origin.add(map.containerPointToLayerPoint([0,0]));
+      const key=[cam.active,cam.angle,cam.pitch,size.x,size.y,scale].join('/');
+      // 小范围移动沿用画面，拖出缓冲区时才补绘，避免长拖途中出现空白。
+      if(previous===key){
+        const delta=corner.subtract(cachedOrigin);
+        if(delta.x>=0 && delta.y>=0 && delta.x<=2*pad.x && delta.y<=2*pad.y){
+          const pos=cachedOrigin.subtract(origin);
+          if(!pos.equals(L.DomUtil.getPosition(canvas)))L.DomUtil.setPosition(canvas,pos);
+          return;
+        }
+      }
+      const offset=corner.subtract(pad);
+      cachedOrigin=offset;previous=key;
+      L.DomUtil.setPosition(canvas,offset.subtract(origin));
+      const width=size.x+2*pad.x,height=size.y+2*pad.y;
+      if(canvas.width!==width)canvas.width=width;
+      if(canvas.height!==height)canvas.height=height;
+      const angle=cam.active ? cam.angle*Math.PI/180 : 0,pitch=cam.active ? cam.pitch : 1;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const o=cam.active ? atlas.project14(L.point(x,y),datum) : L.point(x,y);
+      const left=o.x*scale-offset.x,top=o.y*scale-offset.y;
+      const lift=Math.sqrt(1-pitch*pitch)/metres;
+      gl.viewport(0,0,width,height);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(uniform('origin'),left/scale,top/scale);
+      gl.uniform2f(uniform('clipScale'),2*scale/width,-2*scale/height);
+      gl.uniform4f(uniform('axes'),c,-s,s*pitch,c*pitch);
+      gl.uniform1f(uniform('lift'),lift);
+      // 反推视口覆盖的网格范围，预留全校高差，近景只提交可见部分。
+      const rect=new L.Bounds();
+      for(const u of [-left/scale,(width-left)/scale]){
+        for(const v of [(-top/scale-45*lift)/pitch,((height-top)/scale+230*lift)/pitch])
+          rect.extend([u*c+v*s,v*c-u*s]);
+      }
+      const i=Math.max(0,Math.floor(rect.min.x)),j=Math.max(0,Math.floor(rect.min.y));
+      const endX=Math.min(w-1,Math.ceil(rect.max.x)),endY=Math.min(h-1,Math.ceil(rect.max.y));
+      gl.uniform2i(uniform('start'),i,j);
+      if(endX>i && endY>j)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(endX-i+1),endY-j);
+    }
+    const events='move moveend viewreset resize';
+    canvas.addEventListener('webglcontextlost',()=>{
+      map.off(events,draw);canvas.remove();fallback();
+    },{once:true});
+    draw();map.on(events,draw);
+    return true;
+  }
   function addTo(map,atlas){
+    // 无 WebGL2 或显卡上下文丢失时，最多缓存 128 张 128×128 的地形图块。
+    const cache=new Map();
     const Tiles=L.GridLayer.extend({
       createTile(coord){
+        const {active,angle,pitch,study}=atlas.camera;
+        const key=[active?angle:'flat',active?pitch:1,coord.z,coord.x,coord.y].join('/');
+        if(study || !mips.length)return this.renderTile(coord);
+        let tile=cache.get(key);
+        if(tile){
+          cache.delete(key);
+          if(tile.isConnected){
+            const copy=document.createElement('canvas');
+            copy.width=tile.width;copy.height=tile.height;
+            copy.getContext('2d').drawImage(tile,0,0);tile=copy;
+          }
+        }else tile=this.renderTile(coord);
+        cache.set(key,tile);
+        if(cache.size>128)cache.delete(cache.keys().next().value);
+        return tile;
+      },
+      renderTile(coord){
         const canvas=document.createElement('canvas');
         const size=128;canvas.width=canvas.height=size;
         if(atlas.camera.study || !mips.length)return canvas;
@@ -3139,8 +3251,8 @@ const ItoTerrain=(()=>{
         return canvas;
       }
     });
-    const tiles=new Tiles({pane:'tilePane',keepBuffer:0,noWrap:true,updateWhenIdle:true,minZoom:0,maxZoom:21}).addTo(map);
-    function ready(){
+    const tiles=new Tiles({pane:'tilePane',keepBuffer:1,noWrap:true,updateWhenIdle:true,minZoom:0,maxZoom:21});
+    function fallback(){
       let source=texture;
       for(let i=0;i<6;i++){
         const canvas=document.createElement('canvas');
@@ -3151,10 +3263,18 @@ const ItoTerrain=(()=>{
         for(let j=3;j<pixels.length;j+=4)pixels[j]=255;
         mips.push({w:canvas.width,h:canvas.height,scale:4/2**i,rgba:new Uint32Array(pixels.buffer)});source=canvas;
       }
-      map.getContainer().classList.add('terrain-ready');tiles.redraw();
+      tiles.addTo(map);
+    }
+    function ready(){
+      map.getContainer().classList.add('terrain-ready');
+      try{
+        if(groundLayer(map,atlas,fallback))return;
+      }catch(error){
+        console.warn('地形纹理初始化失败，改用缓存图块',error);
+      }
+      fallback();
     }
     if(texture.complete && texture.naturalWidth)ready();else texture.addEventListener('load',ready,{once:true});
-    return tiles;
   }
   return {elevation,metres,datum,addTo};
 })();
@@ -4162,7 +4282,30 @@ return {camera,setAngle,crs,groundXY,MapView,Renderer,attach,project14,westFootp
 </script>
 <script>
 /* 昭和巴士 GTFS。轨迹坐标为 [经度,纬度]，时刻以运行日零点后的秒表示。 */
+// 相邻站同一分钟时，沿轨迹里程重分配两侧锚点之间的行驶时间。
+// 只供动画用；真实停站、首发和末到时间都是固定锚点。
+function showaMotionTimes(times,distances){
+  const result=times.slice(),last=distances.length-1;
+  const flexible=i=>i>0 && i<last && times[2*i]===times[2*i+1] &&
+    (times[2*i]===times[2*i-1] || times[2*i+1]===times[2*i+2]);
+  let a=0;
+  while(a<last){
+    let b=a+1;
+    while(flexible(b))b++;
+    const from=times[2*a+1],duration=times[2*b]-from;
+    const length=distances[b]-distances[a];
+    if(length>0 && duration>0){
+      for(let j=a+1;j<b;j++){
+        const t=from+duration*(distances[j]-distances[a])/length;
+        result[2*j]=result[2*j+1]=t;
+      }
+    }
+    a=b;
+  }
+  return result;
+}
 function showaFleet(feed) {
+  const motion=new WeakMap();
   const lengths=new Map(), days=new Map();
   function active(date) {
     if(days.has(date))return days.get(date);
@@ -4199,15 +4342,26 @@ function showaFleet(feed) {
           lengths.set(shape,cum);
         }
         const cum=lengths.get(shape);
-        let i=1;
-        while(i<places.length-1 && now>=times[i*2+1])i++;
-        const start=distanceAt(cum,places[i-1]),end=distanceAt(cum,places[i]);
-        const from=times[i*2-1],to=times[i*2];
-        const d=start+(end-start)*Math.min(1,(now-from)/Math.max(1,to-from));
-        const [lon,lat]=pointAt(points,cum,d);
-        const a=pointAt(points,cum,Math.max(0,d-6)),b=pointAt(points,cum,Math.min(cum.at(-1),d+6));
+        if(!motion.has(times)){
+          const distances=places.map(p=>distanceAt(cum,p));
+          motion.set(times,{distances,timeline:showaMotionTimes(times,distances)});
+        }
+        const {distances,timeline}=motion.get(times);
+        // 每秒筛选班次，动画帧只对可见车辆按线路里程采样。跨站与停站共用同一时间轴。
+        const sample=elapsed=>{
+          const time=now+elapsed;
+          if(time>=times.at(-1))return null;
+          let i=1;
+          while(i<places.length-1 && time>=timeline[i*2+1])i++;
+          const start=distances[i-1],end=distances[i];
+          const from=timeline[i*2-1],to=timeline[i*2];
+          const d=start+(end-start)*Math.min(1,Math.max(0,time-from)/Math.max(.001,to-from));
+          const [lon,lat]=pointAt(points,cum,d);
+          const a=pointAt(points,cum,Math.max(0,d-6)),b=pointAt(points,cum,Math.min(cum.at(-1),d+6));
+          return {lon,lat,heading:roadHeading(a,b)};
+        };
         result.push({id:iso+'/'+tripId,tripId,line:{id:shape,operator:'昭和バス',name_ja:name,direction:head},
-          dep:times[1]/60+shift,lon,lat,heading:roadHeading(a,b),fade:1});
+          dep:times[1]/60+shift,...sample(0),sample,fade:1});
       }
     }
     return result;
@@ -4289,7 +4443,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       baseScreen:p,layers:getBuildings(),moved:false};
   }
   function commit(g,final,level=Math.round(g.z)){
-    g.zoomImage=null;
+    g.zoomImage=null;g.view=null;
     const zoom=clamp(level,map.getMinZoom(),map.getMaxZoom());
     const wasPreview=renderer.previewing;
     const changed=Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
@@ -4338,7 +4492,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const anchors=[];
     for(const [el,layer] of overlays){
       const ll=layer.getLatLng();
-      if(ll)anchors.push([el,layer,ll,map.latLngToContainerPoint(ll)]);
+      if(ll)anchors.push([el,layer,ll,layer._bus ? map.layerPointToContainerPoint(L.DomUtil.getPosition(el)) : map.latLngToContainerPoint(ll)]);
     }
     if(renderer._container){
       // 视角固定时整幅画面只做等比缩放和平移。缓冲区覆盖当前视野即可直接复用。
@@ -4373,6 +4527,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
+        g.view={angle:g.angle,pitch:g.pitch,screen:g.screen,anchor,k};
         for(const [el,layer,ll,basePoint] of anchors){
           const target=map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
@@ -4546,7 +4701,20 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     let show=true;try{show=!sessionStorage.getItem('ito-camera-hint');sessionStorage.setItem('ito-camera-hint','1');}catch{}
     hint.hidden=!show || !enabled();hintTimer=setTimeout(()=>{hint.hidden=true;},6500);
   }
-  sync();return {sync,setLanguage,finish};
+  // 两次相机事件之间车辆仍在移动，沿用上一帧已显示的视角补偿位置。
+  function alignVehicle(marker,heading){
+    const view=gesture?.view;
+    if(!view){updateVehicleFacing(marker,heading);return;}
+    const el=marker.getElement(),base=map.layerPointToContainerPoint(L.DomUtil.getPosition(el));
+    const {angle,pitch}=atlas.camera;
+    try{
+      atlas.setAngle(view.angle);atlas.camera.pitch=view.pitch;
+      const target=map.project(marker.getLatLng()).subtract(view.anchor).multiplyBy(view.k).add(view.screen);
+      el.style.translate=(target.x-base.x)+'px '+(target.y-base.y)+'px';
+      updateVehicleFacing(marker,heading);
+    }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
+  }
+  sync();return {sync,setLanguage,finish,alignVehicle};
 }
 
 </script>
@@ -5936,11 +6104,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
  */
 const BUS_ANIM = true;        // 动画总开关。真机 web-view 里若表现不好，改 false 即可，
                               // 时刻表功能不受影响，不用回滚数据。
-/* 重算间隔。
-   ⚠️ 这里曾经是 10000（10 秒），配合只有分钟精度的 tokyoNow()，效果是
-   同一个位置连画 6 遍、然后跳一大格 —— 看起来就是「一个点一个点跳着走」。
-   有时刻表不等于有平滑动画：位置的时间分辨率取决于 tokyoNow() 给不给秒。
-   现在 tokyoNow() 返回带小数的分钟，这里配 1 秒一帧，再叠加 CSS 过渡补间。 */
+// 班次和可见性每秒刷新，沿路行驶由动画帧独立采样。
 const BUS_TICK_MS = 1000;
 // 低于此缩放不画。
 // ⚠️ 别照 L.map 选项里的 minZoom: 15 来写 —— fitCampusView() 会重算并把 minZoom
@@ -6027,10 +6191,10 @@ const busEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c =>
 
 /** 东京时间的 {iso, 当日分钟数, 星期}。
     留学生可能人在别的时区打开这张图，一律按东京算，否则日型和倒计时全错。 */
-function tokyoNow() {
-  const d = new Date(Date.now() + 9 * 3600000);
+function tokyoNow(epoch=Date.now()) {
+  const d = new Date(epoch + 9 * 3600000);
   return { iso: d.toISOString().slice(0, 10), wd: d.getUTCDay(),
-    min: d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60 };
+    min: d.getUTCHours() * 60 + d.getUTCMinutes() + (d.getUTCSeconds()*1000+d.getUTCMilliseconds()) / 60000 };
 }
 
 /* お盆：8/13–8/15。昭和バス在自家时刻表页上明写
@@ -6083,8 +6247,6 @@ function busInit(sch, rts, hol, platforms) {
     for (const s of rts.routes[rid].stops) {
       if (s.lat != null) busStopNames.add(s.name);
       // 折线的累计长度预算一次，之后每帧只做查表。
-      // 放在这里而不是每帧算：8 辆车 × 每秒一帧 × 每次遍历十几个折点，
-      // 白白烧手机电，而这个结果是恒定的。
       const cumOf = (pts) => {
         const cum = [0];
         for (let i = 0; i < pts.length - 1; i++) {
@@ -6100,31 +6262,17 @@ function busInit(sch, rts, hol, platforms) {
     drawBusNetwork(rts.routes);
     busRender();
     busTimer = setInterval(busRender, BUS_TICK_MS);
-    /* 视野一动就冻住过渡，动完再解冻。
-       Leaflet 用 transform 定位 marker，而我们又拿 transform 做「沿路前进」的
-       补间 —— 同一个通道，浏览器分不出哪次是重定位哪次是行驶，于是把重定位
-       也播成一秒的滑行：行内 style 已是新坐标，屏幕上却还在旧位置。
-       实测缩放两级后偏差 238px（2026-08-17 用户报的「车飘出道路」）。
-
-       ⚠️ 三个点缺一不可，早先那版只做了第一个所以没修好：
-         ① 必须连【平移】一起冻。移动同样会重算每个 marker 的 transform，
-            只挂 zoomstart/zoomend 的话拖动地图照样飘。
-         ② 解冻前必须【强制回流】。不回流的话，「改回有过渡」和「新坐标」
-            会被浏览器合成同一批样式计算，照样触发动画。
-         ③ 冻结用 class 加在容器上，不要逐个改 el.style.transition ——
-            marker 是复用池里动态增删的，逐个改会漏掉冻结期间新建的那些。 */
-    const busFreeze = () => map.getContainer().classList.add('bus-frozen');
-    const busThaw = () => {
-      const c = map.getContainer();
-      busRender();
-      busMarkers.forEach(m => m.update());            // 逼 Leaflet 落实新像素位
-      // 手势期间已有 CSS 禁用过渡，中途校准无需同步刷新整个地图布局。
-      if(!buildingRenderer.previewing && busMarkers.size)void c.offsetWidth;
-      c.classList.remove('bus-frozen');
-    };
-    map.on('movestart zoomstart', busFreeze);
-    // Leaflet 缩放结束也会发 moveend，只在此时同步一次车辆。
-    map.on('moveend', busThaw);
+    // 视角变化只重定位，车辆进度始终取自班次时间。
+    map.on('moveend',busRender);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){
+        cancelAnimationFrame(busFrameId);busFrameId=0;
+        clearInterval(busTimer);
+      }else{
+        busRender();
+        busTimer=setInterval(busRender,BUS_TICK_MS);
+      }
+    });
   }
 }
 
@@ -6397,8 +6545,7 @@ function busPrevDay(t) {
    shusenji 平日末班 23:52 発，到九大工学部是次日 00:11 —— 只算「今天」的时刻表，
    这辆车在 00:00 那一刻会从地图上凭空消失，而站点弹窗会对着正在等末班的人说
    「今日已无班次」。shift = -1440 把昨天的発車时刻折算到今天的时间轴上（可为负）。 */
-function busFrames() {
-  const t = tokyoNow();
+function busFrames(t=tokyoNow()) {
   return [
     { iso: t.iso, dayType: busDayType(t), shift: 0 },
     { iso: busPrevDay(t).iso, dayType: busDayType(busPrevDay(t)), shift: -1440 },
@@ -6500,7 +6647,7 @@ function busHeading(stops, t) {
 /* 这趟车在发车后第几分钟【彻底离开地图】= 最后一个有坐标的站的 offset。
    校外的站在 bus-routes.json 里一律 lat=null（时刻表有站名有时刻，没去要坐标），
    所以动画只能画到这里为止；再往后由淡出交代（见 BUS_FADE_MIN）。
-   算一次缓存在 rt 上：每秒一帧、十条线，没必要每帧重算一个恒定值。 */
+   缓存在 rt 上，避免重复扫描。 */
 function busEndOf(rt) {
   if (rt._tEnd != null) return rt._tEnd;
   const last = busLastFixed(rt.stops);
@@ -6515,8 +6662,8 @@ function busEndOf(rt) {
 const BUS_FADE_MIN = 20 / 60;
 
 /** 当前在途的班次位置 */
-function busPositions() {
-  const t = tokyoNow(), days = busFrames();
+function busPositions(epoch=Date.now()) {
+  const t = tokyoNow(epoch), days = busFrames(t);
   for (const day of days) {
     if (!busHolidayLast || day.iso > busHolidayLast) day.dayType = null;
   }
@@ -6526,7 +6673,7 @@ function busPositions() {
       const ll=busInterpolate(stops,t);
       return ll && [ll[1],ll[0]];
     }, busHeading, BUS_FADE_MIN);
-  return officialShowa ? scheduled.concat(officialShowa.combine(officialShowa.vehicles(days,t.min),showaFixes,days,Date.now()/1000)) : scheduled;
+  return officialShowa ? scheduled.concat(officialShowa.combine(officialShowa.vehicles(days,t.min),showaFixes,days,epoch/1000)) : scheduled;
 }
 
 function drawBusNetwork(routes) {
@@ -6554,10 +6701,7 @@ function drawBusNetwork(routes) {
   }
 }
 
-/* 车辆 marker 复用池，key = 线路@发车时刻。
-   ⚠️ 不要每帧重建图层 —— 重建会让 DOM 节点整个换掉，CSS 过渡失去起点，
-   于是无论帧率多高都是「瞬移」。要平滑就必须是【同一个元素】被 setLatLng，
-   由浏览器在两次位置之间补间。 */
+// 按运行日与班次复用标记，位置更新和地图重定位共享同一个元素。
 const busMarkers = new Map();
 
 /* 把箭头转到行进方向。
@@ -6718,6 +6862,46 @@ function openBusFleet(){
   L.popup({maxHeight:240}).setLatLng(map.getCenter()).setContent(box).openOn(map);
 }
 $('atlas-bus-fleet').onclick=openBusFleet;
+// Leaflet 默认把标记取整到像素，远景慢速行驶时会停几帧再跳一个像素。
+const VehicleMarker=L.Marker.extend({
+  update(){
+    if(this._map && this._icon){
+      const p=this._map.project(this._latlng).subtract(this._map.getPixelOrigin());
+      this._setPos(p);
+      this._zIndex=Math.round(p.y)+this.options.zIndexOffset;
+      this._resetZIndex();
+    }
+    return this;
+  }
+});
+let busFrameId=0;
+function animateBuses(){
+  busFrameId=0;
+  if(document.hidden)return;
+  const now=Date.now();
+  let running=false;
+  for(const m of busMarkers.values()){
+    const b=m._bus;
+    if(!b.sample && !b.tripStops)continue;
+    const elapsed=Math.max(0,now-m._sampleEpoch)/1000;
+    let pos;
+    if(b.sample)pos=b.sample(elapsed);
+    else{
+      const t=b.el+elapsed/60,stops=b.tripStops;
+      const i=stops.findIndex(s=>s.offset>t);
+      if(i<=0 || stops[i].sourceIndex!==stops[i-1].sourceIndex+1)continue;
+      const ll=busInterpolate(stops,t);
+      if(ll)pos={lat:ll[0],lon:ll[1],heading:busHeading(stops,t)};
+    }
+    if(!pos)continue;
+    running=true;
+    const ll=m.getLatLng();
+    if(ll.lat===pos.lat && ll.lng===pos.lon)continue;
+    m.setLatLng([pos.lat,pos.lon]);
+    cameraControls.alignVehicle(m,pos.heading);
+  }
+  if(running)busFrameId=requestAnimationFrame(animateBuses);
+}
 function busRender() {
   if (!BUS_ANIM || !busRoutes) return;
   // 用地图实际的 minZoom 兜底：闸门永远不会高于用户能达到的最小缩放
@@ -6728,7 +6912,8 @@ function busRender() {
      稍微放宽一点边界（pad），免得车在屏幕边缘反复进出、一闪一闪。 */
   const view = map.getBounds().pad(0.25);
   const okZoom = map.getZoom() >= gate;
-  const list = okZoom ? busPositions().concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
+  const epoch=Date.now();
+  const list = okZoom ? busPositions(epoch).concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
 
@@ -6738,10 +6923,8 @@ function busRender() {
     let m = busMarkers.get(id);
     if (m) {
       m.setLatLng([b.lat, b.lon]);
-      updateVehicleFacing(m,b.heading);
-      busFade(m, b.fade);
     } else {
-      m = L.marker([b.lat, b.lon], { keyboard: false, zIndexOffset: 500, icon: L.divIcon({
+      m = new VehicleMarker([b.lat, b.lon], { keyboard: false, zIndexOffset: 500, icon: L.divIcon({
         className: 'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
         html: b.line.operator==='昭和バス' ? SHOWA_ICON : '<div class="bus-ring"><i></i></div><div class="bus-dot">🚌</div>' }) });
       m.on('click', e => {const b=m._bus;
@@ -6752,20 +6935,18 @@ function busRender() {
       ).openOn(map);});
       m.addTo(busLayer);
       busMarkers.set(id, m);
-      updateVehicleFacing(m,b.heading);
-      busFade(m, b.fade);
-      // 新出现的车不做过渡：它是从校外刚进图的，补间会让它从上一辆车的位置滑过来
-      const el = m.getElement();
-      if (el) { el.style.transition = 'none'; requestAnimationFrame(() => {
-        if (m.getElement()) m.getElement().style.transition = ''; }); }
     }
-    m._bus=b;
+    m._bus=b;m._sampleEpoch=epoch;
+    cameraControls.alignVehicle(m,b.heading);
+    busFade(m,b.fade);
   }
   // 已经到终点或已发车太久的，从池子里摘掉
   for (const [id, m] of busMarkers) {
     if (!alive.has(id)) { busLayer.removeLayer(m); busMarkers.delete(id); }
   }
 
+  if(!busFrameId && !document.hidden && list.some(b=>b.sample||b.tripStops))
+    busFrameId=requestAnimationFrame(animateBuses);
   busNote(list.length > 0, list.some(b=>b.stamp),list.some(b=>!b.stamp));
 }
 

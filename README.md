@@ -6,8 +6,10 @@
 
 - 在桌面用右键拖动或 Ctrl 加拖动旋转视角，在手机上用双指旋转、捏合或上下滑动。
 - 搜索 **2304** 可以查看教室所在楼层。室外步行导航通往楼栋附近。Center 1、2、3 号馆、Big Sand、West 1、West 2 和 Big Leaf 之间可比较连廊与室外方案。标有所属楼栋的室内目录设施也可接入。[西区连桥](https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304)连接 West 1 的 9 楼和 West 2 的 7 楼。里程按平面估算，楼内虚线连接建筑代表点与桥头，换层和开放时间须现场确认。[校方中央区楼层图](https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202)
-- 点公交站查看下一班与乘车侧。昭和巴士按官方 GTFS 的运行日、停站时间和道路轨迹显示推算位置，点 🚌 查看校区当前班次。车辆外观为昭和巴士四向示意图，站牌资料不足的班次会标注「站牌待确认」。
+- 点公交站查看下一班与乘车侧。昭和巴士按官方 GTFS 的运行日、停站时间和道路轨迹显示推算位置，相邻站时刻相同时，动画按道路里程分配相邻区间的行驶时间，原始时刻表保持不变。点 🚌 查看校区当前班次。车辆外观为昭和巴士四向示意图，站牌资料不足的班次会标注「站牌待确认」。
 - [查看 HE10 建筑模型](https://hanbinglei.github.io/KyudaiCampusMap/?model=he10) · [查看中央区连廊](https://hanbinglei.github.io/KyudaiCampusMap/?view=center12) · [查看停车区](https://hanbinglei.github.io/KyudaiCampusMap/?view=parking)
+
+支持 WebGL 2 的设备会复用全校地表纹理和高程网格，视角不变且平移未超出缓冲区时不重绘地形。其他设备或显卡上下文丢失时回退到地形图块缓存。道路、建筑、树木与导航标记独立绘制。
 
 ## 本地运行
 
