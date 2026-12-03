@@ -50,9 +50,11 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       startAngle:angle,startPitch:pitch,startZoom:z,baseAngle:angle,basePitch:pitch,
       baseScreen:p,layers:getBuildings(),moved:false};
   }
-  function commit(g,final){
-    const zoom=clamp(Math.round(g.z),map.getMinZoom(),map.getMaxZoom());
-    const changed=renderer.previewing || Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
+  function commit(g,final,level=Math.round(g.z)){
+    g.zoomImage=null;
+    const zoom=clamp(level,map.getMinZoom(),map.getMaxZoom());
+    const wasPreview=renderer.previewing;
+    const changed=Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
       map.getZoom()!==zoom || map.latLngToContainerPoint(g.geo).distanceTo(g.screen)>1;
     atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
     const centre=map.unproject(map.project(g.geo,zoom).add(map.getSize().divideBy(2)).subtract(g.screen),zoom);
@@ -65,6 +67,12 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       canvas.remove();
     }
     if(changed)map._resetView(centre,zoom,true);
+    else if(final && wasPreview){
+      // 缩小时底图可能已经到达目标级别，只补回上次预览跳过的建筑和标签。
+      renderer._redrawBounds=null;
+      renderer._redraw();
+      updateLabels();
+    }
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
     indicator(g.angle,g.pitch);
     g.baseAngle=g.angle;g.basePitch=g.pitch;g.baseScreen=map.latLngToContainerPoint(g.geo);
@@ -74,8 +82,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const g=gesture;if(!g || !g.moved)return;
     let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
     // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
-    if(Math.abs(turn)>.64 || k>1.85 || k<.56 || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
-      commit(g,false);
+    if(Math.abs(turn)>.64 || k>2.2 || k<.82 || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
+      commit(g,false,k<.82 ? Math.floor(g.z) : Math.round(g.z));
       k=2**(g.z-map.getZoom());turn=0;
     }
     const co=Math.cos(turn),si=Math.sin(turn),p=g.pitch,base=g.basePitch;
@@ -105,8 +113,22 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         if(canvas.height!==size.y)canvas.height=size.y;
       }
 
-      canvas.style.transform='translate('+(-offset.x)+'px,'+(-offset.y)+'px) '+inverse.toString();
-      if(!covers)ctx.clearRect(0,0,size.x,size.y);
+      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch');
+      const cached=zoomOnly && g.zoomImage;
+      // 双指间距变化时中心也会漂移，只要放大后的缓存仍覆盖视口就平移复用。
+      const reuse=cached && k>=1 &&
+        g.screen.x<=k*cached.screen.x && size.x-g.screen.x<=k*(size.x-cached.screen.x) &&
+        g.screen.y<=k*cached.screen.y && size.y-g.screen.y<=k*(size.y-cached.screen.y);
+      if(!zoomOnly)g.zoomImage=null;
+      if(!covers){
+        const transform=new DOMMatrix().translate(-offset.x,-offset.y).multiply(inverse);
+        if(zoomOnly && k>=1){
+          const anchor=reuse ? cached.screen : g.screen;
+          transform.translateSelf(g.screen.x,g.screen.y).scaleSelf(k).translateSelf(-anchor.x,-anchor.y);
+        }
+        canvas.style.transform=transform.toString();
+        if(!reuse)ctx.clearRect(0,0,size.x,size.y);
+      }
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
@@ -116,7 +138,11 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
-        if(!covers)renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
+        if(!covers && !reuse){
+          const cacheZoom=zoomOnly && k>=1;
+          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g.layers);
+          g.zoomImage=cacheZoom ? {screen:g.screen} : null;
+        }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
     indicator(g.angle,g.pitch);
@@ -128,10 +154,46 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   function finish(){
     cancelAnimationFrame(frame);frame=0;
     const g=gesture;gesture=null;
-    if(g?.moved){commit(g,true);blockClick=performance.now()+250;}
+    if(g?.moved){commit(g,true);if(g.kind!=='wheel')blockClick=performance.now()+250;}
     if(restoreDrag){map.dragging.enable();restoreDrag=false;}
   }
   function useEvent(e){e.preventDefault();e.stopImmediatePropagation();}
+  // 滚轮和触控板共享一段连续手势，停下时才吸附到整数缩放级别。
+  function wheelFrame(now){
+    const g=gesture;
+    if(g?.kind!=='wheel')return;
+    const settling=now-g.lastWheel>=100;
+    const target=settling ? Math.round(g.targetZoom) : g.targetZoom;
+    const dt=clamp(now-g.lastFrame,1,50);
+    g.lastFrame=now;
+    g.z+=(target-g.z)*(1-Math.exp(-dt/40));
+    if(settling && Math.abs(target-g.z)<.025){
+      g.z=target;
+      finish();
+      return;
+    }
+    paint();
+    frame=requestAnimationFrame(wheelFrame);
+  }
+  root.addEventListener('wheel',e=>{
+    if(!enabled() || !map.scrollWheelZoom.enabled() || e.target.closest('.leaflet-popup,.leaflet-control'))return;
+    useEvent(e);
+    if(gesture && gesture.kind!=='wheel')return;
+    const change=clamp(L.DomEvent.getWheelDelta(e)/100,-1,1);
+    if(!change)return;
+    const now=performance.now();
+    if(!gesture){
+      if(clamp(map.getZoom()+change,map.getMinZoom(),map.getMaxZoom())===map.getZoom())return;
+      begin('wheel',point(e));
+      Object.assign(gesture,{targetZoom:gesture.z,lastFrame:now-16,moved:true});
+      frame=requestAnimationFrame(wheelFrame);
+    }
+    gesture.targetZoom=clamp(gesture.targetZoom+change,map.getMinZoom(),map.getMaxZoom());
+    gesture.lastWheel=now;
+  },{capture:true,passive:false});
+  root.addEventListener('pointerdown',()=>{
+    if(gesture?.kind==='wheel')finish();
+  },true);
   function mouseStart(e){
     if(!enabled() || gesture || !((e.button===2)||(e.button===0&&e.ctrlKey)))return;
     if(e.target.closest('.leaflet-popup,.leaflet-control'))return;
@@ -184,7 +246,9 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     if(g.mode==='tilt'){
       g.pitch=Math.sin(clamp(Math.asin(g.startPitch)/rad+shift.y*.24,25,76)*rad);
     }else{
-      g.angle=g.startAngle+g.twist;
+      // 缩放时忽略手指的小幅角度抖动。一旦开始转动就持续跟随到手势结束。
+      if(Math.abs(g.twist)>2)g.rotating=true;
+      g.angle=g.startAngle+(g.rotating ? g.twist : 0);
       g.z=clamp(g.startZoom+Math.log2(ratio),map.getMinZoom(),map.getMaxZoom());g.screen=v.mid;
     }
     schedule();

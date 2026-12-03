@@ -57,6 +57,7 @@ const CampusWoodland=(()=>{
       const z=map.getZoom(),result=[];
       if(!atlas.camera.active || atlas.camera.study || z<16)return result;
       const k=2**(z-14),unit=k/ItoTerrain.metres,origin=map.getPixelOrigin();
+      const lift=Math.sqrt(1-atlas.camera.pitch**2)*unit;
       const limit=preview ? (z>=19?16:z>=18?8:z>=17?3:1) : (z>=18?16:z>=17?8:2);
       const firstX=Math.max(0,Math.floor((extent.min.x-ItoDEM.x)/16));
       const lastX=Math.min(stride-1,Math.floor((extent.max.x-ItoDEM.x)/16));
@@ -72,7 +73,7 @@ const CampusWoodland=(()=>{
           if(root.x+w<view.min.x || root.x-w>view.max.x || root.y+w<view.min.y || root.y-h>view.max.y)continue;
           const img=sprite(t.variant,t.ratio,preview),scale=r/img.density;
           const tree={img,scale,x:root.x+img.minX*scale,y:root.y+img.minY*scale};
-          const depth=atlas.project14(t.root,ItoTerrain.datum).y*k-origin.y;
+          const depth=root.y+(t.ground-ItoTerrain.datum)*lift;
           result.push({layer:{atlasItem:{depth,tree}}});
         }
       }

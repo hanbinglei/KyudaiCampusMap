@@ -215,12 +215,26 @@ function building(ctx,item,fast,catColor,texture,pitch) {
     for(let i=0,j=r.length-1;i<r.length;j=i++) {
       // 朝向观察者的边：外环和中庭的可见面相反。
       const dx=r[i][0]-r[j][0], dy=r[i][1]-r[j][1];
-      const length=Math.hypot(dx,dy/pitch);
+      const length=fast ? 0 : Math.hypot(dx,dy/pitch);
       if(dx*sign>0) {
         const axis=item.axis, along=Math.abs(dx*axis[0]+dy/pitch*axis[1])>length*.76;
         const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i]);
-        if(!profile?.motif && fast){
-          poly(ctx,surface,dx*dy>0 ? colors[2] : colors[1]);
+        if(fast){
+          poly(ctx,surface,profile?.wall || (dx*dy>0 ? colors[2] : colors[1]));
+          // 远景转动时把密集窗格合成窗带，仍按坡地截断，避免逐墙裁切纹理。
+          if(profile?.rows && h>=4 && Math.abs(dx)>1.5){
+            let visible=Math.min(h,h+ground[j][1]-r[j][1],h+ground[i][1]-r[i][1]);
+            for(const [,y,f] of contacts?.[i] || [])visible=Math.min(visible,h+y-r[j][1]-dy*f);
+            const step=h/Math.min(profile.rows,Math.floor(h/3));
+            ctx.fillStyle=profile.accent;ctx.beginPath();
+            for(let row=step*.16;row<visible;row+=step){
+              const top=row-h,bottom=Math.min(visible,row+step*.49)-h;
+              ctx.moveTo(r[j][0],r[j][1]+top);ctx.lineTo(r[i][0],r[i][1]+top);
+              ctx.lineTo(r[i][0],r[i][1]+bottom);ctx.lineTo(r[j][0],r[j][1]+bottom);
+              ctx.closePath();
+            }
+            ctx.fill();
+          }
         }else{
           ctx.save();ctx.beginPath();path(ctx,surface,0,false);ctx.clip();
           ctx.fillStyle=profile?.wall || colors[1];ctx.fill();
@@ -400,16 +414,18 @@ const bridgeDeck=(CampusLevels[10012235450][2]+8*(CampusLevels[10012235450][3]-C
 const bridgeProfiles={
   // 中央区三跨均有独立的 PLATEAU 屋面。1－2 号馆按校方 30 m 通行层，
   // Big Sand 东侧沿用同层估算，西侧参考 West 1 号馆底标高。桥面宽度为示意。
-  1388121576:{deck:30,cover:CampusLevels[1388121576][3]-30,deckWidth:4.5,
+  1388121576:{walk:[165694547,165694554],level:'3F',deck:30,cover:CampusLevels[1388121576][3]-30,deckWidth:4.5,
     ends:[[130.2233855,33.5973264],[130.2235026,33.597036]],
     name_zh:'Center 1－2号馆连廊',name_ja:'センター1・2号館渡り廊下',name_en:'Center 1–2 walkway'},
-  1388121668:{deck:30,cover:CampusLevels[1388121668][3]-30,
+  1388121668:{walk:[165694554,166556363],level:'Center 2 · 2F',
+    ends:[[130.2230096,33.5968778],[130.22280115,33.59681615]],deck:30,cover:CampusLevels[1388121668][3]-30,
     name_zh:'Center 2号馆－Big Sand 连廊',name_ja:'センター2号館・ビッグさんど連絡通路',name_en:'Center 2 – Big Sand walkway'},
-  1388121573:{deck:CampusLevels[10012235450][2],cover:CampusLevels[1388121573][3]-CampusLevels[10012235450][2],
+  1388121573:{walk:[166556363,10012235450],
+    ends:[[130.22214545,33.5965935],[130.22157075,33.596424]],deck:CampusLevels[10012235450][2],cover:CampusLevels[1388121573][3]-CampusLevels[10012235450][2],
     name_zh:'Big Sand－West 1号馆连廊',name_ja:'ビッグさんど・ウエスト1号館連絡通路',name_en:'Big Sand – West 1 walkway'},
-  1388121449:{deck:44.4,ends:[[130.2207063,33.5962267],[130.2207127,33.5961164]],
+  1388121449:{walk:[10012235450,494148473],deck:44.4,ends:[[130.2207063,33.5962267],[130.2207127,33.5961164]],
     name_zh:'西1号馆－Big Leaf 连桥',name_ja:'ウエスト1号館・ビッグリーフ連絡通路',name_en:'West 1 – Big Leaf walkway'},
-  1388121673:{deck:27,cover:3.3,ends:[[130.2244001,33.597278],[130.2250094,33.5974527]],
+  1388121673:{walk:[165694554,329404792],level:'Center 2 · 3F',deck:27,cover:3.3,ends:[[130.2244001,33.597278],[130.2250094,33.5974527]],
     name_zh:'九大 Gate Bridge',name_ja:'九大ゲートブリッジ',name_en:'Kyudai Gate Bridge',
     piers:[[.14,.27],[.86,.73]]},
   1388137366:{deck:33.5,cover:3.3,ends:[[130.2253076,33.5979567],[130.2261702,33.5984223]],
@@ -626,6 +642,12 @@ function attach(layer,meta) {
       if(span && !meta.bridge)this.atlasItem.bridgeShade=grounds[0];
       const mesh=span ? (this.atlasItem.bridgeMesh=bridgeMesh(this.atlasItem,span,scale,at))
         : (this.atlasItem.canopy=canopyMesh(this.atlasItem,scale));
+      if(span?.walk){
+        this.atlasItem.walkLine=span.ends.map(([lon,lat])=>{
+          const q=at(base.latLngToPoint(L.latLng(lat,lon),14),span.deck+(span.cover||0));
+          return [q.x,q.y];
+        });
+      }
       for(const {pts,width=0} of mesh)for(const [x,y] of pts){
         bb.extend([x-width,y-width]);bb.extend([x+width,y+width]);
       }
@@ -726,9 +748,12 @@ function orderBuildings(layers,view) {
     }
     const seen=new Set(),ordered=[];
     function visit(node){
+      // 树木只按深度排序，无需参与建筑轮廓的依赖遍历。
+      if(node.layer.atlasItem?.tree){ordered.push(node);return;}
       if(seen.has(node))return;
       seen.add(node);
-      for(const back of behind.get(node)||[])visit(back);
+      const blockers=behind.get(node);
+      if(blockers)for(const back of blockers)visit(back);
       ordered.push(node);
     }
     layers.forEach(visit);
@@ -919,8 +944,18 @@ const Renderer=L.Canvas.extend({
       roofPath(ctx,t,0);ctx.fillStyle='#d8d3c3';ctx.fill();
       ctx.strokeStyle='#b9b7a7';ctx.lineWidth=.7;ctx.stroke();return;
     }
-    if(t.bridgeMesh || t.canopy)return drawBridge(ctx,t.bridgeMesh || t.canopy);
-    building(ctx,t,preview && !t.b.n,t.b.n && !t.b.x && color,
+    if(t.bridgeMesh || t.canopy){
+      drawBridge(ctx,t.bridgeMesh || t.canopy);
+      if(t.walkLine && this.routeBridges?.has(t.b.i)){
+        ctx.save();
+        ctx.beginPath();ctx.moveTo(...t.walkLine[0]);ctx.lineTo(...t.walkLine[1]);
+        ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();
+        ctx.strokeStyle='#8b1f41';ctx.lineWidth=5;ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+    building(ctx,t,preview && (!t.b.n || t.h<48),t.b.n && !t.b.x && color,
       texture.complete && texture.naturalWidth ? texture : null,camera.pitch);
   }
 });

@@ -5,7 +5,7 @@
 九州大学伊都校区的非官方 H5 地图。可以按楼名、教室号或设施搜索，在倾斜视图中辨认楼栋和连廊，查询步行路线、停车区和公交班次。
 
 - 在桌面用右键拖动或 Ctrl 加拖动旋转视角，在手机上用双指旋转、捏合或上下滑动。
-- 搜索 **2304** 可以查看教室所在楼层。步行导航通往楼栋附近。
+- 搜索 **2304** 可以查看教室所在楼层。室外步行导航通往楼栋附近。Center 1、2、3 号馆、Big Sand、West 1 和 Big Leaf 之间可比较连廊与室外方案。里程按平面估算，楼内虚线连接建筑代表点与桥头，换层和开放时间须现场确认。[校方中央区楼层图](https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202)
 - 点公交站查看下一班与乘车侧。昭和巴士按官方 GTFS 的运行日、停站时间和道路轨迹显示推算位置，点 🚌 查看校区当前班次。车辆外观为昭和巴士四向示意图，站牌资料不足的班次会标注「站牌待确认」。
 - [查看 HE10 建筑模型](https://hanbinglei.github.io/KyudaiCampusMap/?model=he10) · [查看中央区连廊](https://hanbinglei.github.io/KyudaiCampusMap/?view=center12) · [查看停车区](https://hanbinglei.github.io/KyudaiCampusMap/?view=parking)
 

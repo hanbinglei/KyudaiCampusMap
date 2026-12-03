@@ -114,6 +114,49 @@ test('Center 2 的 2304 与相邻教室位于同一层，并引用对应的官�
   assert.equal(plans[rooms.find(r => r.code === '1209').building].points['1209'], undefined);
 });
 
+// 以实际楼宇中心和桥头核对双层路网，避免用手写拓扑代替线上数据。
+function campusRoutes(){
+  const ctx=init(require('../data/route-graph.json'));
+  const read=file=>fs.readFileSync(path.join(mapDir,file),'utf8');
+  ctx.features=JSON.parse(read('data/osm-buildings.geojson')).features;
+  const atlas=read('campus-atlas.js');
+  vm.runInContext(read('campus-levels.js')+'\n'+
+    atlas.slice(atlas.indexOf('const bridgeProfiles='),atlas.indexOf('function isBridgePath('))+
+    html.slice(html.indexOf('function centroidOf('),html.indexOf('let classroomPlans ='))+
+    ';indoorNetwork=buildWalkways(features,bridgeProfiles,centroidOf);',ctx);
+  const point=id=>ctx.centroidOf(ctx.features.find(f=>Number(f.properties.id)===id));
+  return {ctx,point};
+}
+
+test('桥下只能沿地面走，Center 1 和 2 双向可选三层连廊或室外',()=>{
+  const {ctx,point}=campusRoutes();
+  assert.deepEqual(Array.from(vm.runInContext('adjIndex[3298].map(e=>e[0])',ctx)).sort(),[3314,3315]);
+  const a=point(165694547),b=point(165694554);
+  for(const [start,end] of [[a,b],[b,a]]){
+    const r=ctx.routeBetween(start,end);
+    assert.deepEqual(Array.from(r.bridges),['1388121576']);
+    assert.equal(Math.round(r.dist),102);
+    assert.equal(Math.round(r.alternative),275);
+    const outside=ctx.routeBetween(start,end,'outside');
+    assert.equal(outside.bridges,undefined);
+    assert.equal(outside.dist,r.alternative);
+    assert.equal(outside.alternative,r.dist);
+  }
+  assert.equal(ctx.routeBetween(ctx.graph.nodes[3298],b).bridges,undefined);
+});
+
+test('连续过桥保留顺序，室外更短时默认不走桥',()=>{
+  const {ctx,point}=campusRoutes();
+  const a=point(165694547),b=point(494148473);
+  const r=ctx.routeBetween(a,b);
+  assert.equal(r.bridges,undefined);
+  assert.ok(r.dist<r.alternative);
+  const bridge=ctx.routeBetween(a,b,'bridge');
+  assert.equal(bridge.dist,r.alternative);
+  assert.deepEqual(Array.from(bridge.bridges),['1388121576','1388121668','1388121573','1388121449']);
+  assert.deepEqual(Array.from(ctx.routeBetween(point(329404792),a).bridges),['1388121673','1388121576']);
+});
+
 const fleetContext=vm.createContext({roadHeading:(a,b)=>Math.atan2((b[0]-a[0])*.833,b[1]-a[1])*180/Math.PI});
 vm.runInContext(fs.readFileSync(path.join(mapDir,'showa-fleet.js'),'utf8'),fleetContext);
 const officialFeed=require('../data/showa-trips.json');

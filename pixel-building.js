@@ -1,27 +1,33 @@
 function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105}) {
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
+  // 顶点的东、南坐标不随相机变化，模型建好后只转换一次。
+  function localPoint([x,y,z]){
+    const [east,south]=toMap(x,y);
+    return [east,south,z];
+  }
+  const geometry=faces.map(f=>({points:f.points.map(localPoint),colour:f.colour}));
+  const [pivotEast,pivotSouth]=toMap(...pivot);
   let cached;
   function sprite(angle,pitch,near,verticalScale=1,sampling=density) {
     if(cached && cached.density===sampling && cached.angle===angle && cached.pitch===pitch && cached.near===near && cached.verticalScale===verticalScale) return cached;
     const turn=angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn),up=Math.sqrt(1-pitch*pitch);
-    function axes(x,y) {
-      const [east,south]=toMap(x,y);
-      const across=east*c-south*s,toward=east*s+south*c;
-      return [across,toward];
-    }
-    const [pivotX,pivotY]=axes(...pivot);
-    function project([x,y,z]) {
+    const pivotX=pivotEast*c-pivotSouth*s,pivotY=pivotEast*s+pivotSouth*c;
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    function project([east,south,z]) {
       z*=verticalScale;
-      const [across,toward]=axes(x,y),dist=(toward-pivotY)*up+z*pitch;
+      const across=east*c-south*s,toward=east*s+south*c,dist=(toward-pivotY)*up+z*pitch;
       // 近景用透视投影；降低观察点即可看到檐底。地图总览仍与地理底图共用正交投影。
       const k=near?distance/(distance-dist):1;
-      return [(pivotX+(across-pivotX)*k)*sampling,(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling,near?k:dist];
+      const x=(pivotX+(across-pivotX)*k)*sampling;
+      const y=(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling;
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+      return [x,y,near?k:dist];
     }
-    const projected=faces.map(f=>({p:f.points.map(project),colour:f.colour}));
-    const points=projected.flatMap(f=>f.p);
-    const minX=Math.floor(Math.min(...points.map(p=>p[0])))-1,minY=Math.floor(Math.min(...points.map(p=>p[1])))-1;
-    const width=Math.ceil(Math.max(...points.map(p=>p[0])))-minX+2,height=Math.ceil(Math.max(...points.map(p=>p[1])))-minY+2;
+    const projected=geometry.map(f=>({p:f.points.map(project),colour:f.colour}));
+    const minX=Math.floor(left)-1,minY=Math.floor(top)-1;
+    const width=Math.ceil(right)-minX+2,height=Math.ceil(bottom)-minY+2;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(width,height),zbuf=new Float32Array(width*height).fill(-Infinity);
     function triangle(a,b,c,color) {
@@ -45,7 +51,7 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
   function placement(map,angle,pitch,near,verticalScale=1,previewScale=0) {
     const pixelsPerMetre=L.CRS.EPSG3857.scale(map.getZoom())/(40075016.686*Math.cos(33.6*Math.PI/180));
     // 手势画布按 CSS 像素绘制。按实际显示大小采样，松手后恢复原生像素模型。
-    const sampling=previewScale ? Math.min(density,Math.max(1,Math.ceil(pixelsPerMetre*previewScale))) : density;
+    const sampling=previewScale ? Math.min(density,Math.max(1,Math.round(pixelsPerMetre*previewScale*2)/2)) : density;
     const img=sprite(angle,pitch,near,verticalScale,sampling),anchor=map.latLngToLayerPoint(anchorLatLng);
     const scale=pixelsPerMetre/img.density;
     return {img,scale,x:anchor.x+img.minX*scale,y:anchor.y+img.minY*scale};

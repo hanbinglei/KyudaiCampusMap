@@ -339,7 +339,9 @@
 .atlas-active .bldg-canvas{filter:drop-shadow(0 1px 1px #514c3833)}
 .atlas-active .atlas-water-area{fill:#a4c9cf;fill-opacity:.95;stroke:#859fa6}
 .atlas-active .atlas-water-line{fill:none;stroke:#8bb4bc}
-.atlas-active .atlas-bridge-path{display:none}
+.atlas-active .atlas-bridge-path,.atlas-active .route-span{display:none}
+#routebar:has(.route-steps){width:max-content;box-sizing:border-box;max-height:34vh;overflow:auto;line-height:1.5}
+.route-steps{color:#8b1f41;font-weight:600;max-width:min(80vw,600px)}
 .atlas-active .atlas-roads{stroke:#baad94}
 .atlas-vehicle{position:absolute;left:-4px;top:1px;width:36px;height:26px;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #5c514c88)}
 .showa-sprite{position:absolute;inset:50% auto auto 50%;width:48px;height:30px;transform:translate(-50%,-50%);background:url('showa-directions.png') 0 center/400% 100% no-repeat;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #423d3c66)}
@@ -1129,7 +1131,10 @@ Promise.all([
     if (!navigator.geolocation && b) b.title = T('locOff');
     locateFromUrl();
   }
-  if (graph) buildGraphIndex();
+  if(graph){
+    indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf);
+    buildGraphIndex();
+  }
   renderBasemap(basemap);
   buildPlaceSearch();
   officialShowa=showa && showaFleet(showa);
@@ -2910,6 +2915,14 @@ function renderBusStopBoard(f, name, head, btns) {
 const MLON = 111320 * Math.cos(33.6 * Math.PI / 180), MLAT = 111320;
 let adjIndex = null;
 function buildGraphIndex() {
+  // 原路网在 Center 1–2 三楼连廊与下层步道的交叉处错误合并了节点。
+  // 保留东西向地面路，南北向连廊改由独立通行层连接。
+  const crossing='130.2234479,33.5971754';
+  const doors=new Set(['130.2233855,33.5973264','130.2235026,33.597036']);
+  graph.edges=graph.edges.filter(([i,j])=>{
+    const a=graph.nodes[i].join(','),b=graph.nodes[j].join(',');
+    return !(a===crossing && doors.has(b) || b===crossing && doors.has(a));
+  });
   adjIndex = graph.nodes.map(() => []);
   for (const [i, j, w] of graph.edges) {
     adjIndex[i].push([j, w]);
@@ -2940,8 +2953,73 @@ function nearestEdgePoint(lon, lat) {
   }
   return best;
 }
+// 连廊桥头属于建筑的通行层。即使经纬度重合，也不能从桥跨中部接入地面步道。
+let indoorNetwork=null;
+function buildWalkways(features,profiles,centerOf){
+  const nodes=[],adj=[],doors=new Map(),starts=new Map(),links=new Map();
+  const add=p=>{adj.push([]);return nodes.push(p)-1;};
+  function connect(i,j){
+    const d=routeDistance(nodes[i],nodes[j]);
+    adj[i].push([j,d]);adj[j].push([i,d]);
+  }
+  for(const [id,profile] of Object.entries(profiles)){
+    if(!profile.walk)continue;
+    const pair=profile.walk.map((building,k)=>{
+      const index=add(profile.ends[k]);
+      if(!doors.has(building))doors.set(building,[]);
+      const group=doors.get(building);
+      for(const door of group)connect(index,door);
+      group.push(index);
+      return index;
+    });
+    connect(pair[0],pair[1]);
+    links.set(pair.join('/'),id);
+    links.set(pair.slice().reverse().join('/'),id);
+  }
+  for(const f of features){
+    const group=doors.get(Number(f.properties.id));
+    if(!group)continue;
+    const point=centerOf(f),index=add(point);
+    starts.set(point.join(','),index);
+    for(const door of group)connect(index,door);
+  }
+  return {nodes,adj,starts,links};
+}
+function routeDistance(a,b){
+  return Math.hypot((a[0]-b[0])*MLON,(a[1]-b[1])*MLAT);
+}
+function walkwayRoute(from,to){
+  if(!indoorNetwork)return null;
+  const {nodes,adj,starts,links}=indoorNetwork;
+  const start=starts.get(from.join(',')),goal=starts.get(to.join(','));
+  if(start==null || goal==null || start===goal)return null;
+  const path=astar(start,goal,nodes,adj);
+  if(!path)return null;
+  const lls=path.map(i=>[nodes[i][1],nodes[i][0]]);
+  const bridges=[],spans=[],inside=[];
+  let dist=0,connector=0;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],d=routeDistance(nodes[a],nodes[b]);
+    const id=links.get(a+'/'+b);
+    dist+=d;
+    if(id){bridges.push(id);spans.push([lls[i-1],lls[i]]);}
+    else{connector+=d;inside.push([lls[i-1],lls[i]]);}
+  }
+  return {lls,dist,connector,bridges,spans,inside};
+}
+function routeBetween(from,to,preference='shorter'){
+  const outside=outdoorRoute(from,to);
+  if(!adjIndex)return outside;
+  const inside=walkwayRoute(from,to);
+  if(!inside)return outside;
+  if(!outside || outside.error)return inside;
+  const useBridge=preference==='bridge' || (preference==='shorter' && inside.dist<outside.dist);
+  const choice=useBridge ? inside : outside;
+  choice.alternative=useBridge ? outside.dist : inside.dist;
+  return choice;
+}
 /** 带虚拟端点的寻路：起终点先投影到最近路段，再以部分边权接入图 */
-function routeBetween(from, to) {
+function outdoorRoute(from, to) {
   if (!adjIndex) return { error: 'networkMissing' };
   const s = nearestEdgePoint(from[0], from[1]), e = nearestEdgePoint(to[0], to[1]);
   // 100 米是展示上限：超过后不将未知通路当作可步行接驳。
@@ -2978,8 +3056,9 @@ function heuristic(i, goal) {
   return Math.hypot((alon - blon) * MLON, (alat - blat) * MLAT);
 }
 /** A*：返回节点索引路径（教科书实现，open set 用数组扫描——3k 节点足够快） */
-function astar(start, goal) {
-  const g = new Map([[start, 0]]), f = new Map([[start, heuristic(start, goal)]]);
+function astar(start, goal, nodes=graph.nodes, adj=adjIndex) {
+  const remaining=i=>routeDistance(nodes[i],nodes[goal]);
+  const g = new Map([[start, 0]]), f = new Map([[start, remaining(start)]]);
   const came = new Map(), open = new Set([start]);
   while (open.size) {
     let cur = null, bf = Infinity;
@@ -2990,11 +3069,11 @@ function astar(start, goal) {
       return path.reverse();
     }
     open.delete(cur);
-    for (const [nb, w] of adjIndex[cur]) {
+    for (const [nb, w] of adj[cur]) {
       const t = g.get(cur) + w;
       if (t < (g.get(nb) ?? Infinity)) {
         came.set(nb, cur); g.set(nb, t);
-        f.set(nb, t + heuristic(nb, goal));
+        f.set(nb, t + remaining(nb));
         open.add(nb);
       }
     }
@@ -3175,13 +3254,50 @@ function roomRouteHeader() {
   return `<div><b>${busEsc(destinationRoom.code)}</b> · ${roomBuilding(destinationRoom, building)} · ${roomFloor(destinationRoom)}
     <button onclick="openRoom(destinationRoom)">${T('showRoom')}</button></div>`;
 }
-function drawRoute() {
+function routeOptions(r){
+  const [bridge,outdoor,note]={
+    zh:['走连廊','走室外','楼内虚线为估算，未计换层。请确认开放时间。'],
+    ja:['連絡通路','屋外経路','館内の破線は概算です。階の移動は含みません。開館時間をご確認ください。'],
+    en:['Walkways','Outdoors','Indoor links are estimated. Floor changes excluded. Check opening hours.'],
+    ko:['연결 통로','실외 경로','실내 점선 구간은 추정치입니다. 층간 이동은 제외됩니다. 개방 시간을 확인하세요.'],
+    hi:['संपर्क पुल','बाहरी मार्ग','अंदर की दूरी अनुमानित है। मंज़िल बदलना शामिल नहीं है। खुलने का समय जाँचें।'],
+    es:['Pasarelas','Exterior','Tramos interiores estimados, sin cambios de planta. Consulte los horarios.'],
+    fr:['Passerelles','Extérieur','Trajets intérieurs estimés, hors changements d’étage. Vérifiez les horaires.']
+  }[lang];
+  let html='';
+  if(r.bridges){
+    const names=r.bridges.map(id=>{
+      const p=CampusAtlas.bridgeProfiles[id];
+      const name=p['name_'+lang]||p.name_en;
+      return busEsc(name)+(p.level?' ('+p.level+')':'');
+    });
+    html='<div class="route-steps">'+names.join(' → ')+'</div><small>'+note+'</small>';
+  }
+  if(r.alternative!=null){
+    const mode=r.bridges?'outside':'bridge';
+    html+='<button data-route-mode="'+mode+'" onclick="drawRoute(this.dataset.routeMode)">'+
+      (r.bridges?outdoor:bridge)+' · '+Math.round(r.alternative)+' m</button>';
+  }
+  return html;
+}
+function markWalkways(ids){
+  const previous=buildingRenderer.routeBridges;
+  if(!previous?.size && !ids?.length)return;
+  buildingRenderer.routeBridges=new Set(ids);
+  buildingLayer.eachLayer(layer=>{
+    const id=layer.atlasBuilding.i;
+    if(layer.atlasItem && (previous?.has(id)||buildingRenderer.routeBridges.has(id))){
+      buildingRenderer._requestRedraw(layer);
+    }
+  });
+}
+function drawRoute(preference='shorter') {
   clearRoute(false);
   if (destinationRoom && routeFrom[0] === routeTo[0] && routeFrom[1] === routeTo[1]) {
     setBarPart('route-status',roomRouteHeader() + T('sameBuilding') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
     return;
   }
-  const r = routeBetween(routeFrom, routeTo);
+  const r = routeBetween(routeFrom, routeTo, preference);
   if (!r || r.error) {
     setBarPart('route-status',roomRouteHeader() + T(r ? r.error : 'uncovered') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
     return;
@@ -3193,11 +3309,15 @@ function drawRoute() {
   // 路线随道路贴地，白色边线提高可见度，露出的楼体仍可正常点选。
   if (!window.routeRenderer) window.routeRenderer = L.canvas({pane:'walkingRoute'});
   const RR = window.routeRenderer;
+  const solid=r.spans || lls;
+  const dashed=r.inside || [head,tail];
+  // 3D 桥面由建筑画布按遮挡顺序高亮，平面模式使用相同的桥头坐标。
+  const lineOptions=r.bridges ? {pane:'walkingRoute',className:'route-span'} : {renderer:RR};
+  markWalkways(r.bridges);
   routeLine = L.layerGroup([
-    L.polyline(lls, { renderer: RR, interactive:false, color: '#ffffff', weight: 8, opacity: 0.9 }),
-    L.polyline(head, { renderer: RR, interactive:false, color: '#8b1f41', weight: 3, dashArray: '4 6', opacity: 0.7 }),
-    L.polyline(lls, { renderer: RR, interactive:false, color: '#8b1f41', weight: 5, opacity: 0.85 }),
-    L.polyline(tail, { renderer: RR, interactive:false, color: '#8b1f41', weight: 3, dashArray: '4 6', opacity: 0.7 }),
+    L.polyline(solid,{...lineOptions,interactive:false,color:'#ffffff',weight:8,opacity:.9}),
+    L.polyline(dashed,{renderer:RR,interactive:false,color:'#8b1f41',weight:3,dashArray:'4 6',opacity:.7}),
+    L.polyline(solid,{...lineOptions,interactive:false,color:'#8b1f41',weight:5,opacity:.85}),
   ]).addTo(map);
   routeMarks = [
     L.marker([routeFrom[1], routeFrom[0]], {
@@ -3210,10 +3330,12 @@ function drawRoute() {
   map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
   const total = Math.round(dist);
   setBarPart('route-status',roomRouteHeader() + T('route')(total, Math.max(1, Math.round(total / 80)))
-    + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
+    + routeOptions(r)
+    + (!r.bridges && Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
 }
 function clearRoute(reset) {
+  markWalkways(null);
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
   routeMarks.forEach(m => map.removeLayer(m)); routeMarks = [];
   if (reset) { routeRevision++; destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
