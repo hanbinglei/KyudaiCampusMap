@@ -34,9 +34,11 @@ const CampusWoodland=(()=>{
     const models=Array.from({length:6},(_,i)=>crownModel(i));
     const images=new Map();
     let cameraKey='';
-    function sprite(v,ratio){
+    function sprite(v,ratio,preview){
       // 树根每帧重投影，近似圆冠共用相邻视角的像素纹理。
-      const angle=Math.round(atlas.camera.angle/5)*5%360,pitch=Math.round(atlas.camera.pitch*24)/24;
+      // 旋转时复用同一组圆形树冠，树根位置与遮挡深度仍由当前相机计算。
+      const angle=preview ? 0 : Math.round(atlas.camera.angle/5)*5%360;
+      const pitch=preview ? Math.round(atlas.camera.pitch*5)/5 : Math.round(atlas.camera.pitch*24)/24;
       const key=angle+'|'+pitch;
       if(key!==cameraKey){images.clear();cameraKey=key;}
       const bin=Math.round(4*ratio),id=v*100+bin;
@@ -51,11 +53,11 @@ const CampusWoodland=(()=>{
       tiles.get(key).push({root,ground:ItoTerrain.elevation(root.x,root.y),size:r/40,
         ratio:h/(r/5),variant:v,lod:((x*73856093)^(y*19349663))&15});
     }
-    function visible(view,extent){
+    function visible(view,extent,preview=false){
       const z=map.getZoom(),result=[];
       if(!atlas.camera.active || atlas.camera.study || z<16)return result;
       const k=2**(z-14),unit=k/ItoTerrain.metres,origin=map.getPixelOrigin();
-      const limit=z>=18?16:z>=17?8:2;
+      const limit=preview ? (z>=19?16:z>=18?8:z>=17?3:1) : (z>=18?16:z>=17?8:2);
       const firstX=Math.max(0,Math.floor((extent.min.x-ItoDEM.x)/16));
       const lastX=Math.min(stride-1,Math.floor((extent.max.x-ItoDEM.x)/16));
       const firstY=Math.max(0,Math.floor((extent.min.y-ItoDEM.y)/16));
@@ -68,7 +70,7 @@ const CampusWoodland=(()=>{
           const root=atlas.project14(t.root,t.ground).multiplyBy(k).subtract(origin);
           const r=t.size*unit,w=4.4*r+1,h=(8*t.ratio+4.4)*r+1;
           if(root.x+w<view.min.x || root.x-w>view.max.x || root.y+w<view.min.y || root.y-h>view.max.y)continue;
-          const img=sprite(t.variant,t.ratio),scale=r/img.density;
+          const img=sprite(t.variant,t.ratio,preview),scale=r/img.density;
           const tree={img,scale,x:root.x+img.minX*scale,y:root.y+img.minY*scale};
           const depth=atlas.project14(t.root,ItoTerrain.datum).y*k-origin.y;
           result.push({layer:{atlasItem:{depth,tree}}});
@@ -79,9 +81,10 @@ const CampusWoodland=(()=>{
     return {visible};
   }
   function draw(ctx,{img,x,y,scale}){
-    const smooth=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;
+    const smooth=ctx.imageSmoothingEnabled;
+    if(smooth)ctx.imageSmoothingEnabled=false;
     ctx.drawImage(img.canvas,x,y,img.canvas.width*scale,img.canvas.height*scale);
-    ctx.imageSmoothingEnabled=smooth;
+    if(smooth)ctx.imageSmoothingEnabled=true;
   }
   return {create,draw};
 })();

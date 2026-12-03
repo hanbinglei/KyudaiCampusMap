@@ -52,12 +52,18 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   }
   function commit(g,final){
     const zoom=clamp(Math.round(g.z),map.getMinZoom(),map.getMaxZoom());
-    const changed=Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
+    const changed=renderer.previewing || Math.abs(delta(atlas.camera.angle-g.angle))>.0001 || atlas.camera.pitch!==g.pitch ||
       map.getZoom()!==zoom || map.latLngToContainerPoint(g.geo).distanceTo(g.screen)>1;
     atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
     const centre=map.unproject(map.project(g.geo,zoom).add(map.getSize().divideBy(2)).subtract(g.screen),zoom);
-    clearOverlayTransforms();
-    stage.style.transform='';root.classList.remove('atlas-gesture','atlas-scale-preview');canvas.remove();
+    // 大角度转动中仅校准底图。同一帧继续画预览，松手再生成正式楼体和拾取顺序。
+    renderer.previewing=!final;
+    if(final){
+      clearOverlayTransforms();
+      stage.style.transform='';
+      root.classList.remove('atlas-gesture','atlas-scale-preview');
+      canvas.remove();
+    }
     if(changed)map._resetView(centre,zoom,true);
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
     indicator(g.angle,g.pitch);
@@ -66,10 +72,11 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   function paint(){
     frame=0;
     const g=gesture;if(!g || !g.moved)return;
-    const k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
+    let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
     // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
     if(Math.abs(turn)>.64 || k>1.85 || k<.56 || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
-      commit(g,false);return;
+      commit(g,false);
+      k=2**(g.z-map.getZoom());turn=0;
     }
     const co=Math.cos(turn),si=Math.sin(turn),p=g.pitch,base=g.basePitch;
     const a=k*co,b=k*p*si,c=-k*si/base,d=k*p*co/base;
@@ -88,7 +95,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     if(renderer._container){
       // 视角固定时整幅画面只做等比缩放和平移。缓冲区覆盖当前视野即可直接复用。
       const flat=turn===0 && p===base;
-      const covers=flat && renderer._bounds && [new DOMPoint(0,0),new DOMPoint(size.x,size.y)].every(pt=>{
+      const covers=!renderer.previewing && flat && renderer._bounds && [new DOMPoint(0,0),new DOMPoint(size.x,size.y)].every(pt=>{
         const q=inverse.transformPoint(pt);return renderer._bounds.contains(L.point(q.x-offset.x,q.y-offset.y));
       });
       root.classList.toggle('atlas-scale-preview',Boolean(covers));

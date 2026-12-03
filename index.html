@@ -352,7 +352,8 @@
 .atlas-gesture .bus-marker,.atlas-gesture .bus-ring{transition:none!important}
 .atlas-gesture .bldg-canvas,.atlas-gesture .bldg-label{visibility:hidden}
 .atlas-scale-preview .bldg-canvas{visibility:visible;filter:none}
-.atlas-gesture .atlas-stage{will-change:transform}
+.atlas-gesture .atlas-stage,.atlas-panning .leaflet-map-pane{will-change:transform}
+.atlas-panning .bldg-canvas{filter:none}
 .atlas-scale-preview .atlas-preview{display:none}
 .atlas-preview{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 #atlas-mode[aria-pressed=true]{background:#405845;color:white}
@@ -1247,7 +1248,11 @@ function fitCampusView() {
 // 浏览器面板/窗口在页面加载后才定型尺寸 → 视口变化时重校一次默认视角；
 // 用户一旦开始拖动/缩放就不再打扰
 let autoFitActive = true;
-map.on('dragstart', () => { autoFitActive = false; });
+map.on('dragstart', () => {
+  autoFitActive=false;
+  map.getContainer().classList.add('atlas-panning');
+});
+map.on('moveend',()=>map.getContainer().classList.remove('atlas-panning'));
 document.getElementById('map').addEventListener('wheel', () => { autoFitActive = false; }, { passive: true, once: true });
 map.on('resize', () => { if (autoFitActive && campusBoundary) fitCampusView(); });
 // 一次性延迟重校：兜底"容器尺寸晚于数据就绪"的宿主环境（内嵌 webview 等）
@@ -1443,6 +1448,7 @@ function visibleRoofAnchor(layer,front,width,used,preferred) {
   return fallback;
 }
 function placeBuildingLabels() {
+  if(buildingRenderer.previewing)return;
   if(labelLayer)map.removeLayer(labelLayer);
   labelLayer=null;
   const z=map.getZoom();
