@@ -2,8 +2,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
   let cached;
-  function sprite(angle,pitch,near,verticalScale=1) {
-    if(cached && cached.angle===angle && cached.pitch===pitch && cached.near===near && cached.verticalScale===verticalScale) return cached;
+  function sprite(angle,pitch,near,verticalScale=1,sampling=density) {
+    if(cached && cached.density===sampling && cached.angle===angle && cached.pitch===pitch && cached.near===near && cached.verticalScale===verticalScale) return cached;
     const turn=angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn),up=Math.sqrt(1-pitch*pitch);
     function axes(x,y) {
       const [east,south]=toMap(x,y);
@@ -16,7 +16,7 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       const [across,toward]=axes(x,y),dist=(toward-pivotY)*up+z*pitch;
       // 近景用透视投影；降低观察点即可看到檐底。地图总览仍与地理底图共用正交投影。
       const k=near?distance/(distance-dist):1;
-      return [(pivotX+(across-pivotX)*k)*density,(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*density,near?k:dist];
+      return [(pivotX+(across-pivotX)*k)*sampling,(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling,near?k:dist];
     }
     const projected=faces.map(f=>({p:f.points.map(project),colour:f.colour}));
     const points=projected.flatMap(f=>f.p);
@@ -40,11 +40,14 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     }
     for(const {p,colour} of projected){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
     ctx.putImageData(pixels,0,0);
-    cached={canvas,pixels:pixels.data,minX,minY,density,angle,pitch,near,verticalScale};return cached;
+    cached={canvas,pixels:pixels.data,minX,minY,density:sampling,angle,pitch,near,verticalScale};return cached;
   }
-  function placement(map,angle,pitch,near,verticalScale=1) {
-    const img=sprite(angle,pitch,near,verticalScale),anchor=map.latLngToLayerPoint(anchorLatLng);
-    const scale=L.CRS.EPSG3857.scale(map.getZoom())/(40075016.686*Math.cos(33.6*Math.PI/180))/density;
+  function placement(map,angle,pitch,near,verticalScale=1,previewScale=0) {
+    const pixelsPerMetre=L.CRS.EPSG3857.scale(map.getZoom())/(40075016.686*Math.cos(33.6*Math.PI/180));
+    // 手势画布按 CSS 像素绘制。按实际显示大小采样，松手后恢复原生像素模型。
+    const sampling=previewScale ? Math.min(density,Math.max(1,Math.ceil(pixelsPerMetre*previewScale))) : density;
+    const img=sprite(angle,pitch,near,verticalScale,sampling),anchor=map.latLngToLayerPoint(anchorLatLng);
+    const scale=pixelsPerMetre/img.density;
     return {img,scale,x:anchor.x+img.minX*scale,y:anchor.y+img.minY*scale};
   }
   function draw(ctx,place) {

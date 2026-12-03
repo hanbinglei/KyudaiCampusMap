@@ -57,7 +57,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
     const centre=map.unproject(map.project(g.geo,zoom).add(map.getSize().divideBy(2)).subtract(g.screen),zoom);
     clearOverlayTransforms();
-    stage.style.transform='';root.classList.remove('atlas-gesture');canvas.remove();
+    stage.style.transform='';root.classList.remove('atlas-gesture','atlas-scale-preview');canvas.remove();
     if(changed)map._resetView(centre,zoom,true);
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
     indicator(g.angle,g.pitch);
@@ -86,12 +86,20 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       if(ll)anchors.push([el,layer,ll,map.latLngToContainerPoint(ll)]);
     }
     if(renderer._container){
-      if(!canvas.isConnected)renderer._container.before(canvas);
-      if(canvas.width!==size.x)canvas.width=size.x;
-      if(canvas.height!==size.y)canvas.height=size.y;
+      // 视角固定时整幅画面只做等比缩放和平移。缓冲区覆盖当前视野即可直接复用。
+      const flat=turn===0 && p===base;
+      const covers=flat && renderer._bounds && [new DOMPoint(0,0),new DOMPoint(size.x,size.y)].every(pt=>{
+        const q=inverse.transformPoint(pt);return renderer._bounds.contains(L.point(q.x-offset.x,q.y-offset.y));
+      });
+      root.classList.toggle('atlas-scale-preview',Boolean(covers));
+      if(!covers){
+        if(!canvas.isConnected)renderer._container.before(canvas);
+        if(canvas.width!==size.x)canvas.width=size.x;
+        if(canvas.height!==size.y)canvas.height=size.y;
+      }
 
       canvas.style.transform='translate('+(-offset.x)+'px,'+(-offset.y)+'px) '+inverse.toString();
-      ctx.clearRect(0,0,size.x,size.y);
+      if(!covers)ctx.clearRect(0,0,size.x,size.y);
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
@@ -101,7 +109,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
-        renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
+        if(!covers)renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
     indicator(g.angle,g.pitch);

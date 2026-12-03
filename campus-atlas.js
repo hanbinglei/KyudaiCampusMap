@@ -603,7 +603,7 @@ function attach(layer,meta) {
       const verticalScale=!camera.study && meta.i===HE10.id ? (roof-floor)/(roof-baseLevel) : 1;
       const model=detail.placement(this._map,
         this.gesturePreview ? Math.round(camera.angle/4)*4 : camera.angle,
-        this.gesturePreview ? Math.round(camera.pitch*32)/32 : camera.pitch,Boolean(camera.study),verticalScale);
+        this.gesturePreview ? Math.round(camera.pitch*32)/32 : camera.pitch,Boolean(camera.study),verticalScale,this.gesturePreview);
       const anchor=base.latLngToPoint(L.latLng(detail.anchorLatLng),14);
       model.y+=(ItoTerrain.elevation(anchor.x,anchor.y)-(pavilion?.base ?? floor))*terrainLift()*scale;
       this.atlasItem.detail=detail;
@@ -726,7 +726,7 @@ const Renderer=L.Canvas.extend({
     for(const layer of layers){
       if(!extent.intersects(layer.atlasFootBounds))continue;
       const preview=Object.create(layer);
-      preview.gesturePreview=true;
+      preview.gesturePreview=k;
       preview._project();
       if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
     }

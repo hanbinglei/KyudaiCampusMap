@@ -351,6 +351,9 @@
 .atlas-gesture{cursor:grabbing}
 .atlas-gesture .bus-marker,.atlas-gesture .bus-ring{transition:none!important}
 .atlas-gesture .bldg-canvas,.atlas-gesture .bldg-label{visibility:hidden}
+.atlas-scale-preview .bldg-canvas{visibility:visible;filter:none}
+.atlas-gesture .atlas-stage{will-change:transform}
+.atlas-scale-preview .atlas-preview{display:none}
 .atlas-preview{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 #atlas-mode[aria-pressed=true]{background:#405845;color:white}
 #ctrl{right:auto;left:12px;top:50%;bottom:auto;transform:translateY(-50%)}
@@ -1132,8 +1135,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
   let cached;
-  function sprite(angle,pitch,near,verticalScale=1) {
-    if(cached && cached.angle===angle && cached.pitch===pitch && cached.near===near && cached.verticalScale===verticalScale) return cached;
+  function sprite(angle,pitch,near,verticalScale=1,sampling=density) {
+    if(cached && cached.density===sampling && cached.angle===angle && cached.pitch===pitch && cached.near===near && cached.verticalScale===verticalScale) return cached;
     const turn=angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn),up=Math.sqrt(1-pitch*pitch);
     function axes(x,y) {
       const [east,south]=toMap(x,y);
@@ -1146,7 +1149,7 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       const [across,toward]=axes(x,y),dist=(toward-pivotY)*up+z*pitch;
       // 近景用透视投影；降低观察点即可看到檐底。地图总览仍与地理底图共用正交投影。
       const k=near?distance/(distance-dist):1;
-      return [(pivotX+(across-pivotX)*k)*density,(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*density,near?k:dist];
+      return [(pivotX+(across-pivotX)*k)*sampling,(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling,near?k:dist];
     }
     const projected=faces.map(f=>({p:f.points.map(project),colour:f.colour}));
     const points=projected.flatMap(f=>f.p);
@@ -1170,11 +1173,14 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     }
     for(const {p,colour} of projected){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
     ctx.putImageData(pixels,0,0);
-    cached={canvas,pixels:pixels.data,minX,minY,density,angle,pitch,near,verticalScale};return cached;
+    cached={canvas,pixels:pixels.data,minX,minY,density:sampling,angle,pitch,near,verticalScale};return cached;
   }
-  function placement(map,angle,pitch,near,verticalScale=1) {
-    const img=sprite(angle,pitch,near,verticalScale),anchor=map.latLngToLayerPoint(anchorLatLng);
-    const scale=L.CRS.EPSG3857.scale(map.getZoom())/(40075016.686*Math.cos(33.6*Math.PI/180))/density;
+  function placement(map,angle,pitch,near,verticalScale=1,previewScale=0) {
+    const pixelsPerMetre=L.CRS.EPSG3857.scale(map.getZoom())/(40075016.686*Math.cos(33.6*Math.PI/180));
+    // 手势画布按 CSS 像素绘制。按实际显示大小采样，松手后恢复原生像素模型。
+    const sampling=previewScale ? Math.min(density,Math.max(1,Math.ceil(pixelsPerMetre*previewScale))) : density;
+    const img=sprite(angle,pitch,near,verticalScale,sampling),anchor=map.latLngToLayerPoint(anchorLatLng);
+    const scale=pixelsPerMetre/img.density;
     return {img,scale,x:anchor.x+img.minX*scale,y:anchor.y+img.minY*scale};
   }
   function draw(ctx,place) {
@@ -3720,7 +3726,7 @@ function attach(layer,meta) {
       const verticalScale=!camera.study && meta.i===HE10.id ? (roof-floor)/(roof-baseLevel) : 1;
       const model=detail.placement(this._map,
         this.gesturePreview ? Math.round(camera.angle/4)*4 : camera.angle,
-        this.gesturePreview ? Math.round(camera.pitch*32)/32 : camera.pitch,Boolean(camera.study),verticalScale);
+        this.gesturePreview ? Math.round(camera.pitch*32)/32 : camera.pitch,Boolean(camera.study),verticalScale,this.gesturePreview);
       const anchor=base.latLngToPoint(L.latLng(detail.anchorLatLng),14);
       model.y+=(ItoTerrain.elevation(anchor.x,anchor.y)-(pavilion?.base ?? floor))*terrainLift()*scale;
       this.atlasItem.detail=detail;
@@ -3843,7 +3849,7 @@ const Renderer=L.Canvas.extend({
     for(const layer of layers){
       if(!extent.intersects(layer.atlasFootBounds))continue;
       const preview=Object.create(layer);
-      preview.gesturePreview=true;
+      preview.gesturePreview=k;
       preview._project();
       if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
     }
@@ -4075,7 +4081,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
     const centre=map.unproject(map.project(g.geo,zoom).add(map.getSize().divideBy(2)).subtract(g.screen),zoom);
     clearOverlayTransforms();
-    stage.style.transform='';root.classList.remove('atlas-gesture');canvas.remove();
+    stage.style.transform='';root.classList.remove('atlas-gesture','atlas-scale-preview');canvas.remove();
     if(changed)map._resetView(centre,zoom,true);
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
     indicator(g.angle,g.pitch);
@@ -4104,12 +4110,20 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       if(ll)anchors.push([el,layer,ll,map.latLngToContainerPoint(ll)]);
     }
     if(renderer._container){
-      if(!canvas.isConnected)renderer._container.before(canvas);
-      if(canvas.width!==size.x)canvas.width=size.x;
-      if(canvas.height!==size.y)canvas.height=size.y;
+      // 视角固定时整幅画面只做等比缩放和平移。缓冲区覆盖当前视野即可直接复用。
+      const flat=turn===0 && p===base;
+      const covers=flat && renderer._bounds && [new DOMPoint(0,0),new DOMPoint(size.x,size.y)].every(pt=>{
+        const q=inverse.transformPoint(pt);return renderer._bounds.contains(L.point(q.x-offset.x,q.y-offset.y));
+      });
+      root.classList.toggle('atlas-scale-preview',Boolean(covers));
+      if(!covers){
+        if(!canvas.isConnected)renderer._container.before(canvas);
+        if(canvas.width!==size.x)canvas.width=size.x;
+        if(canvas.height!==size.y)canvas.height=size.y;
+      }
 
       canvas.style.transform='translate('+(-offset.x)+'px,'+(-offset.y)+'px) '+inverse.toString();
-      ctx.clearRect(0,0,size.x,size.y);
+      if(!covers)ctx.clearRect(0,0,size.x,size.y);
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
@@ -4119,7 +4133,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
-        renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
+        if(!covers)renderer.drawGesture(ctx,g.geo,g.screen,k,size,g.layers);
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
     indicator(g.angle,g.pitch);
