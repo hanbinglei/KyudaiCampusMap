@@ -152,6 +152,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
+    map.fire('atlaspreview');
     indicator(g.angle,g.pitch);
   }
   function schedule(){
@@ -331,12 +332,15 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
   }
+  function displayedLayerPoint(layerPoint){
+    const p=map.layerPointToContainerPoint(layerPoint);
+    return gesture?.view ? gesture.view.matrix.transformPoint(p) : p;
+  }
   // 基准页读正在显示的预览视角；双指或滚轮松开前，Leaflet 仍保留起始视角。
   function displayedView(anchor){
-    const view=gesture?.view,base=map.latLngToContainerPoint(anchor);
-    const p=view?view.matrix.transformPoint(base):base;
+    const view=gesture?.view,p=displayedLayerPoint(map.latLngToLayerPoint(anchor));
     return {x:p.x,y:p.y,zoom:view?.zoom??map.getZoom(),angle:view?.angle??atlas.camera.angle,
       pitch:view?.pitch??atlas.camera.pitch,active:atlas.camera.active,preview:Boolean(view)};
   }
-  sync();return {sync,setLanguage,finish,alignVehicle,displayedView};
+  sync();return {sync,setLanguage,finish,alignVehicle,displayedView,displayedLayerPoint};
 }

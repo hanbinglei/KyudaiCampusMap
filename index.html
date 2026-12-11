@@ -2279,6 +2279,7 @@ function busInit(sch, rts) {
     syncBusClock();
     // 视角变化只重定位，车辆进度始终取自班次时间。
     map.on('movestart viewprereset',()=>{for(const m of busMarkers.values()){m._sampleEpoch=null;m.stopPlayback();}});
+    map.on('move atlaspreview',revealApproachingBuses);
     map.on('moveend',busRender);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
@@ -3187,20 +3188,42 @@ function animateBuses(frameTime){
   if(needsFrames)requestBusFrame();
   else if(running && !busFrameId)busWakeTimer=setTimeout(requestBusFrame,100);
 }
+// 经纬度只在班次刷新或正式视角提交时投影，手势中的边界检测复用图层坐标。
+let offscreenBusPoints=[],busViewFrame=0;
+function busInScreenBounds(layerPoint,bounds){
+  const p=cameraControls.displayedLayerPoint(layerPoint);
+  return bounds.contains([p.x,p.y]);
+}
+function revealApproachingBuses(){
+  if(busViewFrame || !offscreenBusPoints.length || document.hidden)return;
+  busViewFrame=requestAnimationFrame(()=>{
+    busViewFrame=0;
+    const edge=L.bounds([0,0],map.getSize()).pad(.05);
+    if(offscreenBusPoints.some(p=>busInScreenBounds(p,edge)))busRender();
+  });
+}
 function busRender() {
   if (!BUS_ANIM || !busRoutes) return;
   // 用地图实际的 minZoom 兜底：闸门永远不会高于用户能达到的最小缩放
   const gate = Math.min(BUS_MIN_ZOOM, map.getMinZoom());
-  /* 只画【当前视野内】的车。
-     线路已扩到 10 条，同屏在途车最多七八辆，其中不少在校外区段上 ——
-     画在画面之外既看不见也白耗每秒一次的 setLatLng。
-     稍微放宽一点边界（pad），免得车在屏幕边缘反复进出、一闪一闪。 */
-  const view = map.getBounds().pad(0.25);
+  // 按实际显示的画面留出四分之一屏预加载区，旋转预览也使用正在显示的投影。
+  cancelAnimationFrame(busViewFrame);busViewFrame=0;
+  offscreenBusPoints=[];
+  const view=L.bounds([0,0],map.getSize()).pad(.25);
   const okZoom = map.getZoom() >= gate;
   const clock=performance.now(),epoch=Date.now();
   const buses=okZoom?busPositions(epoch):[];
   if(map.listens('fleetpositions'))map.fire('fleetpositions',{buses});
-  const list=okZoom?buses.concat(officialShowa?[]:showaDepartures()).filter(b=>view.contains([b.lat,b.lon])):[];
+  const list=okZoom?buses.concat(officialShowa?[]:showaDepartures()).filter(b=>{
+    const point=map.project([b.lat,b.lon]).subtract(map.getPixelOrigin());
+    if(busInScreenBounds(point,view))return true;
+    const card=busMarkers.get(busMarkerId(b))?._busPopup?.getElement();
+    if(card){
+      const a=card.getBoundingClientRect(),v=map.getContainer().getBoundingClientRect();
+      if(a.right>v.left && a.left<v.right && a.bottom>v.top && a.top<v.bottom)return true;
+    }
+    offscreenBusPoints.push(point);return false;
+  }):[];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
 

@@ -644,6 +644,24 @@ test('合成公交只在采样时唤醒，切回逐帧时取消等待，后台�
   assert.equal(pending.size,0);
 });
 
+test('视角预览将边缘车辆提前载入，同一帧内多次移动只检查一次',()=>{
+  let offset=0,next=null,queued=0,renders=0;
+  const ctx=vm.createContext({
+    document:{hidden:false},map:{getSize:()=>({x:200,y:100})},busRender:()=>renders++,
+    cameraControls:{displayedLayerPoint:p=>({x:p.x+offset,y:p.y})},
+    requestAnimationFrame:fn=>{next=fn;return ++queued;},
+    L:{bounds:(_,size)=>({pad:k=>({contains:([x,y])=>x>=-k*size.x && x<=(1+k)*size.x &&
+      y>=-k*size.y && y<=(1+k)*size.y})})}
+  });
+  vm.runInContext(html.slice(html.indexOf('let offscreenBusPoints='),html.indexOf('function busRender()')),ctx);
+  ctx.revealApproachingBuses();assert.equal(queued,0);
+  vm.runInContext('offscreenBusPoints=[{x:270,y:50}]',ctx);
+  ctx.revealApproachingBuses();ctx.revealApproachingBuses();assert.equal(queued,1);
+  next();assert.equal(renders,0);
+  offset=-61;ctx.revealApproachingBuses();next();assert.equal(renders,1);
+  ctx.document.hidden=true;ctx.revealApproachingBuses();assert.equal(queued,2);
+});
+
 test('随车弹窗与车标共用连续投影，并保留弹窗尖角偏移',()=>{
   const placed=[];
   const popup=vm.runInNewContext(html.slice(html.indexOf('const VehiclePopup='),html.indexOf('function openVehiclePopup('))+'\nVehiclePopup',{
