@@ -2042,6 +2042,7 @@ let busStopNames = new Set();   // 有时刻表数据的站名（8 个校内站�
    且缺键时回退英文，不会像 chip 那样直接渲染出 undefined。 */
 const BUS_I18N = {
   zh: { datasets:{"schedule":"时刻表","routes":"线路","holidays":"节假日日历","platforms":"站牌","showa":"昭和巴士行驶轨迹"},
+        gpsStatus:{"schedule":"本页按时刻表显示车位。实车位置可用 PINA 或扫描站牌二维码查看。","loading":"正在获取昭和巴士定位…","empty":"目前没有校区及附近班次的新定位。","failed":"昭和巴士定位暂时中断。已有定位按上报时间显示，过期后回到时刻表推算。"},
         loading:'公交数据载入中…',failed:'公交数据载入失败',partial:'部分公交数据未载入',
         toward:'駅 → 九大 方向', arrive:'到达', next:'下一班', inMin:(n)=>`${n} 分钟后`,
         soon:'即将到达', none:'今日已无班次', noData:'本站未收录时刻表',
@@ -2053,6 +2054,7 @@ const BUS_I18N = {
         aimoFree:'校内接驳 · 免费 · 需用 app 预约', aimoDropOnly:'终点站，只下不上', aimoOff:'今日不运行 · 仅学期内平日运行（土日祝停运）',
         day:{weekday:'平日',saturday:'周六',holiday:'周日·节假日'} },
   ja: { datasets:{"schedule":"時刻表","routes":"路線","holidays":"祝日カレンダー","platforms":"のりば","showa":"昭和バスの運行経路"},
+        gpsStatus:{"schedule":"このページの車両位置は時刻表による推定です。実際の位置は PINA またはバス停の QR コードで確認できます。","loading":"昭和バスの位置情報を取得中…","empty":"現在、キャンパスと周辺の便に新しい位置情報はありません。","failed":"昭和バスの位置情報を取得できません。直近の報告が期限を過ぎると時刻表による推定に戻ります。"},
         loading:'バス情報を読み込んでいます…',failed:'バス情報を読み込めませんでした',partial:'一部のバス情報を読み込めませんでした',
         toward:'駅 → 九大 方向', arrive:'着', next:'次の便', inMin:(n)=>`あと ${n} 分`,
         soon:'まもなく', none:'本日の運行は終了', noData:'この停留所の時刻表は未収録',
@@ -2064,6 +2066,7 @@ const BUS_I18N = {
         aimoFree:'学内シャトル · 無料 · アプリ予約制', aimoDropOnly:'終点、降車のみ', aimoOff:'本日運休 · 学期中の平日のみ運行（土日祝運休）',
         day:{weekday:'平日',saturday:'土曜',holiday:'日祝'} },
   en: { datasets:{"schedule":"timetable","routes":"routes","holidays":"holiday calendar","platforms":"boarding points","showa":"Showa bus paths"},
+        gpsStatus:{"schedule":"This page estimates positions from the timetable. For live locations, use PINA or scan the QR code at a stop.","loading":"Checking Showa bus locations…","empty":"No recent location reports for buses on or near campus.","failed":"Showa location updates are unavailable. Recent reports retain their timestamps until they expire and timetable estimates resume."},
         loading:'Loading bus data…',failed:'Bus data could not be loaded',partial:'Some bus data could not be loaded',
         toward:'Station → Campus', arrive:'arr.', next:'Next', inMin:(n)=>`in ${n} min`,
         soon:'arriving', none:'No more buses today', noData:'No timetable for this stop',
@@ -2075,6 +2078,7 @@ const BUS_I18N = {
         aimoFree:'Campus shuttle · Free · App booking required', aimoDropOnly:'Terminus, drop-off only', aimoOff:'Not running today · weekdays during term only',
         day:{weekday:'Weekday',saturday:'Saturday',holiday:'Sun/Holiday'} },
   ko: { datasets:{"schedule":"시간표","routes":"노선","holidays":"공휴일 달력","platforms":"승차 위치","showa":"쇼와 버스 경로"},
+        gpsStatus:{"schedule":"이 페이지의 차량 위치는 시간표로 추정합니다. 실시간 위치는 PINA 또는 정류장 QR 코드로 확인하세요.","loading":"쇼와 버스 위치를 확인하는 중…","empty":"현재 캠퍼스와 주변 노선의 최신 위치 정보가 없습니다.","failed":"쇼와 버스 위치 정보를 받을 수 없습니다. 최근 보고가 만료되면 시간표 추정 위치로 돌아갑니다."},
         loading:'버스 정보를 불러오는 중…',failed:'버스 정보를 불러오지 못했습니다',partial:'일부 버스 정보를 불러오지 못했습니다',
         toward:'역 → 캠퍼스 방향', arrive:'도착', next:'다음 차', inMin:(n)=>`${n}분 후`,
         soon:'곧 도착', none:'오늘 운행 종료', noData:'이 정류장의 시간표는 미수록',
@@ -2086,6 +2090,7 @@ const BUS_I18N = {
         aimoFree:'교내 셔틀 · 무료 · 앱 예약 필요', aimoDropOnly:'종점, 하차만 가능', aimoOff:'오늘 운행 없음 · 학기 중 평일만 운행',
         day:{weekday:'평일',saturday:'토요일',holiday:'일요일·공휴일'} },
   hi: { datasets:{"schedule":"समय सारणी","routes":"बस मार्ग","holidays":"छुट्टियों का कैलेंडर","platforms":"बस स्टॉप","showa":"शोवा बस के मार्ग"},
+        gpsStatus:{"schedule":"यह पृष्ठ समय सारणी से बसों का स्थान दिखाता है। वास्तविक स्थान के लिए PINA खोलें या बस स्टॉप का QR कोड स्कैन करें।","loading":"शोवा बसों की स्थिति प्राप्त की जा रही है…","empty":"परिसर या आसपास की बसों की कोई हाल की स्थिति रिपोर्ट नहीं है।","failed":"शोवा बसों की स्थिति अभी उपलब्ध नहीं है। पिछली रिपोर्ट की अवधि समाप्त होने पर समय सारणी का अनुमान दिखेगा।"},
         loading:'बस की जानकारी लोड हो रही है…',failed:'बस की जानकारी लोड नहीं हो सकी',partial:'बस की कुछ जानकारी लोड नहीं हो सकी',
         toward:'स्टेशन → कैंपस', arrive:'आगमन', next:'अगली बस', inMin:(n)=>`${n} मिनट में`,
         soon:'आ रही है', none:'आज और बसें नहीं', noData:'इस स्टॉप का समय उपलब्ध नहीं',
@@ -2097,6 +2102,7 @@ const BUS_I18N = {
         aimoFree:'कैंपस शटल · निःशुल्क · ऐप बुकिंग आवश्यक', aimoDropOnly:'अंतिम स्टॉप, केवल उतरना', aimoOff:'आज सेवा नहीं · केवल सत्र के कार्यदिवसों में',
         day:{weekday:'कार्यदिवस',saturday:'शनिवार',holiday:'रविवार/अवकाश'} },
   es: { datasets:{"schedule":"horarios","routes":"líneas","holidays":"calendario de festivos","platforms":"puntos de embarque","showa":"recorridos de Showa Bus"},
+        gpsStatus:{"schedule":"Esta página estima las posiciones según el horario. Para ver la ubicación en directo, usa PINA o escanea el código QR de la parada.","loading":"Consultando la ubicación de los autobuses Showa…","empty":"No hay ubicaciones recientes de los autobuses del campus o de sus alrededores.","failed":"Las actualizaciones de Showa no están disponibles. Al caducar los últimos informes, se mostrarán posiciones estimadas."},
         loading:'Cargando datos de autobuses…',failed:'No se pudieron cargar los datos de autobuses',partial:'Faltan algunos datos de autobuses',
         toward:'Estación → Campus', arrive:'llegada', next:'Próximo', inMin:(n)=>`en ${n} min`,
         soon:'llegando', none:'No hay más buses hoy', noData:'Sin horario para esta parada',
@@ -2108,6 +2114,7 @@ const BUS_I18N = {
         aimoFree:'Lanzadera del campus · Gratis · Reserva por app', aimoDropOnly:'Terminal, solo bajada', aimoOff:'Hoy no circula · solo días lectivos entre semana',
         day:{weekday:'Laborable',saturday:'Sábado',holiday:'Dom./Festivo'} },
   fr: { datasets:{"schedule":"horaires","routes":"lignes","holidays":"calendrier des jours fériés","platforms":"points d’embarquement","showa":"trajets des bus Showa"},
+        gpsStatus:{"schedule":"Cette page estime les positions à partir des horaires. Pour la position en direct, utilisez PINA ou scannez le code QR à l’arrêt.","loading":"Recherche des positions des bus Showa…","empty":"Aucune position récente pour les bus du campus et des environs.","failed":"Les positions des bus Showa sont momentanément indisponibles. À l’expiration des derniers relevés, les estimations horaires reprennent."},
         loading:'Chargement des données de bus…',failed:'Impossible de charger les données de bus',partial:'Certaines données de bus sont indisponibles',
         toward:'Gare → Campus', arrive:'arrivée', next:'Prochain', inMin:(n)=>`dans ${n} min`,
         soon:'à l’approche', none:'Plus de bus aujourd’hui', noData:'Pas d’horaire pour cet arrêt',
@@ -2864,8 +2871,9 @@ function showaDepartures() {
   }
   return stationCars;
 }
-let showaFixes=[];
+let showaFixes=[],showaFeedState='schedule';
 function refreshShowaPositions(url){
+  showaFeedState='loading';
   const interval=30000;
   let timer=null,pending=false,lastStart=null;
   async function refresh(){
@@ -2880,8 +2888,14 @@ function refreshShowaPositions(url){
     const timeout=setTimeout(()=>controller.abort(),8000);
     try{
       const res=await fetch(url,{cache:'no-store',signal:controller.signal});
-      if(res.ok){const rows=await res.json();if(Array.isArray(rows))showaFixes=rows;}
-    }catch{/* 每次绘车都会检查定位时间；接口中断时自动回到时刻表。 */}
+      if(!res.ok)throw Error('Showa positions HTTP '+res.status);
+      const rows=await res.json();
+      if(!Array.isArray(rows))throw Error('Invalid Showa positions');
+      showaFixes=rows;showaFeedState='ready';
+    }catch{
+      // 保留最近收到的定位，由班次模块按各车的上报时间判断有效期。
+      showaFeedState='failed';
+    }
     finally{
       clearTimeout(timeout);pending=false;
       if(!document.hidden)busRender();
@@ -2940,10 +2954,10 @@ function fleetRegion(b){
 function openBusFleet(){
   const {popup,refresh}=openBusDataPopup(map.getCenter(),busFleetContent,{maxHeight:240});
   // 只在列表打开时比较班次、定位时间和所在区域，行驶中的经纬度变化不重建按钮。
-  const signature=buses=>JSON.stringify(buses.flatMap(b=>{
+  const signature=buses=>JSON.stringify([showaFeedState,buses.flatMap(b=>{
     const region=fleetRegion(b);
     return region?[[busMarkerId(b),region,b.stamp]]:[];
-  }));
+  })]);
   let previous=signature(busRoutes?busPositions():[]);
   const changed=({buses})=>{
     const next=signature(buses);
@@ -2963,6 +2977,10 @@ function busFleetContent(){
   const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。'})[lang]||'No scheduled buses on campus now.';
   const box=document.createElement('div');
   const head=document.createElement('strong');head.textContent=busText()[0];box.append(head);
+  const gpsStatus=showaFeedState==='ready' ? (buses.some(b=>b.stamp)?null:'empty') : showaFeedState;
+  if(gpsStatus && (gpsStatus!=='schedule' || !document.querySelector('meta[name="showa-position-feed"]'))){
+    const note=document.createElement('div');note.className='popup-sub';note.textContent=TB('gpsStatus')[gpsStatus];box.append(note);
+  }
   if(!campus.length && busDataState==='ready')box.append(document.createElement('br'),empty);
   function appendBus(b){
     const label=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
