@@ -388,6 +388,10 @@ test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保�
   assert.equal(bus.lat,33);
   assert.ok(mid.lon>130 && mid.lon<130.001);
   assert.equal(mid.lat,33);
+  const missing=model.combine([],[],workday,1042)[0];
+  assert.equal(missing.lon,mid.lon);
+  assert.equal(missing.sample(8).lon,bus.sample(20).lon);
+  assert.equal(missing.sample(8).lat,bus.sample(20).lat);
   assert.equal(at(b,1042).lon,mid.lon);
   assert.equal(at(a,1042).stamp,1030);
   assert.equal(bus.sample(30).lat,b.lat);
@@ -403,5 +407,14 @@ test('昭和 GPS 匹配真实班次，坐标只覆盖一次，过期或无关定
   assert.equal(live.length,scheduled.length);
   assert.equal(live.find(b=>b.id===bus.id).lon,fix.lon);
   for(const bad of [{...fix,stamp:epoch-121},{...fix,tripId:'unknown'},{...fix,date:'20261208'}])
-    assert.equal(combine([bad]).find(b=>b.id===bus.id).stamp,undefined);
+    assert.equal(fleetContext.showaFleet(officialFeed).combine(scheduled,[bad],workday,epoch).find(b=>b.id===bus.id).stamp,undefined);
+  const read=(rows,seconds)=>fleet.combine(scheduled,rows,workday,epoch+seconds).find(b=>b.id===bus.id);
+  for(const rows of [[],[{...fix,stamp:epoch-121}],[{...fix,tripId:'unknown'}]]){
+    assert.equal(read(rows,30).stamp,fix.stamp);
+    assert.equal(read(rows,30).lon,fix.lon);
+  }
+  assert.equal(read([],100).stamp,fix.stamp);
+  assert.equal(read([],101),bus);
+  assert.equal(read([{...fix,stamp:epoch+102}],102).stamp,epoch+102);
+  assert.equal(fleet.combine([],[],[{iso:'2026-12-04',shift:0}],epoch+103).length,0);
 });

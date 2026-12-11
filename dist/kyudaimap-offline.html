@@ -4566,7 +4566,7 @@ function showaFleet(feed) {
     }};
   }
   function combine(runs,fixes,frames,epoch){
-    for(const [id,track] of liveTracks)if(epoch-track.fix.stamp>120)liveTracks.delete(id);
+    const serviceDays=new Map(frames.map(frame=>[frame.iso,frame]));
     const indexed=new Map(runs.map(b=>[b.id,b]));
     for(const fix of fixes){
       if(!Number.isFinite(fix.stamp)||epoch-fix.stamp>120||fix.stamp>epoch+10 ||
@@ -4576,14 +4576,20 @@ function showaFleet(feed) {
       const frame=frames.find(f=>f.iso.replaceAll('-','')===fix.date) ||
         (!fix.date && frames.find(f=>active(f.iso).includes(trip)));
       if(!frame)continue;
-      const id=frame.iso+'/'+fix.tripId, scheduled=indexed.get(id);
+      const id=frame.iso+'/'+fix.tripId;
       let track=liveTracks.get(id);
       if(!track || fix.stamp>track.fix.stamp){
         track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0]);
+        track.day=frame.iso;
         liveTracks.set(id,track);
       }
-      const latest=track.fix,pos=track.at(epoch);
-      indexed.set(id,{id,tripId:fix.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
+    }
+    // 本轮缺报保留最近的有效定位，仍按原报告时间过期。
+    for(const [id,track] of liveTracks){
+      const latest=track.fix,frame=serviceDays.get(track.day);
+      if(!frame || epoch-latest.stamp>120){liveTracks.delete(id);continue;}
+      const trip=records.get(latest.tripId),scheduled=indexed.get(id),pos=track.at(epoch);
+      indexed.set(id,{id,tripId:latest.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
         dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading??scheduled?.heading,
         sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
@@ -7192,11 +7198,23 @@ function vehiclePosition(bus,elapsed){
 }
 const VehicleMarker=L.Marker.extend({
   stopPlayback(){
+    if(this._relocation){
+      for(const animation of this._relocation)animation.cancel();
+      this._relocation=null;
+    }
     if(!this._playback)return;
     this._playback.cancel();
     this._playback=null;
     // 交还给 Leaflet 前同步最新逻辑车位，手势从屏幕上正在显示的位置开始。
     this.update();
+  },
+  // 大幅定位修正先淡出旧位置，再在新位置显现，避免车标穿过两点之间的建筑。
+  showRelocation(transform){
+    const el=this.getElement();
+    this._relocation=[
+      el.animate([{transform},{transform}],120),
+      el.animate([{opacity:1},{opacity:0,offset:.45},{opacity:0,offset:.55},{opacity:1}],240)
+    ];
   },
   onRemove(map){
     this.stopPlayback();
@@ -7274,7 +7292,13 @@ function busRender() {
     const id = b.id || b.line.id + '@' + b.dep + (b.station?'@'+b.station:'');
     alive.add(id);
     let m = busMarkers.get(id);
+    let oldTransform;
     if (m) {
+      if(m._bus.stamp!==b.stamp && m.getElement()?.animate && !map.getContainer().classList.contains('atlas-gesture') &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        map.project(m.getLatLng()).distanceTo(map.project([b.lat,b.lon]))>=12){
+        oldTransform=getComputedStyle(m.getElement()).transform;
+      }
       m.setLatLng([b.lat, b.lon]);
     } else {
       m = new VehicleMarker([b.lat, b.lon], { groundAnchor: true, keyboard: false, zIndexOffset: 500, icon: L.divIcon({
@@ -7291,6 +7315,7 @@ function busRender() {
     }
     m._bus=b;m._sampleClock=clock;
     m.playTrack(b,clock);
+    if(oldTransform && oldTransform!=='none')m.showRelocation(oldTransform);
     cameraControls.alignVehicle(m,b.heading);
     busFade(m,b.fade);
   }

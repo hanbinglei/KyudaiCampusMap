@@ -122,7 +122,7 @@ function showaFleet(feed) {
     }};
   }
   function combine(runs,fixes,frames,epoch){
-    for(const [id,track] of liveTracks)if(epoch-track.fix.stamp>120)liveTracks.delete(id);
+    const serviceDays=new Map(frames.map(frame=>[frame.iso,frame]));
     const indexed=new Map(runs.map(b=>[b.id,b]));
     for(const fix of fixes){
       if(!Number.isFinite(fix.stamp)||epoch-fix.stamp>120||fix.stamp>epoch+10 ||
@@ -132,14 +132,20 @@ function showaFleet(feed) {
       const frame=frames.find(f=>f.iso.replaceAll('-','')===fix.date) ||
         (!fix.date && frames.find(f=>active(f.iso).includes(trip)));
       if(!frame)continue;
-      const id=frame.iso+'/'+fix.tripId, scheduled=indexed.get(id);
+      const id=frame.iso+'/'+fix.tripId;
       let track=liveTracks.get(id);
       if(!track || fix.stamp>track.fix.stamp){
         track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0]);
+        track.day=frame.iso;
         liveTracks.set(id,track);
       }
-      const latest=track.fix,pos=track.at(epoch);
-      indexed.set(id,{id,tripId:fix.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
+    }
+    // 本轮缺报保留最近的有效定位，仍按原报告时间过期。
+    for(const [id,track] of liveTracks){
+      const latest=track.fix,frame=serviceDays.get(track.day);
+      if(!frame || epoch-latest.stamp>120){liveTracks.delete(id);continue;}
+      const trip=records.get(latest.tripId),scheduled=indexed.get(id),pos=track.at(epoch);
+      indexed.set(id,{id,tripId:latest.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
         dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading??scheduled?.heading,
         sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
