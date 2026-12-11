@@ -570,6 +570,16 @@ test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保�
   assert.equal(at(report(130.02,33.02,1064),1064).sample,undefined);
 });
 
+test('校区列表保留校内推算班次，校外仅列 GPS，区分地图边界',()=>{
+  const contains=([lat,lon])=>({contains:([y,x])=>y>=lat && x>=lon && y<=34 && x<=131});
+  const region=vm.runInNewContext(html.slice(html.indexOf('const fleetCampusBounds='),html.indexOf('function openBusFleet()'))+
+    '\nfleetRegion',{L:{latLngBounds:contains},CAMPUS_BOUNDS:contains([33.5795,130.192])});
+  assert.equal(region({lat:33.6,lon:130.22}),'campus');
+  assert.equal(region({lat:33.581,lon:130.22}),undefined);
+  assert.equal(region({lat:33.581,lon:130.22,stamp:123}),'nearby');
+  assert.equal(region({lat:33.57,lon:130.22,stamp:123}),'outside');
+});
+
 test('无运行日的定位在午夜后仍覆盖前一日末班车，缺报和过期不产生第二辆车',()=>{
   const model=fleetContext.showaFleet(officialFeed),tripId='3_平日_23時52分_系統33710';
   const fri=[{iso:'2026-12-04',shift:0},{iso:'2026-12-03',shift:-1440}];

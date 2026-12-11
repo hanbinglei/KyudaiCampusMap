@@ -7499,28 +7499,65 @@ function openBusDataPopup(latlng,content,options){
   };
   map.on('busdatachange',refresh);
   popup.once('remove',()=>map.off('busdatachange',refresh));
+  return {popup,refresh};
+}
+const fleetCampusBounds=L.latLngBounds([33.584,130.201],[33.609,130.239]);
+function fleetRegion(b){
+  const ll=[b.lat,b.lon];
+  if(fleetCampusBounds.contains(ll))return 'campus';
+  if(b.stamp)return CAMPUS_BOUNDS.contains(ll)?'nearby':'outside';
 }
 function openBusFleet(){
-  openBusDataPopup(map.getCenter(),busFleetContent,{maxHeight:240});
+  const {popup,refresh}=openBusDataPopup(map.getCenter(),busFleetContent,{maxHeight:240});
+  // 只在列表打开时比较班次、定位时间和所在区域，行驶中的经纬度变化不重建按钮。
+  const signature=buses=>JSON.stringify(buses.flatMap(b=>{
+    const region=fleetRegion(b);
+    return region?[[busMarkerId(b),region,b.stamp]]:[];
+  }));
+  let previous=signature(busRoutes?busPositions():[]);
+  const changed=({buses})=>{
+    const next=signature(buses);
+    if(next!==previous){previous=next;refresh();}
+  };
+  map.on('fleetpositions',changed);
+  popup.once('remove',()=>map.off('fleetpositions',changed));
 }
 function busFleetContent(){
-  const bounds=L.latLngBounds([33.584,130.201],[33.609,130.239]);
-  const buses=busRoutes?busPositions().filter(b=>bounds.contains([b.lat,b.lon])):[];
+  const buses=busRoutes?busPositions():[];
+  const campus=[],nearby=[];
+  for(const bus of buses){
+    const region=fleetRegion(bus);
+    if(region==='campus')campus.push(bus);
+    else if(region)nearby.push(bus);
+  }
   const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。'})[lang]||'No scheduled buses on campus now.';
   const box=document.createElement('div');
   const head=document.createElement('strong');head.textContent=busText()[0];box.append(head);
-  if(!buses.length && busDataState==='ready')box.append(document.createElement('br'),empty);
-  for(const b of buses){
+  if(!campus.length && busDataState==='ready')box.append(document.createElement('br'),empty);
+  function appendBus(b){
+    const label=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
+    if(fleetRegion(b)==='outside'){
+      const row=document.createElement('div');
+      const outside=({zh:'地图范围外',ja:'地図の範囲外'})[lang]||'Outside map area';
+      row.textContent=label+' · '+outside;box.append(row);return;
+    }
     const row=document.createElement('button');row.type='button';row.style.display='block';
-    row.textContent=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
+    row.textContent=label;
     row.onclick=()=>{
       const id=busMarkerId(b),current=busPositions().find(bus=>busMarkerId(bus)===id);
-      if(!current){openBusFleet();return;}
+      const region=current && fleetRegion(current);
+      if(!region || region==='outside'){openBusFleet();return;}
       map.closePopup();
       map.setView([current.lat,current.lon],18,{animate:false});
       busMarkers.get(id)?.fire('click');
     };
     box.append(row);
+  }
+  campus.forEach(appendBus);
+  if(nearby.length){
+    const group=document.createElement('strong');
+    group.textContent=({zh:'校区附近的 GPS 班次',ja:'キャンパス周辺の GPS 運行便'})[lang]||'GPS buses near campus';
+    box.append(document.createElement('br'),group);nearby.forEach(appendBus);
   }
   const locator=document.createElement('a');locator.href='https://www.showa-bus.jp/2022/04/25/バスロケーションシステム本格運用開始！%EF%BC%88福岡/';
   locator.target='_blank';locator.rel='noopener';locator.textContent=({zh:'昭和巴士官方实时查询说明',ja:'昭和バスのバスロケーション案内'})[lang]||'Official live bus locator information';
@@ -7679,7 +7716,9 @@ function busRender() {
   const view = map.getBounds().pad(0.25);
   const okZoom = map.getZoom() >= gate;
   const clock=performance.now(),epoch=Date.now();
-  const list = okZoom ? busPositions(epoch).concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
+  const buses=okZoom?busPositions(epoch):[];
+  if(map.listens('fleetpositions'))map.fire('fleetpositions',{buses});
+  const list=okZoom?buses.concat(officialShowa?[]:showaDepartures()).filter(b=>view.contains([b.lat,b.lon])):[];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
 
