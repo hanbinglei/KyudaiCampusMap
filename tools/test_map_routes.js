@@ -195,6 +195,7 @@ test('West 1 与 West 2 连桥双向经过同一折角，整座桥只提示一�
   assert.ok(r.dist>ctx.routeDistance(a,b));
 });
 
+const exitPlanData=html.slice(html.indexOf('const centerExitPlans='),html.indexOf('function floorExitList('));
 test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=>{
   const {ctx,point}=campusRoutes();
   const door=ctx.places.find(f=>f.id==='west1-east-entrance');
@@ -202,6 +203,7 @@ test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=
   ctx.annotations=require('../data/annotations-claude.json');
   vm.runInContext("const lang='en',busEsc=String,facName=f=>f.name_en,CampusAtlas={bridgeProfiles};"+
     html.slice(html.indexOf('function routeOptions('),html.indexOf('function markWalkways(')),ctx);
+  vm.runInContext(exitPlanData,ctx);
   const card=(from,to)=>ctx.routeOptions(ctx.routeBetween(from,to,'bridge'));
   assert.match(card(east,west),/West Zone 1 9F → West Zone 2 \(Stores\) 7F/);
   assert.match(card(west,east),/West Zone 2 \(Stores\) 7F → West Zone 1 9F/);
@@ -214,9 +216,13 @@ test('连续桥跨、教室和正门按行进顺序换层，未知桥端保留�
   ctx.annotations=require('../data/annotations-claude.json');
   vm.runInContext("const lang='en',busEsc=String,facName=f=>f.name_en,CampusAtlas={bridgeProfiles};"+
     html.slice(html.indexOf('function routeOptions('),html.indexOf('function markWalkways(')),ctx);
+  vm.runInContext(exitPlanData,ctx);
   const a=point(165694547),b=point(166556363),c=point(165694554);
   const card=(from,to,roomA,roomB)=>ctx.routeOptions(ctx.routeBetween(from,to,'bridge'),roomA,roomB);
   const changes=s=>Array.from(s.matchAll(/class="floor-change">([^<]*)</g),m=>m[1]);
+  assert.match(card(a,b),/Rooms by the walkway entrance · 1302[\s\S]*Rooms by the walkway entrance · 2214/);
+  assert.match(card(b,a),/Rooms by the walkway entrance · 2306 \/ 2307/);
+  assert.doesNotMatch(card(a,b),/2310/);
   assert.match(changes(card(a,b)).join(),/3F → 2F$/);
   assert.match(changes(card(b,a)).join(),/2F → 3F$/);
   const room={building:165694554,floor:'4'};

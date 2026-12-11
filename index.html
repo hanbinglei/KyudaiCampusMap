@@ -96,6 +96,8 @@
   .room-plan { margin: 6px 0; padding: 5px 7px; background: #f6f5f1; border-radius: 5px; }
   .room-plan svg { display: block; width: 100%; }
   .room-axis { display: flex; justify-content: space-between; color: #555; }
+  .floor-exits { list-style:none; padding:0; margin:4px 0; font-size:12px; line-height:1.55; }
+  .floor-exits .exit-arrow { color:#276957; font-weight:700; }
   .room-plan-link { display: inline-block; padding: 4px 0; }
   #results {
     margin-top: 6px; background: #fff; border-radius: 12px; overflow: hidden;
@@ -327,6 +329,7 @@
 .atlas-active .atlas-water-line{fill:none;stroke:#8bb4bc}
 .atlas-active .atlas-bridge-path,.atlas-active .route-span{display:none}
 #routebar:has(.route-steps){width:max-content;box-sizing:border-box;max-height:34vh;overflow:auto;line-height:1.5}
+.bridge-landmark{display:block;font-weight:400;color:#555}
 .floor-change{display:inline-block;border-bottom:1px dotted currentColor}
 .route-steps{margin:4px 0;padding-inline-start:1.5em;color:#8b1f41;font-weight:600;max-width:min(80vw,600px)}
 .atlas-active .atlas-roads{stroke:#baad94}
@@ -1909,6 +1912,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
     <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${catColor};margin-right:4px"></span><span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
     ${secondName ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${secondName} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
     ${roomHtml}
+    ${buildingFloorExits(osmId)}
     ${aedHtml}
     ${indoorHtml}
     ${surveyHtml}
@@ -3594,7 +3598,11 @@ function routeOptions(r,fromRoom=null,toRoom=null){
       const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire'})[lang]||'University guide';
       if(change)steps.push(change);
       const bridgeName=p.endFloors.includes(null)?busEsc(name)+' · ':'';
-      steps.push(bridgeName+stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>');
+      const departure=stop(order[0]);
+      const near=centerExitPlans[departure.building]?.floors[parseInt(departure.floor,10)]?.find(e=>e.bridge===id);
+      const nearbyLabel={zh:'桥口附近房号',ja:'通路口近くの部屋',en:'Rooms by the walkway entrance',ko:'연결 통로 입구 근처 호실',hi:'पुल के प्रवेश के पास के कमरे',es:'Aulas junto a la entrada de la pasarela',fr:'Salles près de l’entrée de la passerelle'};
+      const landmark=near?'<small class="bridge-landmark">'+(nearbyLabel[lang]||nearbyLabel.en)+' · '+near.near+'</small>':'';
+      steps.push(bridgeName+stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>'+landmark);
       if(id!=='west12' && id!=='1388121576')return;
       const west=id==='west12';
       const approach=west ? ({
@@ -4098,6 +4106,33 @@ function roomBuilding(room, building) {
   return building ? busEsc(nameOf(building)) : T('approx');
 }
 
+// 箭头遵循校方平面图的朝向，坐标只用于房号示意，不接入室外路网。
+const centerExitPlans={
+  165694547:{page:202,floors:{3:[
+    {to:'Center 2',bridge:'1388121576',side:'court',near:'1302',arrow:'↑',x:206,y:12}
+  ]}},
+  165694554:{page:203,floors:{
+    2:[{to:'Big Sand',bridge:'1388121668',side:'west',near:'2214',arrow:'→',x:292,y:60}],
+    3:[
+      {to:'Center 3',bridge:'1388121673',side:'east',near:'2301',arrow:'←',x:9,y:55},
+      {to:'Center 1',bridge:'1388121576',side:'court',near:'2306 / 2307',arrow:'↓',x:191,y:65},
+      {to:'West 1',side:'west',near:'2310',arrow:'→',x:292,y:55}
+    ]
+  }}
+};
+function floorExitList(exits){
+  const courtyard={zh:'中庭侧',ja:'中庭側',en:'Courtyard side',ko:'중정 쪽',hi:'आँगन की ओर',es:'Lado del patio',fr:'Côté cour'};
+  const sides={east:T('eastSide'),west:T('westSide'),court:courtyard[lang]||courtyard.en};
+  return '<ul class="floor-exits">'+exits.map(e=>`<li><span class="exit-arrow" aria-hidden="true">${e.arrow}</span> ${sides[e.side]} · ${e.near} → <b>${e.to}</b></li>`).join('')+'</ul>';
+}
+function buildingFloorExits(id){
+  const plan=centerExitPlans[id];
+  if(!plan)return '';
+  const title={zh:'楼层图上的通行方向',ja:'フロア案内図の行先',en:'Directions on the floor plan',ko:'층별 안내도의 이동 방향',hi:'तल के नक्शे पर दिशाएँ',es:'Direcciones en el plano',fr:'Directions sur le plan'};
+  const rows=Object.entries(plan.floors).map(([floor,exits])=>'<b>'+floor+'F</b>'+floorExitList(exits)).join('');
+  return `<details class="indoor-list floor-exit-guide"><summary>${title[lang]||title.en}</summary>${rows}
+    <a class="room-plan-link" target="_blank" rel="noopener noreferrer" href="https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=${plan.page}">${T('officialPlan')} ↗</a></details>`;
+}
 // 房号点取自校方楼层图，仅表示同层相对位置，不参与室外寻路。
 function roomPlan(room) {
   const center = classroomPlans[room.building];
@@ -4107,11 +4142,13 @@ function roomPlan(room) {
     const dots = Object.entries(center.points).filter(([code]) => code[1] === room.floor)
       .map(([code, [x, y]]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#8c9294"><title>${code}</title></circle>`).join('');
     const [x, y] = center.points[room.code];
+    const exits=centerExitPlans[room.building]?.floors[room.floor]||[];
+    const marks=exits.map(e=>`<text x="${e.x}" y="${e.y}" text-anchor="middle" fill="#276957" font-size="14" font-weight="bold">${e.arrow}<title>${e.to}</title></text>`).join('');
     sketch = `<div class="room-plan"><small>${T('roomSketch')}</small>
       <svg role="img" aria-label="${T('roomSketch')} · ${busEsc(room.code)}" viewBox="0 0 300 74">
-        ${dots}<circle cx="${x}" cy="${y}" r="5" fill="#8b1f41"/>
+        ${marks}${dots}<circle cx="${x}" cy="${y}" r="5" fill="#8b1f41"/>
         <text x="${Math.max(19, Math.min(281, x))}" y="${y < 24 ? y+18 : y-9}" text-anchor="middle" style="font:bold 12px system-ui;fill:#731731;stroke:#fff;stroke-width:3;paint-order:stroke">${busEsc(room.code)}</text>
-      </svg><small class="room-axis"><span>${T('eastSide')}</span><span>${T('westSide')}</span></small></div>`;
+      </svg><small class="room-axis"><span>${T('eastSide')}</span><span>${T('westSide')}</span></small>${exits.length?floorExitList(exits):''}</div>`;
   } else if (room.building === 617112195 && /^第[1-5]講義室$/.test(room.code)) {
     url = 'https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=203';
   } else if (room.floor === '1' && [770575334, 770575335].includes(room.building)
