@@ -4274,13 +4274,18 @@ const Renderer=L.Canvas.extend({
     this._sceneKey=null;
     L.Canvas.prototype._removePath.call(this,layer);
   },
-  drawGesture(ctx,anchor,screen,k,size,layers) {
+  drawGesture(ctx,anchor,screen,k,size,gesture) {
     const map=this._map,origin=map.getPixelOrigin();
     const projected=map.project(anchor,map.getZoom());
     const min=projected.subtract(origin).subtract(screen.divideBy(k)),max=min.add(size.divideBy(k));
     const visible=L.bounds(min,max),extent=groundExtent(map,visible);
     const draw=this.woodland.visible(visible,extent,true),scale=2**(map.getZoom()-14);
-    for(const layer of layers){
+    // 邻近视角共用稍大的地理范围；超出范围时按原顺序重新筛选全校轮廓。
+    if(!gesture.nearBounds?.contains(extent)){
+      gesture.nearBounds=extent.pad(.45);
+      gesture.nearLayers=gesture.layers.filter(layer=>gesture.nearBounds.intersects(layer.atlasFootBounds));
+    }
+    for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
       const preview={_map:map,options:layer.options,gesturePreview:k};
       layer.projectBuilding.call(preview);
@@ -4738,7 +4743,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         }
         if(!covers && !reuse){
           const cacheZoom=zoomOnly && k>=1;
-          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g.layers);
+          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g);
           g.zoomImage=cacheZoom ? {screen:g.screen} : null;
         }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
@@ -7137,8 +7142,11 @@ function vehiclePosition(bus,elapsed){
 }
 const VehicleMarker=L.Marker.extend({
   stopPlayback(){
-    this._playback?.cancel();
+    if(!this._playback)return;
+    this._playback.cancel();
     this._playback=null;
+    // 交还给 Leaflet 前同步最新逻辑车位，手势从屏幕上正在显示的位置开始。
+    this.update();
   },
   onRemove(map){
     this.stopPlayback();
@@ -7158,15 +7166,24 @@ const VehicleMarker=L.Marker.extend({
       frames.push({transform:'translate3d('+p.x+'px,'+p.y+'px,0)'});
     }
     if(frames.length<2 || frames.every(f=>f.transform===frames[0].transform))return;
-    this._playback=el.animate(frames,{duration:(frames.length-1)*step,easing:'linear'});
-    this._playback.startTime=start;
+    const playback=el.animate(frames,{duration:(frames.length-1)*step,easing:'linear',fill:'forwards'});
+    this._playback=playback;
+    playback.startTime=start;
+    playback.onfinish=()=>{if(this._playback===playback)this.stopPlayback();};
   },
   update(){
     if(this._map && this._icon){
       const p=this._map.project(this._latlng).subtract(this._map.getPixelOrigin());
-      this._setPos(p);
-      this._zIndex=Math.round(p.y)+this.options.zIndexOffset;
-      this._resetZIndex();
+      const zIndex=Math.round(p.y)+this.options.zIndexOffset;
+      if(this._playback?.playState==='running'){
+        // 合成动画正在写 transform，仍随位置更新遮挡次序和点击用的经纬度。
+        this._icon._leaflet_pos=p; // 与 L.DomUtil.getPosition 使用的图层坐标同步。
+        if(this._zIndex!==zIndex){this._zIndex=zIndex;this._resetZIndex();}
+      }else{
+        this._setPos(p);
+        this._zIndex=zIndex;
+        this._resetZIndex();
+      }
     }
     return this;
   }

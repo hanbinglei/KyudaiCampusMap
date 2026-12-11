@@ -991,13 +991,18 @@ const Renderer=L.Canvas.extend({
     this._sceneKey=null;
     L.Canvas.prototype._removePath.call(this,layer);
   },
-  drawGesture(ctx,anchor,screen,k,size,layers) {
+  drawGesture(ctx,anchor,screen,k,size,gesture) {
     const map=this._map,origin=map.getPixelOrigin();
     const projected=map.project(anchor,map.getZoom());
     const min=projected.subtract(origin).subtract(screen.divideBy(k)),max=min.add(size.divideBy(k));
     const visible=L.bounds(min,max),extent=groundExtent(map,visible);
     const draw=this.woodland.visible(visible,extent,true),scale=2**(map.getZoom()-14);
-    for(const layer of layers){
+    // 邻近视角共用稍大的地理范围；超出范围时按原顺序重新筛选全校轮廓。
+    if(!gesture.nearBounds?.contains(extent)){
+      gesture.nearBounds=extent.pad(.45);
+      gesture.nearLayers=gesture.layers.filter(layer=>gesture.nearBounds.intersects(layer.atlasFootBounds));
+    }
+    for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
       const preview={_map:map,options:layer.options,gesturePreview:k};
       layer.projectBuilding.call(preview);

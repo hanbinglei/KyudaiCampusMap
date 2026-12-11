@@ -333,9 +333,18 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(frames[5].transform,'translate3d(5px,0px,0)');
   assert.equal(frames[10].transform,frames[15].transform);
   const end=frames[10].transform;
+  let positionWrites=0;
+  Object.assign(marker,{_map:map,_icon:{},_latlng:[2,5],options:{zIndexOffset:500},
+    _setPos(){positionWrites++;},_resetZIndex(){}});
+  animation.playState='running';
+  marker.update();
+  assert.equal(marker._icon._leaflet_pos.x,5);
+  assert.equal(marker._zIndex,502);
+  assert.equal(positionWrites,0);
   marker.playTrack({sample:t=>at(1+t)},1020);
   assert.equal(marker._playback,null);
   assert.equal(end,'translate3d(5px,5px,0)');
+  assert.equal(positionWrites,1);
   gesture=true;marker.playTrack({sample:at},1050);
   assert.equal(marker._playback,null);
   assert.equal(cancelled,1);

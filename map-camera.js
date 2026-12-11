@@ -147,7 +147,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         }
         if(!covers && !reuse){
           const cacheZoom=zoomOnly && k>=1;
-          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g.layers);
+          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g);
           g.zoomImage=cacheZoom ? {screen:g.screen} : null;
         }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
