@@ -323,6 +323,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       atlas.setAngle(view.angle);atlas.camera.pitch=view.pitch;
       const target=view.matrix.transformPoint(base);
       el.style.translate=(target.x-base.x)+'px '+(target.y-base.y)+'px';
+      const card=marker._busPopup?.getElement();
+      if(card)card.style.translate=el.style.translate;
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
   }

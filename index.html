@@ -2548,6 +2548,29 @@ function drawBusNetwork(routes) {
 
 // 按运行日与班次复用标记，位置更新和地图重定位共享同一个元素。
 const busMarkers = new Map();
+function busMarkerId(bus){
+  return bus.id || bus.line.id+'@'+bus.dep+(bus.station?'@'+bus.station:'');
+}
+function busPopupContent(b){
+  return `<div class="popup-name">🚌 ${busEsc(busLineName(b.line))}</div>
+    <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
+    <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`;
+}
+function openVehiclePopup(marker){
+  if(marker._busPopup?.isOpen())return;
+  const popup=L.popup({groundAnchor:true}).setLatLng(marker.getLatLng()).setContent(busPopupContent(marker._bus));
+  marker._busPopup=popup;
+  const follow=e=>popup.setLatLng(e.latlng);
+  const close=()=>popup.remove();
+  popup.once('remove',()=>{
+    marker.off('move',follow).off('remove',close);
+    marker._busPopup=null;
+  });
+  marker.on('move',follow).on('remove',close);
+  popup.openOn(map);
+  // 首次打开时可将卡片移入视口；随后车辆行驶不会拖动用户的地图。
+  popup.options.autoPan=false;
+}
 
 /* 把箭头转到行进方向。
    ⚠️ 转的是外圈那个环，不是整个徽章 —— 整体旋转的话 🚌 会跟着转成倒的。
@@ -2698,7 +2721,13 @@ function openBusFleet(){
   for(const b of buses){
     const row=document.createElement('button');row.type='button';row.style.display='block';
     row.textContent=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
-    row.onclick=()=>{map.closePopup();map.setView([b.lat,b.lon],18,{animate:false});busMarkers.get(b.id||b.line.id+'@'+b.dep)?.fire('click',{latlng:L.latLng(b.lat,b.lon)});};
+    row.onclick=()=>{
+      const id=busMarkerId(b),current=busPositions().find(bus=>busMarkerId(bus)===id);
+      if(!current){openBusFleet();return;}
+      map.closePopup();
+      map.setView([current.lat,current.lon],18,{animate:false});
+      busMarkers.get(id)?.fire('click');
+    };
     box.append(row);
   }
   const locator=document.createElement('a');locator.href='https://www.showa-bus.jp/2022/04/25/バスロケーションシステム本格運用開始！%EF%BC%88福岡/';
@@ -2730,12 +2759,14 @@ const VehicleMarker=L.Marker.extend({
     this.update();
   },
   // 大幅定位修正先淡出旧位置，再在新位置显现，避免车标穿过两点之间的建筑。
-  showRelocation(transform){
-    const el=this.getElement();
-    this._relocation=[
-      el.animate([{transform},{transform}],120),
+  showRelocation(transform,shift){
+    const fade=(el,hold)=>[
+      el.animate([hold,hold],120),
       el.animate([{opacity:1},{opacity:0,offset:.45},{opacity:0,offset:.55},{opacity:1}],240)
     ];
+    this._relocation=fade(this.getElement(),{transform});
+    const card=this._busPopup?.getElement();
+    if(card)this._relocation.push(...fade(card,{translate:shift.x+'px '+shift.y+'px'}));
   },
   onRemove(map){
     this.stopPlayback();
@@ -2810,33 +2841,32 @@ function busRender() {
   const alive = new Set();
 
   for (const b of list) {
-    const id = b.id || b.line.id + '@' + b.dep + (b.station?'@'+b.station:'');
+    const id = busMarkerId(b);
     alive.add(id);
     let m = busMarkers.get(id);
-    let oldTransform;
+    let oldTransform,shift;
     if (m) {
       if(m._bus.stamp!==b.stamp && m.getElement()?.animate && !map.getContainer().classList.contains('atlas-gesture') &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-        map.project(m.getLatLng()).distanceTo(map.project([b.lat,b.lon]))>=12){
-        oldTransform=getComputedStyle(m.getElement()).transform;
+        !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        shift=map.project(m.getLatLng()).subtract(map.project([b.lat,b.lon]));
+        if(Math.hypot(shift.x,shift.y)>=12)oldTransform=getComputedStyle(m.getElement()).transform;
       }
       m.setLatLng([b.lat, b.lon]);
     } else {
       m = new VehicleMarker([b.lat, b.lon], { groundAnchor: true, keyboard: false, zIndexOffset: 500, icon: L.divIcon({
         className: 'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
         html: b.line.operator==='昭和バス' ? SHOWA_ICON : '<div class="bus-ring"><i></i></div><div class="bus-dot">🚌</div>' }) });
-      m.on('click', e => {const b=m._bus;
-        L.popup().setLatLng(e.latlng).setContent(
-        `<div class="popup-name">🚌 ${busEsc(busLineName(b.line))}</div>
-         <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
-         <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`
-      ).openOn(map);});
+      m.on('click',()=>openVehiclePopup(m));
       m.addTo(busLayer);
       busMarkers.set(id, m);
     }
     m._bus=b;m._sampleClock=clock;
+    if(m._busPopup){
+      const content=busPopupContent(b);
+      if(content!==m._busPopup.getContent())m._busPopup.setContent(content);
+    }
     m.playTrack(b,clock);
-    if(oldTransform && oldTransform!=='none')m.showRelocation(oldTransform);
+    if(oldTransform && oldTransform!=='none')m.showRelocation(oldTransform,shift);
     cameraControls.alignVehicle(m,b.heading);
     busFade(m,b.fade);
   }
