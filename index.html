@@ -593,7 +593,7 @@ const I18N = {
     floorPattern: "{n}楼",
     pickEnd: "起点已设定，请选择目的地。",
     uncovered: "此处缺少步行路网，无法估算路线。",
-    networkMissing: "步行路网未加载，请重新打开地图。",
+    networkMissing: "步行路网暂不可用。", networkLoading: "正在载入步行路网…", retryRoute: "重试",
     connector: "虚线接驳估算",
     routeTitle: "步行路线说明",
     routeNotice: "路线根据地图数据估算。请遵循现场标识，确认入口和通行条件。",
@@ -638,7 +638,7 @@ const I18N = {
     floorPattern: "{n}階",
     pickEnd: "出発地を設定しました。目的地を選んでください。",
     uncovered: "この地点の周辺には徒歩経路のデータがありません。",
-    networkMissing: "徒歩経路のデータを読み込めません。地図を開き直してください。",
+    networkMissing: "徒歩経路データを読み込めません。", networkLoading: "徒歩経路データを読み込み中…", retryRoute: "再試行",
     connector: "破線区間の推定距離",
     routeTitle: "徒歩経路について",
     routeNotice: "地図データに基づく推定経路です。現地の案内に従い、入口や通行状況をご確認ください。",
@@ -683,7 +683,7 @@ const I18N = {
     floorPattern: "Floor {n}",
     pickEnd: "Start set. Choose a destination.",
     uncovered: "Walking routes are unavailable near this point.",
-    networkMissing: "Walking network unavailable. Reopen the map.",
+    networkMissing: "Walking network unavailable.", networkLoading: "Loading walking routes…", retryRoute: "Retry",
     connector: "Estimated dashed segments",
     routeTitle: "Walking directions",
     routeNotice: "Routes are estimates. Follow local signs and check entrances and access on site.",
@@ -728,7 +728,7 @@ const I18N = {
     floorPattern: "{n}층",
     pickEnd: "출발지를 설정했습니다. 목적지를 선택하세요.",
     uncovered: "이 지점 주변에는 도보 경로 데이터가 없습니다.",
-    networkMissing: "도보 경로를 불러올 수 없습니다. 지도를 다시 열어 주세요.",
+    networkMissing: "도보 경로를 불러올 수 없습니다.", networkLoading: "도보 경로 불러오는 중…", retryRoute: "다시 시도",
     connector: "점선 구간 추정 거리",
     routeTitle: "도보 경로 안내",
     routeNotice: "지도 데이터로 추정한 경로입니다. 현장 안내에 따라 출입구와 통행 가능 여부를 확인하세요.",
@@ -773,7 +773,7 @@ const I18N = {
     floorPattern: "तल {n}",
     pickEnd: "प्रस्थान बिंदु तय है। गंतव्य चुनें।",
     uncovered: "इस स्थान के पास पैदल मार्ग का डेटा उपलब्ध नहीं है।",
-    networkMissing: "पैदल मार्ग का डेटा लोड नहीं हुआ। नक्शा फिर खोलें।",
+    networkMissing: "पैदल मार्ग का डेटा उपलब्ध नहीं है।", networkLoading: "पैदल मार्ग लोड हो रहे हैं…", retryRoute: "फिर कोशिश करें",
     connector: "बिंदीदार हिस्सों की अनुमानित दूरी",
     routeTitle: "पैदल मार्ग",
     routeNotice: "मार्ग अनुमानित है। स्थानीय संकेतों का पालन करें और प्रवेश व रास्ते की स्थिति जाँचें।",
@@ -818,7 +818,7 @@ const I18N = {
     floorPattern: "Planta {n}",
     pickEnd: "Origen fijado. Elige el destino.",
     uncovered: "No hay datos de rutas a pie cerca de este punto.",
-    networkMissing: "No se pudo cargar la red peatonal. Vuelve a abrir el mapa.",
+    networkMissing: "La red peatonal no está disponible.", networkLoading: "Cargando rutas a pie…", retryRoute: "Reintentar",
     connector: "Distancia estimada en tramos punteados",
     routeTitle: "Ruta a pie",
     routeNotice: "La ruta es aproximada. Sigue las señales y comprueba los accesos sobre el terreno.",
@@ -863,7 +863,7 @@ const I18N = {
     floorPattern: "Étage {n}",
     pickEnd: "Départ défini. Choisissez une destination.",
     uncovered: "Aucun itinéraire piéton disponible près de ce point.",
-    networkMissing: "Le réseau piéton est indisponible. Rouvrez la carte.",
+    networkMissing: "Le réseau piéton est indisponible.", networkLoading: "Chargement des itinéraires piétons…", retryRoute: "Réessayer",
     connector: "Distance estimée des tronçons en pointillés",
     routeTitle: "Itinéraire à pied",
     routeNotice: "Le trajet est estimé. Suivez la signalisation et vérifiez les accès sur place.",
@@ -1076,7 +1076,6 @@ Promise.all([
   loadData('osm-buildings'),
   loadData('annotations-claude').catch(() => ({})),
   loadData('poi-points').catch(() => []),
-  loadData('route-graph').catch(() => null),
   loadData('classrooms').catch(() => []),
   loadData('facilities').catch(() => []),
   loadData('campus-boundary').catch(() => null),
@@ -1085,13 +1084,12 @@ Promise.all([
   loadData('offices').catch(() => ({ offices: [], elsewhere: [] })),
   loadData('parking-areas').catch(() => []),
   loadData('classroom-plans').catch(() => ({})),
-]).then(([geo, ann, poi, g, rooms, fac, boundary, basemap, off, lots, plans]) => {
+]).then(([geo, ann, poi, rooms, fac, boundary, basemap, off, lots, plans]) => {
   offices = (off && off.offices) || [];
   elsewhere = (off && off.elsewhere) || [];
   buildings = geo.features;
   annotations = ann;
   pois = poi;
-  graph = g;
   classrooms = rooms;
   classroomPlans = plans;
   facilities = lots.length ? fac.filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(lots) : fac;
@@ -1115,10 +1113,6 @@ Promise.all([
     if (!navigator.geolocation && b) b.title = T('locOff');
     locateFromUrl();
   }
-  if(graph){
-    indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf,facilities);
-    buildGraphIndex(basemap);
-  }
   renderBasemap(basemap);
   buildPlaceSearch();
   buildLangSwitch();
@@ -1130,6 +1124,7 @@ Promise.all([
   setTimeout(()=>loading.remove(),320);
 
   // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
+  startWalkingNetwork(basemap);
   const facultyReady=Promise.all([
     loadData('faculty-offices').catch(()=>[]),
     loadData('faculty-unlocated').catch(()=>[])
@@ -1779,7 +1774,6 @@ function nearbyRoofReference(id) {
 }
 /** 路网缺失时保留地点信息，同时说明原因。 */
 function routeButtons(lon, lat, roomIndex = -1) {
-  if (!adjIndex) return `<div class="popup-sub">${T('networkMissing')}</div>`;
   return `<div class="popup-btns" style="margin-top:6px">
     <button onclick="setRoute('from', ${lon}, ${lat})">${T('from')}</button>
     <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${roomIndex})">${T('to')}</button>
@@ -3011,6 +3005,33 @@ function renderBusStopBoard(f, name, head, btns) {
 /* ================= A* 导航 ================= */
 const MLON = 111320 * Math.cos(33.6 * Math.PI / 180), MLAT = 111320;
 let adjIndex = null;
+let walkingLoading=false,retryWalkingNetwork=null,pendingRouteView=null;
+function startWalkingNetwork(basemap){
+  async function load(){
+    if(walkingLoading || adjIndex)return;
+    walkingLoading=true;
+    if(routeFrom && routeTo)drawRoute(routePreference,false);
+    try{
+      graph=await loadData('route-graph');
+      buildGraphIndex(basemap);
+      indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf,facilities);
+      retryWalkingNetwork=null;
+    }catch(err){
+      console.warn('[map] walking network:',err);
+      graph=null;adjIndex=null;indoorNetwork=null;
+    }finally{
+      walkingLoading=false;
+    }
+    if(routeFrom && routeTo){
+      const v=pendingRouteView;
+      const fit=v && v.center.equals(map.getCenter()) && v.zoom===map.getZoom()
+        && v.angle===CampusAtlas.camera.angle && v.pitch===CampusAtlas.camera.pitch;
+      drawRoute(routePreference,Boolean(fit));
+    }
+  }
+  retryWalkingNetwork=load;
+  load();
+}
 let stairEdges=new Set();
 function edgeKey(i,j){return i<j?i+'/'+j:j+'/'+i;}
 function buildGraphIndex(basemap) {
@@ -3365,7 +3386,6 @@ let routeFrom = null, routeTo = null;   // [lon, lat]
 let destinationRoom = null;
 function setRoute(which, lon, lat, roomIndex = -1) {
   routeRevision++;
-  if (!adjIndex) { locSay(T('networkMissing'), 5000); return; }
   const ACK = 'kyudai_route_disclaimer_ack';
   let acked = false;
   try { acked = localStorage.getItem(ACK) === '1'; } catch (e) {}
@@ -3506,6 +3526,14 @@ function drawRoute(preference='shorter',fit=true) {
     setBarPart('route-status',roomRouteHeader() + T('sameBuilding') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
     return;
   }
+  if(!adjIndex){
+    if(fit)pendingRouteView={center:map.getCenter(),zoom:map.getZoom(),angle:CampusAtlas.camera.angle,pitch:CampusAtlas.camera.pitch};
+    const retry=walkingLoading?'':`<button onclick="retryWalkingNetwork?.()">${T('retryRoute')}</button>`;
+    setBarPart('route-status',roomRouteHeader()+T(walkingLoading?'networkLoading':'networkMissing')+retry
+      +`<button onclick="clearRoute(true)">${T('clear')}</button>`);
+    return;
+  }
+  pendingRouteView=null;
   const r = routeBetween(routeFrom, routeTo, preference);
   if (!r || r.error) {
     setBarPart('route-status',roomRouteHeader() + T(r ? r.error : 'uncovered') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
@@ -3555,7 +3583,7 @@ function clearRoute(reset) {
   markWalkways(null);
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
   routeMarks.forEach(m => map.removeLayer(m)); routeMarks = [];
-  if (reset) { routeRevision++; destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
+  if (reset) { pendingRouteView=null; routeRevision++; destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
 }
 
 /* ================= 搜索 ================= */

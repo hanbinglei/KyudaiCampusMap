@@ -50,6 +50,32 @@ test('路网加载失败时可向用户解释原因', () => {
   assert.equal(init(null).routeBetween([130, 33], [130, 33]).error, 'networkMissing');
 });
 
+test('慢网重试只发一次请求，按最新端点恢复，取消后不会恢复旧路线',async()=>{
+  const section=html.slice(html.indexOf('let adjIndex = null;'),html.indexOf('let stairEdges='));
+  async function scenario(clear){
+    const requests=[],draws=[];
+    const ctx=vm.createContext({graph:null,indoorNetwork:null,buildings:[],facilities:[],CampusAtlas:{bridgeProfiles:{}},
+      centroidOf(){},buildWalkways:()=>({}),routePreference:'shorter',routeFrom:[1,2],routeTo:[3,4],
+      drawRoute(){draws.push([ctx.routeFrom,ctx.routeTo]);},console:{warn(){}},
+      loadData:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))});
+    vm.runInContext(section+';function buildGraphIndex(){adjIndex=[];} startWalkingNetwork(null);',ctx);
+    vm.runInContext('retryWalkingNetwork()',ctx);
+    assert.equal(requests.length,1);
+    requests[0].reject(Error('network'));await new Promise(setImmediate);
+    assert.equal(vm.runInContext('walkingLoading',ctx),false);
+    const retry=vm.runInContext('retryWalkingNetwork()',ctx);
+    vm.runInContext('retryWalkingNetwork()',ctx);
+    assert.equal(requests.length,2);
+    ctx.routeTo=clear?null:[5,6];
+    const before=draws.length;
+    requests[1].resolve({nodes:[],edges:[]});await retry;
+    assert.equal(draws.length,before+(clear?0:1));
+    if(!clear)assert.deepEqual(draws.at(-1)[1],[5,6]);
+    assert.equal(vm.runInContext('retryWalkingNetwork',ctx),null);
+  }
+  await scenario(false);await scenario(true);
+});
+
 test('定位可作为普通建筑的导航起点，手选起点优先', () => {
   const context=vm.createContext({myPos:[130.22,33.60],routeFrom:null,routeTo:null,destinationRoom:null,
     classrooms:[],map:{closePopup(){}},drawRoute(){},showPendingRoute(){}});
