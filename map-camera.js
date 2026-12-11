@@ -136,9 +136,11 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
-        g.view={angle:g.angle,pitch:g.pitch,screen:g.screen,anchor,k};
+        g.view={angle:g.angle,pitch:g.pitch,matrix};
         for(const [el,layer,ll,basePoint] of anchors){
-          const target=map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
+          const target=layer.options.groundAnchor
+            ? matrix.transformPoint(basePoint)
+            : map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
@@ -318,7 +320,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const {angle,pitch}=atlas.camera;
     try{
       atlas.setAngle(view.angle);atlas.camera.pitch=view.pitch;
-      const target=map.project(marker.getLatLng()).subtract(view.anchor).multiplyBy(view.k).add(view.screen);
+      const target=view.matrix.transformPoint(base);
       el.style.translate=(target.x-base.x)+'px '+(target.y-base.y)+'px';
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}

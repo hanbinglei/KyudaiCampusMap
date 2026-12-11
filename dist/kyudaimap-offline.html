@@ -4663,9 +4663,11 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
-        g.view={angle:g.angle,pitch:g.pitch,screen:g.screen,anchor,k};
+        g.view={angle:g.angle,pitch:g.pitch,matrix};
         for(const [el,layer,ll,basePoint] of anchors){
-          const target=map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
+          const target=layer.options.groundAnchor
+            ? matrix.transformPoint(basePoint)
+            : map.project(ll,map.getZoom()).subtract(anchor).multiplyBy(k).add(g.screen);
           el.style.translate=(target.x-basePoint.x)+'px '+(target.y-basePoint.y)+'px';
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
@@ -4845,7 +4847,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const {angle,pitch}=atlas.camera;
     try{
       atlas.setAngle(view.angle);atlas.camera.pitch=view.pitch;
-      const target=map.project(marker.getLatLng()).subtract(view.anchor).multiplyBy(view.k).add(view.screen);
+      const target=view.matrix.transformPoint(base);
       el.style.translate=(target.x-base.x)+'px '+(target.y-base.y)+'px';
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
@@ -4880,6 +4882,21 @@ for(const [name,z] of [['parkingAreas',340],['campusBoundary',365],['walkingRout
 L.control.attribution({ prefix: false, position: 'bottomleft' })
   .addAttribution('© OpenStreetMap contributors · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">PLATEAU 福岡市</a> · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地形・航片：国土地理院</a>').addTo(map);
 // 离线底图：矢量道路/水体/绿地（在线版 tileLayer 已被本块替换）
+// 长线段沿地势分段投影，道路和导航共用同一采样间距。
+function terrainLine(points) {
+  const sampled = [];
+  points.forEach((point, i) => {
+    if (i) {
+      const prev = points[i - 1], dy = point[0] - prev[0], dx = point[1] - prev[1];
+      const steps = Math.ceil(Math.hypot(dx * 92732, dy * 111320) / 18);
+      for (let j = 1; j < steps; j++) {
+        sampled.push([prev[0] + dy * j / steps, prev[1] + dx * j / steps]);
+      }
+    }
+    sampled.push(point);
+  });
+  return sampled;
+}
 function renderBasemap(data) {
   // 底图放进独立下层 pane，避免覆盖建筑 Canvas（建筑渲染器在顶层解析时已插入 overlayPane）
   if (!map.getPane('basemap')) {
@@ -4916,15 +4933,8 @@ function renderBasemap(data) {
         const waterArea=f.properties.natural==='water' || f.properties.waterway==='riverbank' || f.properties.area==='yes';
         const waterLine=layer==='water' && !(closed && waterArea);
         const linear=layer==='roads' || waterLine;
-        const pts=[];
-        f.geometry.forEach((p,i)=>{
-          if(i && linear){
-            const a=f.geometry[i-1],dx=(p.lon-a.lon)*92732,dy=(p.lat-a.lat)*111320;
-            const steps=Math.ceil(Math.hypot(dx,dy)/18);
-            for(let j=1;j<steps;j++)pts.push([a.lon+(p.lon-a.lon)*j/steps,a.lat+(p.lat-a.lat)*j/steps]);
-          }
-          pts.push([p.lon,p.lat]);
-        });
+        const ground=f.geometry.map(p=>[p.lat,p.lon]);
+        const pts=(linear ? terrainLine(ground) : ground).map(([lat,lon])=>[lon,lat]);
         var geom = linear
           ? { type: 'LineString', coordinates: pts }
           : { type: 'Polygon', coordinates: [pts] };
@@ -7060,7 +7070,7 @@ function busRender() {
     if (m) {
       m.setLatLng([b.lat, b.lon]);
     } else {
-      m = new VehicleMarker([b.lat, b.lon], { keyboard: false, zIndexOffset: 500, icon: L.divIcon({
+      m = new VehicleMarker([b.lat, b.lon], { groundAnchor: true, keyboard: false, zIndexOffset: 500, icon: L.divIcon({
         className: 'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
         html: b.line.operator==='昭和バス' ? SHOWA_ICON : '<div class="bus-ring"><i></i></div><div class="bus-dot">🚌</div>' }) });
       m.on('click', e => {const b=m._bus;
@@ -7723,8 +7733,8 @@ function drawRoute(preference='shorter',fit=true) {
   // 路线随道路贴地，白色边线提高可见度，露出的楼体仍可正常点选。
   if (!window.routeRenderer) window.routeRenderer = L.canvas({pane:'walkingRoute'});
   const RR = window.routeRenderer;
-  const solid=r.spans || lls;
-  const dashed=r.inside || [head,tail];
+  const solid=r.spans || terrainLine(lls);
+  const dashed=r.inside || [terrainLine(head),terrainLine(tail)];
   // 3D 桥面由建筑画布按遮挡顺序高亮，平面模式使用相同的桥头坐标。
   const lineOptions=r.bridges ? {pane:'walkingRoute',className:'route-span'} : {renderer:RR};
   markWalkways(r.bridges);
@@ -7734,10 +7744,10 @@ function drawRoute(preference='shorter',fit=true) {
     L.polyline(solid,{...lineOptions,interactive:false,color:'#8b1f41',weight:5,opacity:.85}),
   ]).addTo(map);
   routeMarks = [
-    L.marker([routeFrom[1], routeFrom[0]], {
+    L.marker([routeFrom[1], routeFrom[0]], { groundAnchor:true,
     icon: L.divIcon({ className: '', html: '<div style="font-size:24px">📍</div>', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
-    L.marker([routeTo[1], routeTo[0]], {
+    L.marker([routeTo[1], routeTo[0]], { groundAnchor:true,
     icon: L.divIcon({ className: '', html: '<div style="font-size:24px">🏁</div>', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
   ];
