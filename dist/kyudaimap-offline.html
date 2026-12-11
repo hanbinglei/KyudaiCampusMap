@@ -6159,14 +6159,27 @@ function roofLabelWidth(label){
 }
 function updateLabels() {
   cancelAnimationFrame(labelFrame);
-  // 等画布完成投影与排序，再用同一绘制顺序判断文字能否看见。
-  labelFrame=requestAnimationFrame(()=>{labelFrame=requestAnimationFrame(placeBuildingLabels);});
+  // 新场景已经绘制时，同一帧即可排楼名。投影或绘制尚未完成时沿用下一帧。
+  labelFrame=requestAnimationFrame(()=>{
+    if(buildingRenderer._sceneKey && buildingRenderer._scene!==labelScene &&
+      !buildingRenderer._redrawRequest && !buildingRenderer._postponeUpdatePaths){
+      placeBuildingLabels();
+    }else{
+      labelFrame=requestAnimationFrame(placeBuildingLabels);
+    }
+  });
 }
 const roofLayouts=new WeakMap();
 function labelBlockedBy(layer,rect,p){
-  for(let x=rect.min.x;x<=rect.max.x;x+=4){
-    if(layer._containsPoint(L.point(x,p.y)) || layer._containsPoint(L.point(x,p.y-5)) ||
-      layer._containsPoint(L.point(x,p.y+5)))return true;
+  const bounds=layer._pxBounds;
+  // 从原有 4 px 采样网格进入前楼范围的第一列开始，窄墙和屋顶边缘仍取同一组点。
+  const skip=Math.max(0,Math.ceil((bounds.min.x-rect.min.x)/4));
+  const right=Math.min(rect.max.x,bounds.max.x);
+  for(const y of [p.y,p.y-5,p.y+5]){
+    if(y<bounds.min.y || y>bounds.max.y)continue;
+    for(let x=rect.min.x+skip*4;x<=right;x+=4){
+      if(layer._containsPoint(L.point(x,y)))return true;
+    }
   }
   return false;
 }
@@ -6261,6 +6274,16 @@ function placeBuildingLabels() {
   }
   // 完成本轮文字测量和遮挡计算后，再集中更新标签 DOM。
   for(const {layer,old,ll,id,label,width,anchorX,anchorY} of changes){
+    if(old && old.label===label && old.width===width){
+      const marker=old.marker,el=marker.getElement();
+      marker.options.icon.options.iconAnchor=[anchorX,anchorY];
+      if(el){
+        if(old.anchorX!==anchorX)el.style.marginLeft=-anchorX+'px';
+        if(old.anchorY!==anchorY)el.style.marginTop=-anchorY+'px';
+      }
+      old.anchorX=anchorX;old.anchorY=anchorY;
+      continue;
+    }
     const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
       iconSize:[width,14],iconAnchor:[anchorX,anchorY]});
     const marker=old?old.marker.setIcon(icon):L.marker(ll,{icon,interactive:false,keyboard:false}).addTo(labelLayer);

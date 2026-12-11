@@ -90,6 +90,43 @@ test('屋顶标签复用同一投影的遮挡检测，并随裁切、前楼和�
   assert.equal(anchor([front]),null);
 });
 
+test('新场景完成绘制的首帧排楼名，待绘制和未更新的场景延后一帧',()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const source=html.slice(html.indexOf('function updateLabels()'),html.indexOf('const roofLayouts='));
+  const previous={};
+  for(const [renderer,expected] of [
+    [{_sceneKey:'ready',_scene:{}},1],
+    [{_sceneKey:'ready',_scene:previous},2],
+    [{_sceneKey:'pending',_scene:{},_redrawRequest:7},2],
+    [{_sceneKey:'pending',_scene:{},_postponeUpdatePaths:true},2],
+    [{_sceneKey:null},2]
+  ]){
+    let callback,frames=0,calls=0;
+    const ctx={buildingRenderer:renderer,labelScene:previous,labelFrame:0,cancelAnimationFrame(){},
+      requestAnimationFrame(fn){callback=fn;return 1;},placeBuildingLabels(){calls++;}};
+    vm.runInNewContext(source+';updateLabels()',ctx);
+    while(callback && frames<3){const run=callback;callback=null;frames++;run();}
+    assert.equal(calls,1);assert.equal(frames,expected);
+  }
+});
+
+test('屋顶标签在窄墙和亚像素边界上保留相同的遮挡采样点',()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const point=(x,y)=>({x,y});
+  const sample=vm.runInNewContext(html.slice(html.indexOf('function labelBlockedBy('),html.indexOf('function visibleRoofAnchor('))+'\nlabelBlockedBy',{L:{point}});
+  const rect={min:point(-10.25,0),max:point(10.25,14)},center=point(0,7);
+  for(const [left,right,bottom,top] of [[-6.25,-6.25,2,2],[-6.24,-2.26,0,14],[-20,.1,7,12],[-20,20,3,6],[9.75,11,12,16]]){
+    const seen=[];
+    const layer={_pxBounds:{min:point(left,bottom),max:point(right,top)},_containsPoint(p){seen.push([p.x,p.y]);return false;}};
+    sample(layer,rect,center);
+    const expected=[];
+    for(let x=rect.min.x;x<=rect.max.x;x+=4)for(const y of [7,2,12]){
+      if(x>=left && x<=right && y>=bottom && y<=top)expected.push([x,y]);
+    }
+    assert.deepEqual(seen.sort(),expected.sort());
+  }
+});
+
 test('西2至4号馆的凹形外墙每旋转五度都从后向前绘制',()=>{
   let overlaps=0;
   for(const id of [10019151271,167423390,10019151272]){
