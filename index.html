@@ -257,6 +257,8 @@
     box-shadow: 0 2px 10px rgba(0,0,0,0.18); cursor: pointer; font-size: 17px;
   }
 
+  #atlas-bus-fleet.bus-retry{position:relative}
+  #atlas-bus-fleet.bus-retry::after{content:'↻';position:absolute;right:2px;bottom:0;font:600 13px system-ui;color:#8b1f41}
   .leaflet-popup-content { font-size: 13.5px; line-height: 1.5; margin: 10px 14px; }
   .popup-name { font-weight: 600; font-size: 15px; }
   .indoor-body { max-height: min(48vh, 330px); overflow-y: auto; font-size: 12px; line-height: 1.6; max-width: 270px; }
@@ -940,11 +942,11 @@ const DATA_V = (function () {
   catch (e) { return ''; }
 })();
 
-function loadData(name) {
+function loadData(name, options) {
   const el = document.getElementById('data-' + name);
   if (el) return Promise.resolve(JSON.parse(el.textContent));  // 离线版：内嵌，不涉及缓存
   const url = 'data/' + name + '.' + (DATA_EXT[name] || 'json') + (DATA_V ? '?v=' + encodeURIComponent(DATA_V) : '');
-  return fetch(url).then(r => {
+  return fetch(url, options).then(r => {
     if (!r.ok) throw new Error(name+' HTTP '+r.status);
     return r.json();
   });
@@ -1153,18 +1155,7 @@ Promise.all([
     indexFaculty();
     refreshSearch();
   });
-  Promise.all([
-    loadData('bus-schedule').catch(()=>null),
-    loadData('bus-routes').catch(()=>null),
-    loadData('jp-holidays').catch(()=>null),
-    loadData('bus-platforms').catch(()=>null),
-    loadData('showa-trips').catch(()=>null)
-  ]).then(([schedule,routes,holidays,platforms,showa])=>{
-    officialShowa=showa && showaFleet(showa);
-    busInit(schedule,routes,holidays,platforms);
-    const liveUrl=document.querySelector('meta[name="showa-position-feed"]')?.content;
-    if(officialShowa && liveUrl)refreshShowaPositions(liveUrl);
-  });
+  loadBusData();
 
   /* URL 深链。两个参数：
        ?focus=<建筑 id 或名字>  直奔那栋楼并打开信息卡（村历「在地图上标出来」用）
@@ -2005,7 +1996,9 @@ let busStopNames = new Set();   // 有时刻表数据的站名（8 个校内站�
    理由：这样整个巴士功能是一块可整体摘除的代码，不在 7 个语言块里留下 7 处残留；
    且缺键时回退英文，不会像 chip 那样直接渲染出 undefined。 */
 const BUS_I18N = {
-  zh: { toward:'駅 → 九大 方向', arrive:'到达', next:'下一班', inMin:(n)=>`${n} 分钟后`,
+  zh: { datasets:{"schedule":"时刻表","routes":"线路","holidays":"节假日日历","platforms":"站牌","showa":"昭和巴士行驶轨迹"},
+        loading:'公交数据载入中…',failed:'公交数据载入失败',partial:'部分公交数据未载入',
+        toward:'駅 → 九大 方向', arrive:'到达', next:'下一班', inMin:(n)=>`${n} 分钟后`,
         soon:'即将到达', none:'今日已无班次', noData:'本站未收录时刻表',
         toCampus:'往校内', toTown:'出校园方向', noService:'本方向不停车',
         twoPole:'日本靠左行驶 —— 面朝你要去的方向，该等的是<b>左手边</b>那根站牌。对向站牌在马路另一侧，有时会错开几十米。',
@@ -2014,7 +2007,9 @@ const BUS_I18N = {
         obon:'お盆期间（8/13–15）按日祝班次运行',
         aimoFree:'校内接驳 · 免费 · 需用 app 预约', aimoDropOnly:'终点站，只下不上', aimoOff:'今日不运行 · 仅学期内平日运行（土日祝停运）',
         day:{weekday:'平日',saturday:'周六',holiday:'周日·节假日'} },
-  ja: { toward:'駅 → 九大 方向', arrive:'着', next:'次の便', inMin:(n)=>`あと ${n} 分`,
+  ja: { datasets:{"schedule":"時刻表","routes":"路線","holidays":"祝日カレンダー","platforms":"のりば","showa":"昭和バスの運行経路"},
+        loading:'バス情報を読み込んでいます…',failed:'バス情報を読み込めませんでした',partial:'一部のバス情報を読み込めませんでした',
+        toward:'駅 → 九大 方向', arrive:'着', next:'次の便', inMin:(n)=>`あと ${n} 分`,
         soon:'まもなく', none:'本日の運行は終了', noData:'この停留所の時刻表は未収録',
         toCampus:'キャンパス方面', toTown:'キャンパス外方面', noService:'この方向は停車しません',
         twoPole:'日本は左側通行 —— 行きたい方向を向いて、<b>左手側</b>のポールでお待ちください。反対方向のポールは道路の向かい側（数十mずれている場合あり）。',
@@ -2023,7 +2018,9 @@ const BUS_I18N = {
         obon:'お盆期間（8/13〜15）は日祝ダイヤ',
         aimoFree:'学内シャトル · 無料 · アプリ予約制', aimoDropOnly:'終点、降車のみ', aimoOff:'本日運休 · 学期中の平日のみ運行（土日祝運休）',
         day:{weekday:'平日',saturday:'土曜',holiday:'日祝'} },
-  en: { toward:'Station → Campus', arrive:'arr.', next:'Next', inMin:(n)=>`in ${n} min`,
+  en: { datasets:{"schedule":"timetable","routes":"routes","holidays":"holiday calendar","platforms":"boarding points","showa":"Showa bus paths"},
+        loading:'Loading bus data…',failed:'Bus data could not be loaded',partial:'Some bus data could not be loaded',
+        toward:'Station → Campus', arrive:'arr.', next:'Next', inMin:(n)=>`in ${n} min`,
         soon:'arriving', none:'No more buses today', noData:'No timetable for this stop',
         toCampus:'To campus', toTown:'Away from campus', noService:'No service this direction',
         twoPole:'Japan drives on the left — face the way you want to go and wait at the pole on your <b>left</b>. The other direction’s pole is across the road, sometimes offset by tens of metres.',
@@ -2032,7 +2029,9 @@ const BUS_I18N = {
         obon:'Obon (Aug 13–15): Sun/Holiday timetable',
         aimoFree:'Campus shuttle · Free · App booking required', aimoDropOnly:'Terminus, drop-off only', aimoOff:'Not running today · weekdays during term only',
         day:{weekday:'Weekday',saturday:'Saturday',holiday:'Sun/Holiday'} },
-  ko: { toward:'역 → 캠퍼스 방향', arrive:'도착', next:'다음 차', inMin:(n)=>`${n}분 후`,
+  ko: { datasets:{"schedule":"시간표","routes":"노선","holidays":"공휴일 달력","platforms":"승차 위치","showa":"쇼와 버스 경로"},
+        loading:'버스 정보를 불러오는 중…',failed:'버스 정보를 불러오지 못했습니다',partial:'일부 버스 정보를 불러오지 못했습니다',
+        toward:'역 → 캠퍼스 방향', arrive:'도착', next:'다음 차', inMin:(n)=>`${n}분 후`,
         soon:'곧 도착', none:'오늘 운행 종료', noData:'이 정류장의 시간표는 미수록',
         toCampus:'캠퍼스 방면', toTown:'캠퍼스 밖 방면', noService:'이 방향은 정차하지 않음',
         twoPole:'일본은 좌측통행 —— 가려는 방향을 바라보고 <b>왼쪽</b> 표지판에서 기다리세요. 반대 방향 표지판은 길 건너편에 있고 수십 m 어긋나 있기도 합니다.',
@@ -2041,7 +2040,9 @@ const BUS_I18N = {
         obon:'오봉 기간(8/13~15)은 일·공휴일 시간표',
         aimoFree:'교내 셔틀 · 무료 · 앱 예약 필요', aimoDropOnly:'종점, 하차만 가능', aimoOff:'오늘 운행 없음 · 학기 중 평일만 운행',
         day:{weekday:'평일',saturday:'토요일',holiday:'일요일·공휴일'} },
-  hi: { toward:'स्टेशन → कैंपस', arrive:'आगमन', next:'अगली बस', inMin:(n)=>`${n} मिनट में`,
+  hi: { datasets:{"schedule":"समय सारणी","routes":"बस मार्ग","holidays":"छुट्टियों का कैलेंडर","platforms":"बस स्टॉप","showa":"शोवा बस के मार्ग"},
+        loading:'बस की जानकारी लोड हो रही है…',failed:'बस की जानकारी लोड नहीं हो सकी',partial:'बस की कुछ जानकारी लोड नहीं हो सकी',
+        toward:'स्टेशन → कैंपस', arrive:'आगमन', next:'अगली बस', inMin:(n)=>`${n} मिनट में`,
         soon:'आ रही है', none:'आज और बसें नहीं', noData:'इस स्टॉप का समय उपलब्ध नहीं',
         toCampus:'कैंपस की ओर', toTown:'कैंपस से बाहर', noService:'इस दिशा में नहीं रुकती',
         twoPole:'जापान में बाईं ओर चलते हैं — जिधर जाना है उधर मुँह करें और अपनी <b>बाईं</b> ओर वाले खंभे पर रुकें। दूसरी दिशा का खंभा सड़क के पार होता है, कभी कुछ दस मीटर आगे-पीछे।',
@@ -2050,7 +2051,9 @@ const BUS_I18N = {
         obon:'ओबोन (13–15 अग.): रविवार/अवकाश समय-सारणी',
         aimoFree:'कैंपस शटल · निःशुल्क · ऐप बुकिंग आवश्यक', aimoDropOnly:'अंतिम स्टॉप, केवल उतरना', aimoOff:'आज सेवा नहीं · केवल सत्र के कार्यदिवसों में',
         day:{weekday:'कार्यदिवस',saturday:'शनिवार',holiday:'रविवार/अवकाश'} },
-  es: { toward:'Estación → Campus', arrive:'llegada', next:'Próximo', inMin:(n)=>`en ${n} min`,
+  es: { datasets:{"schedule":"horarios","routes":"líneas","holidays":"calendario de festivos","platforms":"puntos de embarque","showa":"recorridos de Showa Bus"},
+        loading:'Cargando datos de autobuses…',failed:'No se pudieron cargar los datos de autobuses',partial:'Faltan algunos datos de autobuses',
+        toward:'Estación → Campus', arrive:'llegada', next:'Próximo', inMin:(n)=>`en ${n} min`,
         soon:'llegando', none:'No hay más buses hoy', noData:'Sin horario para esta parada',
         toCampus:'Hacia el campus', toTown:'Saliendo del campus', noService:'Sin servicio en este sentido',
         twoPole:'En Japón se circula por la izquierda: mire hacia donde quiere ir y espere en el poste de su <b>izquierda</b>. El del sentido contrario está enfrente, a veces desplazado decenas de metros.',
@@ -2059,7 +2062,9 @@ const BUS_I18N = {
         obon:'Obon (13–15 ago.): horario de domingo/festivo',
         aimoFree:'Lanzadera del campus · Gratis · Reserva por app', aimoDropOnly:'Terminal, solo bajada', aimoOff:'Hoy no circula · solo días lectivos entre semana',
         day:{weekday:'Laborable',saturday:'Sábado',holiday:'Dom./Festivo'} },
-  fr: { toward:'Gare → Campus', arrive:'arrivée', next:'Prochain', inMin:(n)=>`dans ${n} min`,
+  fr: { datasets:{"schedule":"horaires","routes":"lignes","holidays":"calendrier des jours fériés","platforms":"points d’embarquement","showa":"trajets des bus Showa"},
+        loading:'Chargement des données de bus…',failed:'Impossible de charger les données de bus',partial:'Certaines données de bus sont indisponibles',
+        toward:'Gare → Campus', arrive:'arrivée', next:'Prochain', inMin:(n)=>`dans ${n} min`,
         soon:'à l’approche', none:'Plus de bus aujourd’hui', noData:'Pas d’horaire pour cet arrêt',
         toCampus:'Vers le campus', toTown:'Hors du campus', noService:'Pas d’arrêt dans ce sens',
         twoPole:'Au Japon on roule à gauche — tournez-vous vers votre destination et attendez au poteau situé à votre <b>gauche</b>. Celui du sens inverse est en face, parfois décalé de plusieurs dizaines de mètres.',
@@ -2118,15 +2123,68 @@ function aimoInit(rts, sch) {
     }
 }
 
-function busInit(sch, rts, hol, platforms) {
-  if (!sch || !rts || !rts.routes) return;   // 数据缺一不可，缺了就整体不启用
-  busSchedule = sch; busRoutes = rts;
-  busPlatforms=indexBusPlatforms(platforms,facilities,rts.routes);
-  const list = hol && (hol.holidays || hol);
-  if (Array.isArray(list) && list.length) {
-    busHolidaySet = new Set(list);
-    busHolidayLast = list[list.length - 1];
+const busDataReads={
+  schedule:[signal=>loadData('bus-schedule',{signal}),d=>Array.isArray(d?.lines)],
+  routes:[signal=>loadData('bus-routes',{signal}),d=>d?.routes && Object.values(d.routes).every(r=>Array.isArray(r?.stops))],
+  holidays:[signal=>loadData('jp-holidays',{signal}),d=>Array.isArray(d?.holidays||d) && (d.holidays||d).length>0],
+  platforms:[signal=>loadData('bus-platforms',{signal}),d=>Array.isArray(d?.relations)],
+  showa:[signal=>loadData('showa-trips',{signal}),d=>Array.isArray(d?.trips) && d.shapes && d.patterns && d.calendars && d.exceptions]
+};
+const busData={};
+let busDataState='loading',busDataBusy=false;
+function busDataMessage(){
+  if(busDataState==='loading')return TB('loading');
+  const missing=Object.keys(busDataReads).filter(key=>!busData[key]).map(key=>TB('datasets')[key]);
+  return TB(busDataState)+' ('+missing.join(', ')+')';
+}
+function syncBusDataControl(){
+  const button=$('atlas-bus-fleet');
+  button.hidden=!BUS_ANIM;
+  button.classList.toggle('bus-retry',busDataState==='failed'||busDataState==='partial');
+  button.title=busDataState==='ready'?busText()[0]:busDataMessage();
+  button.setAttribute('aria-label',button.title);
+  map.fire('busdatachange');
+}
+async function loadBusData(){
+  if(busDataBusy || busDataState==='ready')return;
+  busDataBusy=true;
+  try{
+    busDataState='loading';syncBusDataControl();
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+      await Promise.all(Object.entries(busDataReads).map(async ([key,[read,valid]])=>{
+        if(busData[key])return;
+        try{
+          const data=await read(controller.signal);
+          if(!valid(data))throw new Error('Invalid bus dataset: '+key);
+          busData[key]=data;
+        }catch(error){console.warn('[map] bus '+key,error);}
+      }));
+    }finally{clearTimeout(timeout);}
+    const {schedule,routes,holidays,platforms,showa}=busData;
+    if(!schedule || !routes){busDataState='failed';return;}
+    busPlatforms=indexBusPlatforms(platforms,facilities,routes.routes);
+    const list=holidays?.holidays||holidays;
+    if(Array.isArray(list)&&list.length){
+      busHolidaySet=new Set(list);
+      busHolidayLast=list[list.length-1];
+    }
+    stationMinute='';
+    const startShowa=showa && !officialShowa;
+    if(startShowa)officialShowa=showaFleet(showa);
+    if(!busRoutes)busInit(schedule,routes);
+    else busRender();
+    const liveUrl=document.querySelector('meta[name="showa-position-feed"]')?.content;
+    if(startShowa && liveUrl)refreshShowaPositions(liveUrl);
+    busDataState=Object.keys(busDataReads).every(key=>busData[key])?'ready':'partial';
+  }finally{
+    busDataBusy=false;syncBusDataControl();
   }
+}
+
+function busInit(sch, rts) {
+  busSchedule = sch; busRoutes = rts;
   for (const rid in rts.routes)
     for (const s of rts.routes[rid].stops) {
       if (s.lat != null) busStopNames.add(s.name);
@@ -2141,7 +2199,6 @@ function busInit(sch, rts, hol, platforms) {
       };
       if (Array.isArray(s.path) && s.path.length > 1) s._cum = cumOf(s.path);
     }
-  $('atlas-bus-fleet').hidden=!BUS_ANIM;
   if (BUS_ANIM) {
     drawBusNetwork(rts.routes);
     busRender();
@@ -2327,8 +2384,8 @@ function aimoDrawStatic() {
 }
 
 // 班次卡停留在前台或跨午夜时，刷新同一弹窗；关闭即取消定时器。
-function openTimedStopPopup(latlng, content) {
-  const popup = L.popup().setLatLng(latlng).setContent(content()).openOn(map);
+function openTimedStopPopup(latlng, content, options) {
+  const popup = L.popup(options).setLatLng(latlng).setContent(content()).openOn(map);
   let timer;
   function refresh() {
     timer = setTimeout(() => {
@@ -2339,6 +2396,7 @@ function openTimedStopPopup(latlng, content) {
   }
   popup.once('remove', () => clearTimeout(timer));
   refresh();
+  return popup;
 }
 
 function aimoStopPopup(st) {
@@ -2763,14 +2821,51 @@ async function refreshShowaPositions(url){
 function positionLabel(bus){
   return bus.stamp ? 'GPS · '+new Date(bus.stamp*1000).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST' : TB('est');
 }
+function openBusDataPopup(latlng,content,options){
+  function build(){
+    const box=document.createElement('div');
+    if(busDataState!=='ready'){
+      const status=document.createElement('div');
+      status.setAttribute('role','status');status.textContent=busDataMessage();
+      if(busDataState!=='loading'){
+        const retry=document.createElement('button');retry.type='button';
+        retry.textContent=T('retryRoute');
+        retry.onclick=event=>{
+          event.stopPropagation();
+          loadBusData();
+        };
+        status.append(' ',retry);
+      }
+      box.append(status);
+    }
+    const body=content();
+    if(typeof body==='string')box.insertAdjacentHTML('beforeend',body);
+    else box.append(body);
+    return box;
+  }
+  const popup=openTimedStopPopup(latlng,build,options);
+  const refresh=()=>{
+    // 重试成功后时刻表可能长很多，沿用当前视角，超出卡片的班次可以滚动查看。
+    const p=map.latLngToContainerPoint(popup.getLatLng());
+    const top=L.point(popup.options.autoPanPaddingTopLeft).y;
+    popup.options.maxHeight=Math.min(options?.maxHeight||L.Popup.prototype.options.maxHeight,Math.max(60,p.y-top-54));
+    popup.options.maxWidth=Math.min(L.Popup.prototype.options.maxWidth,Math.max(90,2*Math.min(p.x,map.getSize().x-p.x)-34));
+    popup.options.autoPan=false;
+    popup.setContent(build());
+  };
+  map.on('busdatachange',refresh);
+  popup.once('remove',()=>map.off('busdatachange',refresh));
+}
 function openBusFleet(){
-  if(!busRoutes)return;
+  openBusDataPopup(map.getCenter(),busFleetContent,{maxHeight:240});
+}
+function busFleetContent(){
   const bounds=L.latLngBounds([33.584,130.201],[33.609,130.239]);
-  const buses=busPositions().filter(b=>bounds.contains([b.lat,b.lon]));
+  const buses=busRoutes?busPositions().filter(b=>bounds.contains([b.lat,b.lon])):[];
   const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。'})[lang]||'No scheduled buses on campus now.';
   const box=document.createElement('div');
   const head=document.createElement('strong');head.textContent=busText()[0];box.append(head);
-  if(!buses.length)box.append(document.createElement('br'),empty);
+  if(!buses.length && busDataState==='ready')box.append(document.createElement('br'),empty);
   for(const b of buses){
     const row=document.createElement('button');row.type='button';row.style.display='block';
     row.textContent=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
@@ -2786,7 +2881,7 @@ function openBusFleet(){
   const locator=document.createElement('a');locator.href='https://www.showa-bus.jp/2022/04/25/バスロケーションシステム本格運用開始！%EF%BC%88福岡/';
   locator.target='_blank';locator.rel='noopener';locator.textContent=({zh:'昭和巴士官方实时查询说明',ja:'昭和バスのバスロケーション案内'})[lang]||'Official live bus locator information';
   box.append(document.createElement('br'),locator);
-  L.popup({maxHeight:240}).setLatLng(map.getCenter()).setContent(box).openOn(map);
+  return box;
 }
 $('atlas-bus-fleet').onclick=openBusFleet;
 // Leaflet 默认把标记取整到像素，远景慢速行驶时会停几帧再跳一个像素。
@@ -3074,12 +3169,11 @@ function openBusStopPopup(latlng, f) {
   const name = f.bus_name || f.name || '';
   const head = `<div class="popup-name">🚌 ${busEsc(facName(f) || f.name || '')}</div>`;
   const btns = routeButtons(f.lon, f.lat);
-  if (!busRoutes || !busStopNames.has(name)) {
-    L.popup().setLatLng(latlng).setContent(
-      head + `<div class="popup-sub">${busEsc(TB('noData'))}</div>` + btns).openOn(map);
-    return;
-  }
-  openTimedStopPopup(latlng, () => renderBusStopBoard(f, name, head, btns));
+  openBusDataPopup(latlng,()=>{
+    if(!busRoutes || !busHolidaySet)return head+btns;
+    if(!busStopNames.has(name))return head+`<div class="popup-sub">${busEsc(TB('noData'))}</div>`+btns;
+    return renderBusStopBoard(f,name,head,btns);
+  });
 }
 
 function renderBusStopBoard(f, name, head, btns) {
@@ -4482,8 +4576,7 @@ $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampu
 function applyLang() {
   document.documentElement.lang = lang;
   const controls=({ja:['鳥瞰表示','地図を回転'],en:['Bird’s-eye view','Rotate map']})[lang]||['鸟瞰视图','旋转地图'];
-  $('atlas-bus-fleet').title='昭和バス · '+busText()[0];
-  $('atlas-bus-fleet').setAttribute('aria-label',$('atlas-bus-fleet').title);
+  syncBusDataControl();
   $('atlas-fit').title=({ja:'キャンパス全体',en:'Campus overview'})[lang]||'全校范围';
   $('atlas-fit').setAttribute('aria-label',$('atlas-fit').title);
   $('atlas-mode').title=controls[0]; $('atlas-mode').setAttribute('aria-label',controls[0]);

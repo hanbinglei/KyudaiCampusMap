@@ -20,6 +20,44 @@ function init(graph) {
   return context;
 }
 
+test('公交加载可保留成功的数据，重复重试只启动一套地图图层和定位轮询',async()=>{
+  const names=['bus-schedule','bus-routes','jp-holidays','bus-platforms','showa-trips'];
+  const payloads=Object.fromEntries(names.map(n=>[n,require('../data/'+n+'.json')]));
+  const unavailable=new Set(['bus-schedule','showa-trips']);
+  const requests={},states=[];
+  let initializations=0,polls=0;
+  const ctx=vm.createContext({
+    loadData:async name=>{
+      requests[name]=(requests[name]||0)+1;
+      if(unavailable.has(name))throw Error('503');
+      return payloads[name];
+    },
+    AbortController,setTimeout,clearTimeout,
+    $:()=>({classList:{toggle(){}},setAttribute(){}}),TB:key=>key,busText:()=>['Bus'],BUS_ANIM:true,
+    map:{fire:()=>states.push(vm.runInContext('busDataState',ctx))},facilities:[],indexBusPlatforms:()=>new Map(),
+    busRoutes:null,officialShowa:null,showaFleet:()=>({}),busRender(){},
+    busInit:(sch,rts)=>{initializations++;ctx.busRoutes=rts;},
+    document:{querySelector:()=>({content:'./api/showa-positions'})},refreshShowaPositions:()=>polls++,
+    console:{warn(){}}
+  });
+  vm.runInContext(html.slice(html.indexOf('const busDataReads='),html.indexOf('function busInit(')),ctx);
+  await Promise.all([ctx.loadBusData(),ctx.loadBusData()]);
+  assert.deepEqual(states,['loading','failed']);
+  assert.equal(initializations,0);
+  unavailable.delete('bus-schedule');
+  await ctx.loadBusData();
+  assert.equal(states.at(-1),'partial');
+  assert.equal(initializations,1);
+  assert.equal(polls,0);
+  unavailable.clear();
+  await Promise.all([ctx.loadBusData(),ctx.loadBusData()]);
+  await ctx.loadBusData();
+  assert.equal(states.at(-1),'ready');
+  assert.equal(initializations,1);
+  assert.equal(polls,1);
+  assert.deepEqual(names.map(n=>requests[n]),[2,1,1,1,3]);
+});
+
 test('同一路段内可直接双向通行，并计入端点接驳距离', () => {
   const graph = { nodes: [[130, 33.6], [130, 33.601]], edges: [[0, 1, 111.32]] };
   const context = init(graph);
