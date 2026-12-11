@@ -121,6 +121,19 @@ function showaFleet(feed) {
       return {lon:lon+a.lon+(b.lon-a.lon)*k,lat:lat+a.lat+(b.lat-a.lat)*k,heading};
     }};
   }
+  function serviceFrame(fix,trip,frames){
+    if(fix.date)return frames.find(frame=>frame.iso.replaceAll('-','')===fix.date);
+    // 定位可能省略运行日。用上报时刻与各运行日的首末站比较，午夜后仍接回前一天的末班车。
+    const times=trip[5];
+    let best,gap=Infinity;
+    for(const frame of frames){
+      if(!active(frame.iso).includes(trip))continue;
+      const seconds=fix.stamp-Date.parse(frame.iso+'T00:00:00+09:00')/1000;
+      const distance=Math.max(times[1]-seconds,seconds-times.at(-1),0);
+      if(distance<gap){best=frame;gap=distance;}
+    }
+    return best;
+  }
   function combine(runs,fixes,frames,epoch){
     const serviceDays=new Map(frames.map(frame=>[frame.iso,frame]));
     const indexed=new Map(runs.map(b=>[b.id,b]));
@@ -129,8 +142,7 @@ function showaFleet(feed) {
         !Number.isFinite(fix.lat)||!Number.isFinite(fix.lon))continue;
       const trip=records.get(fix.tripId);
       if(!trip)continue;
-      const frame=frames.find(f=>f.iso.replaceAll('-','')===fix.date) ||
-        (!fix.date && frames.find(f=>active(f.iso).includes(trip)));
+      const frame=serviceFrame(fix,trip,frames);
       if(!frame)continue;
       const id=frame.iso+'/'+fix.tripId;
       let track=liveTracks.get(id);

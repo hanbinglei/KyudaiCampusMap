@@ -570,6 +570,32 @@ test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保�
   assert.equal(at(report(130.02,33.02,1064),1064).sample,undefined);
 });
 
+test('无运行日的定位在午夜后仍覆盖前一日末班车，缺报和过期不产生第二辆车',()=>{
+  const model=fleetContext.showaFleet(officialFeed),tripId='3_平日_23時52分_系統33710';
+  const fri=[{iso:'2026-12-04',shift:0},{iso:'2026-12-03',shift:-1440}];
+  const thu=[{iso:'2026-12-03',shift:0},{iso:'2026-12-02',shift:-1440}];
+  const read=(frames,minute,reportAt,age=0,withFix=true)=>{
+    const runs=model.vehicles(frames,minute),bus=runs.find(b=>b.tripId===tripId);
+    const stamp=Date.parse(reportAt)/1000;
+    const fixes=withFix?[{tripId,lon:bus.lon,lat:bus.lat,date:'',stamp}]:[];
+    return model.combine(runs,fixes,frames,stamp+age).filter(b=>b.tripId===tripId);
+  };
+  const id=thu[0].iso+'/'+tripId;
+  const before=read(thu,1439.75,'2026-12-03T23:59:45+09:00');
+  assert.deepEqual(Array.from(before,b=>b.id),[id]);
+  const midnight=read(fri,0.25,'2026-12-03T23:59:45+09:00',30);
+  assert.deepEqual(Array.from(midnight,b=>b.id),[id]);
+  const after=read(fri,4,'2026-12-04T00:04:00+09:00');
+  assert.deepEqual(Array.from(after,b=>b.id),[id]);
+  assert.ok(after[0].stamp);
+  assert.equal(read(fri,5,'2026-12-04T00:04:00+09:00',60,false)[0].stamp,after[0].stamp);
+  const expired=read(fri,6.1,'2026-12-04T00:04:00+09:00',126,false);
+  assert.deepEqual(Array.from(expired,b=>[b.id,b.stamp]),[[id,undefined]]);
+  const evening=read(fri,1435,'2026-12-04T23:55:00+09:00');
+  assert.deepEqual(Array.from(evening,b=>b.id),[fri[0].iso+'/'+tripId]);
+  assert.ok(evening[0].stamp);
+});
+
 test('GPS 报告间隔 60 秒时，后半程继续沿道路播放，抵达后原地等待',()=>{
   const feed={patterns:[[0,[0,1]]],shapes:[[[130,33],[130.002,33]]],
     trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
