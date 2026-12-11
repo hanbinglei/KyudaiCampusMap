@@ -68,6 +68,26 @@ for(const [q,kind,id] of cases) test('首位：'+q,()=>{
   assert.equal(key,id);
 });
 
+test('教室和办公室分批载入后可分别检索',()=>{
+  const rooms=ctx.classrooms;
+  try {
+    ctx.classrooms=[];
+    ctx.offices=[];
+    ctx.buildPlaceSearch();
+    assert.ok(!ctx.searchAll('2304').some(r=>r.kind==='room'));
+    ctx.classrooms=rooms;
+    vm.runInContext('placeIndexDirty=true',ctx);
+    assert.equal(ctx.searchAll('2304')[0].kind,'room');
+    assert.ok(!ctx.searchAll('国際部留学課').some(r=>r.kind==='office'));
+    ctx.offices=offices;
+    vm.runInContext('placeIndexDirty=true',ctx);
+    assert.equal(ctx.searchAll('国際部留学課')[0].kind,'office');
+  } finally {
+    ctx.classrooms=rooms;
+    ctx.offices=offices;
+    ctx.buildPlaceSearch();
+  }
+});
 test('教室逐条按房号检索；同号必须保留所在楼',()=>{
   const cache=new Map();
   for(const room of ctx.classrooms) {

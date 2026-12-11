@@ -5549,22 +5549,14 @@ Promise.all([
   loadData('osm-buildings'),
   loadData('annotations-claude').catch(() => ({})),
   loadData('poi-points').catch(() => []),
-  loadData('classrooms').catch(() => []),
   loadData('facilities').catch(() => []),
   loadData('campus-boundary').catch(() => null),
   loadData('basemap').catch(() => null),
-  // 取不到就降级成空（地图其余功能不受影响），不要因为一个新数据源挂掉整张图
-  loadData('offices').catch(() => ({ offices: [], elsewhere: [] })),
   loadData('parking-areas').catch(() => []),
-  loadData('classroom-plans').catch(() => ({})),
-]).then(([geo, ann, poi, rooms, fac, boundary, basemap, off, lots, plans]) => {
-  offices = (off && off.offices) || [];
-  elsewhere = (off && off.elsewhere) || [];
+]).then(([geo, ann, poi, fac, boundary, basemap, lots]) => {
   buildings = geo.features;
   annotations = ann;
   pois = poi;
-  classrooms = rooms;
-  classroomPlans = plans;
   facilities = lots.length ? fac.filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(lots) : fac;
   for(const lot of lots){
     L.polygon(lot.rings.map(r=>r.map(([lon,lat])=>[lat,lon])),{
@@ -5598,6 +5590,27 @@ Promise.all([
 
   // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
   startWalkingNetwork(basemap);
+  const refreshSearch=()=>{
+    if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
+  };
+  const roomsReady=loadData('classrooms').catch(()=>[]).then(rooms=>{
+    classrooms=rooms;
+    placeIndexDirty=true;
+    refreshSearch();
+    const popup=map._popup, count=popup?.getElement()?.querySelector('[data-room-count]');
+    if(count){fillRoomCount(count);popup.update();}
+  });
+  const officesReady=loadData('offices').catch(()=>({})).then(directory=>{
+    offices=directory?.offices || [];
+    elsewhere=directory?.elsewhere || [];
+    placeIndexDirty=true;
+    refreshSearch();
+  });
+  loadData('classroom-plans').catch(()=>({})).then(plans=>{
+    classroomPlans=plans;
+    const popup=map._popup;
+    if(popup?.getElement()?.classList.contains('classroom-popup'))popup.update();
+  });
   const facultyReady=Promise.all([
     loadData('faculty-offices').catch(()=>[]),
     loadData('faculty-unlocated').catch(()=>[])
@@ -5605,7 +5618,7 @@ Promise.all([
     facultyOffices=Array.isArray(located)?located:[];
     facultyUnlocated=Array.isArray(unlocated)?unlocated:[];
     indexFaculty();
-    if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
+    refreshSearch();
   });
   Promise.all([
     loadData('bus-schedule').catch(()=>null),
@@ -5669,10 +5682,11 @@ Promise.all([
       const qEl = term && document.getElementById('q');
       if (qEl) {
         qEl.value = term; qEl.dispatchEvent(new Event('input'));
-        if(fp && !qp)facultyReady.then(()=>{
+        if(fp && !qp)Promise.all([roomsReady,officesReady,facultyReady]).then(()=>{
           if(qEl.value!==term || resultsDiv.style.display!=='block')return;
-          const hits=searchAll(term).filter(r=>r.exact && r.kind!=='category');
-          if(hits.length===1 && hits[0].kind==='faculty')gotoResult(hits[0]);
+          const hits=searchAll(term);
+          const exact=hits.filter(r=>r.exact && r.kind!=='category');
+          if(exact.length===1 && exact[0].kind!=='unlocated' && hits.filter(r=>r.kind==='faculty').length<=1)gotoResult(exact[0]);
         });
       }
     }
@@ -6283,6 +6297,12 @@ function routeButtons(lon, lat, roomIndex = -1) {
     <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${roomIndex})">${T('to')}</button>
   </div>`;
 }
+function fillRoomCount(node) {
+  const total=classrooms.filter(c=>c.building===Number(node.dataset.roomCount)).length;
+  node.hidden=!total;
+  node.textContent=total ? `🚪 ${total} ${T('classroom')}` : '';
+}
+
 function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
   const pt = lonlat || [latlng.lng, latlng.lat];
   const ann = annotations[osmId] || {};
@@ -6309,11 +6329,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
     : (ann.name_ja || ann.name_zh);
 
   // 教室列表
-  let roomHtml = '';
-  const buildingRooms = classrooms.filter(c => c.building === Number(osmId));
-  if (buildingRooms.length) {
-    roomHtml = `<div style="margin:4px 0;font-size:12px;color:#666">🚪 ${buildingRooms.length} ${T('classroom')}</div>`;
-  }
+  const roomHtml = osmId ? `<div hidden data-room-count="${Number(osmId)}" style="margin:4px 0;font-size:12px;color:#666"></div>` : '';
 
   /* 最近的 AED —— 只在【已经在找 AED】时才出现。
      这张图的日常用途是找食堂、便利店、厕所、巴士，每点一栋楼都跳一行急救信息
@@ -6376,6 +6392,8 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
   // 用 DOM 内容保留 details 的展开状态与监听器；popup.update() 不能重新写 HTML。
   const content = document.createElement('div');
   content.innerHTML = html;
+  const count=content.querySelector('[data-room-count]');
+  if(count)fillRoomCount(count);
   const popup = L.popup({maxWidth:290}).setLatLng(latlng).setContent(content).openOn(map);
   popup.getElement().querySelectorAll('details.indoor-list').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
@@ -8123,7 +8141,7 @@ function centroidOf(f) {
   for (const p of r) { x += p[0]; y += p[1]; }
   return [x / r.length, y / r.length];
 }
-let classroomPlans = {}, rankedPlaces = null, suggestedPlaces = [];
+let classroomPlans = {}, rankedPlaces = null, suggestedPlaces = [], placeIndexDirty = false;
 const officeTerms = {
   'off-intl-ryugaku': '留学办|留学办公室|国际学生办公室|国际交流处|liuxueke|ryugakuka|international office|international student office|study abroad office|유학과|국제처|국제학생처|अंतरराष्ट्रीय छात्र कार्यालय|oficina internacional|oficina de estudiantes internacionales|bureau international|bureau des relations internationales',
   'off-isc-counsel': '留学生咨询室|international student counseling|유학생 상담|유학생상담실|अंतरराष्ट्रीय छात्र परामर्श|asesoría para estudiantes internacionales|conseil aux étudiants internationaux',
@@ -8240,8 +8258,9 @@ function findFaculty(query) {
 }
 
 /** 建索引时保留原始对象，结果点击继续走与地图标记相同的定位入口。 */
-function buildPlaceSearch() {
-  indexFaculty();
+function buildPlaceSearch(refreshFaculty=true) {
+  if(refreshFaculty)indexFaculty();
+  placeIndexDirty=false;
   const records=[];
   const add=(kind,obj,names,aliases=[],context=[],exact=[])=>records.push({kind,obj,names,aliases,context,exact});
   for(const r of classrooms) {
@@ -8325,6 +8344,7 @@ function nearbyPlaces(query) {
 }
 
 function searchAll(input) {
+  if(placeIndexDirty && input.trim())buildPlaceSearch(false);
   if(!rankedPlaces || !input.trim()) return [];
   const stripped=input.normalize('NFKC').trim()
     .replace(/^(?:(?:where (?:is|are|can i find)|how (?:do i|to) get to|how can i find|take me to|directions to|find|nearest)(?: the)?\s+|(?:où (?:est|se trouve)|d[oó]nde (?:est[aá]|hay))\s+(?:(?:la|le|el|los|las)\s+)?|(?:请问|学校里|校园里|校内哪里|哪里能|哪里可以|哪儿能|我想去|我想找|我想|请带我去|怎么去|附近的|最近的))+/iu,'')
@@ -8506,7 +8526,7 @@ function openRoom(room) {
   if (!point) return;
   const ll = [point[1], point[0]];
   map.setView(ll, 18, {animate:false});
-  L.popup({ minWidth: 220 }).setLatLng(ll).setContent(() =>
+  L.popup({ minWidth: 220, className: 'classroom-popup' }).setLatLng(ll).setContent(() =>
     `<b class="popup-name">${T('classroom')} · ${busEsc(room.code)}${roomExtraName(room)}</b>
     <div>${roomBuilding(room, building)} · ${roomFloor(room)}</div>
     ${roomPlan(room)}<div class="popup-sub">${T('buildingEnd')}</div>
