@@ -238,6 +238,47 @@ test('昭和官方班次沿真实轨迹前进，停车时段、班次日期、�
   assert.equal(fleet.vehicles(workday,180).length,0);
   assert.equal(fleet.vehicles([{iso:'2030-12-03',shift:0}],480).length,0);
 });
+test('固定视角预采样转弯和停站，刷新时接上相同位置，手势中释放动画',()=>{
+  let gesture=false,frames,cancelled=0;
+  const animation={cancel(){cancelled++;}};
+  const map={getContainer:()=>({classList:{contains:()=>gesture}}),getPixelOrigin:()=>({}),
+    project:([lat,lon])=>({subtract:()=>({x:lon,y:lat})})};
+  const marker=vm.runInNewContext(html.slice(html.indexOf('function vehiclePosition('),
+    html.indexOf('let busFrameId='))+'\nVehicleMarker', {L:{Marker:{extend:spec=>spec}},map,BUS_TICK_MS:1000});
+  marker.getElement=()=>({animate(keys){frames=keys;return animation;}});
+  const at=t=>({lon:Math.min(5,t*10),lat:Math.min(5,Math.max(0,(t-.5)*10))});
+  marker.playTrack({sample:at},20);
+  assert.equal(animation.startTime,20);
+  assert.equal(frames[5].transform,'translate3d(5px,0px,0)');
+  assert.equal(frames[10].transform,frames[15].transform);
+  const end=frames[10].transform;
+  marker.playTrack({sample:t=>at(1+t)},1020);
+  assert.equal(marker._playback,null);
+  assert.equal(end,'translate3d(5px,5px,0)');
+  gesture=true;marker.playTrack({sample:at},1050);
+  assert.equal(marker._playback,null);
+  assert.equal(cancelled,1);
+});
+
+test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保持位置',()=>{
+  const feed={patterns:[[0,[0,2]]],shapes:[[[130,33],[130.001,33],[130.001,33.001]]],
+    trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
+  const model=fleetContext.showaFleet(feed);
+  const report=(lon,lat,stamp)=>({tripId:'X',date:'20261203',lon,lat,stamp});
+  const at=(fix,time)=>model.combine([], [fix],workday,time)[0];
+  const a=report(130,33,1000),b=report(130.001,33.001,1030);
+  assert.equal(at(a,1000).sample,undefined);
+  const bus=at(b,1030),mid=bus.sample(12);
+  assert.equal(bus.lat,33);
+  assert.ok(mid.lon>130 && mid.lon<130.001);
+  assert.equal(mid.lat,33);
+  assert.equal(at(b,1042).lon,mid.lon);
+  assert.equal(at(a,1042).stamp,1030);
+  assert.equal(bus.sample(30).lat,b.lat);
+  assert.equal(at(b,1061).sample,undefined);
+  assert.equal(at(report(130.02,33.02,1064),1064).sample,undefined);
+});
+
 test('昭和 GPS 匹配真实班次，坐标只覆盖一次，过期或无关定位退回计划位置',()=>{
   const scheduled=fleet.vehicles(workday,423),bus=scheduled[0],epoch=1800000000;
   const fix={tripId:bus.tripId,date:'20261203',lon:130.22,lat:33.60,stamp:epoch-20};

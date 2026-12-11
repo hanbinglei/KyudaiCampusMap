@@ -100,6 +100,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     for(const pane of screenPanes){pane.style.transformOrigin='0 0';pane.style.transform=counter.toString();}
     const anchors=[];
     for(const [el,layer] of overlays){
+      layer.stopPlayback?.();
       const ll=layer.getLatLng();
       if(ll)anchors.push([el,layer,ll,layer._bus ? map.layerPointToContainerPoint(L.DomUtil.getPosition(el)) : map.latLngToContainerPoint(ll)]);
     }

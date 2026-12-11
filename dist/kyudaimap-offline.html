@@ -4465,6 +4465,14 @@ function showaFleet(feed) {
     const a=points[lo],b=points[hi],f=(d-cum[lo])/(cum[hi]-cum[lo]||1);
     return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
   }
+  function shapeLengths(shape){
+    if(!lengths.has(shape)){
+      const points=feed.shapes[shape],cum=[0];
+      for(let n=1;n<points.length;n++)cum.push(cum[n-1]+Math.hypot((points[n][0]-points[n-1][0])*92732,(points[n][1]-points[n-1][1])*111320));
+      lengths.set(shape,cum);
+    }
+    return lengths.get(shape);
+  }
   function vehicles(frames,minute) {
     const result=[];
     for(const {iso,shift} of frames){
@@ -4472,12 +4480,7 @@ function showaFleet(feed) {
       for(const [tripId,,pattern,name,head,times] of active(iso)){
         if(now<times[1] || now>=times.at(-1))continue;
         const [shape,places]=feed.patterns[pattern],points=feed.shapes[shape];
-        if(!lengths.has(shape)){
-          const cum=[0];
-          for(let n=1;n<points.length;n++)cum.push(cum[n-1]+Math.hypot((points[n][0]-points[n-1][0])*92732,(points[n][1]-points[n-1][1])*111320));
-          lengths.set(shape,cum);
-        }
-        const cum=lengths.get(shape);
+        const cum=shapeLengths(shape);
         if(!motion.has(times)){
           const distances=places.map(p=>distanceAt(cum,p));
           motion.set(times,{distances,timeline:showaMotionTimes(times,distances)});
@@ -4503,7 +4506,42 @@ function showaFleet(feed) {
     return result;
   }
   const records=new Map(feed.trips.map(t=>[t[0],t]));
+  const liveTracks=new Map();
+  // 只在两次定位都贴合同一条行驶轨迹时补间，避免弯道抄近路或跨支线。
+  function roadFix(points,cum,fix,min=0,max=Infinity){
+    let best=null,error=30;
+    for(let i=1;i<points.length;i++){
+      if(cum[i]<min || cum[i-1]>max)continue;
+      const a=points[i-1],b=points[i],dx=(b[0]-a[0])*92732,dy=(b[1]-a[1])*111320;
+      const x=(fix.lon-a[0])*92732,y=(fix.lat-a[1])*111320;
+      const f=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+      const d=cum[i-1]+f*(cum[i]-cum[i-1]),offset=Math.hypot(x-f*dx,y-f*dy);
+      if(offset<error && d>=min && d<=max){
+        error=offset;best={d,lon:(x-f*dx)/92732,lat:(y-f*dy)/111320};
+      }
+    }
+    return best;
+  }
+  function nextTrack(previous,fix,epoch,shape){
+    const held={fix,at:()=>fix};
+    const span=fix.stamp-(previous?.fix.stamp??fix.stamp);
+    if(span<=0 || span>90)return held;
+    const from=previous.at(epoch),points=feed.shapes[shape],cum=shapeLengths(shape);
+    const a=roadFix(points,cum,from);
+    const b=a && roadFix(points,cum,fix,a.d,a.d+span*30);
+    if(!b || b.d<=a.d)return held;
+    // 播放至已收到的定位，到达后等待下一次报告，不外推。
+    return {fix,until:epoch+Math.min(span,30),at(time){
+      const k=Math.max(0,Math.min(1,(time-epoch)/Math.min(span,30)));
+      if(k===1)return fix;
+      const d=a.d+(b.d-a.d)*k;
+      const [lon,lat]=pointAt(points,cum,d);
+      const heading=roadHeading(pointAt(points,cum,Math.max(a.d,d-1)),pointAt(points,cum,Math.min(b.d,d+1)));
+      return {lon:lon+a.lon+(b.lon-a.lon)*k,lat:lat+a.lat+(b.lat-a.lat)*k,heading};
+    }};
+  }
   function combine(runs,fixes,frames,epoch){
+    for(const [id,track] of liveTracks)if(epoch-track.fix.stamp>120)liveTracks.delete(id);
     const indexed=new Map(runs.map(b=>[b.id,b]));
     for(const fix of fixes){
       if(!Number.isFinite(fix.stamp)||epoch-fix.stamp>120||fix.stamp>epoch+10 ||
@@ -4514,9 +4552,15 @@ function showaFleet(feed) {
         (!fix.date && frames.find(f=>active(f.iso).includes(trip)));
       if(!frame)continue;
       const id=frame.iso+'/'+fix.tripId, scheduled=indexed.get(id);
+      let track=liveTracks.get(id);
+      if(!track || fix.stamp>track.fix.stamp){
+        track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0]);
+        liveTracks.set(id,track);
+      }
+      const latest=track.fix,pos=track.at(epoch);
       indexed.set(id,{id,tripId:fix.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
-        dep:trip[5][1]/60+frame.shift,lat:fix.lat,lon:fix.lon,heading:fix.heading??scheduled?.heading,
-        stamp:fix.stamp,fade:1});
+        dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading??scheduled?.heading,
+        sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
     return Array.from(indexed.values());
   }
@@ -4627,6 +4671,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     for(const pane of screenPanes){pane.style.transformOrigin='0 0';pane.style.transform=counter.toString();}
     const anchors=[];
     for(const [el,layer] of overlays){
+      layer.stopPlayback?.();
       const ll=layer.getLatLng();
       if(ll)anchors.push([el,layer,ll,layer._bus ? map.layerPointToContainerPoint(L.DomUtil.getPosition(el)) : map.latLngToContainerPoint(ll)]);
     }
@@ -6409,6 +6454,7 @@ function busInit(sch, rts, hol, platforms) {
     busRender();
     busTimer = setInterval(busRender, BUS_TICK_MS);
     // 视角变化只重定位，车辆进度始终取自班次时间。
+    map.on('movestart viewprereset',()=>{for(const m of busMarkers.values())m.stopPlayback();});
     map.on('moveend',busRender);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
@@ -7009,7 +7055,41 @@ function openBusFleet(){
 }
 $('atlas-bus-fleet').onclick=openBusFleet;
 // Leaflet 默认把标记取整到像素，远景慢速行驶时会停几帧再跳一个像素。
+function vehiclePosition(bus,elapsed){
+  if(bus.sample)return bus.sample(elapsed);
+  if(!bus.tripStops)return null;
+  const stops=bus.tripStops,t=bus.el+elapsed/60;
+  const i=stops.findIndex(s=>s.offset>t);
+  if(i<=0 || stops[i].sourceIndex!==stops[i-1].sourceIndex+1)return null;
+  const ll=busInterpolate(stops,t);
+  return ll && {lat:ll[0],lon:ll[1],heading:busHeading(stops,t)};
+}
 const VehicleMarker=L.Marker.extend({
+  stopPlayback(){
+    this._playback?.cancel();
+    this._playback=null;
+  },
+  onRemove(map){
+    this.stopPlayback();
+    L.Marker.prototype.onRemove.call(this,map);
+  },
+  // 固定视角时，预采样下一次刷新前的道路位置，由浏览器合成动画。
+  playTrack(bus,start){
+    this.stopPlayback();
+    const el=this.getElement();
+    if(!el?.animate || (!bus.sample && !bus.tripStops) || map.getContainer().classList.contains('atlas-gesture'))return;
+    const frames=[];
+    const origin=map.getPixelOrigin(),step=100,duration=BUS_TICK_MS+500;
+    for(let ms=0;ms<=duration;ms+=step){
+      const pos=vehiclePosition(bus,ms/1000);
+      if(!pos)break;
+      const p=map.project([pos.lat,pos.lon]).subtract(origin);
+      frames.push({transform:'translate3d('+p.x+'px,'+p.y+'px,0)'});
+    }
+    if(frames.length<2 || frames.every(f=>f.transform===frames[0].transform))return;
+    this._playback=el.animate(frames,{duration:(frames.length-1)*step,easing:'linear'});
+    this._playback.startTime=start;
+  },
   update(){
     if(this._map && this._icon){
       const p=this._map.project(this._latlng).subtract(this._map.getPixelOrigin());
@@ -7021,24 +7101,13 @@ const VehicleMarker=L.Marker.extend({
   }
 });
 let busFrameId=0;
-function animateBuses(){
+function animateBuses(frameTime){
   busFrameId=0;
   if(document.hidden)return;
-  const now=Date.now();
+  const now=frameTime;
   let running=false;
   for(const m of busMarkers.values()){
-    const b=m._bus;
-    if(!b.sample && !b.tripStops)continue;
-    const elapsed=Math.max(0,now-m._sampleEpoch)/1000;
-    let pos;
-    if(b.sample)pos=b.sample(elapsed);
-    else{
-      const t=b.el+elapsed/60,stops=b.tripStops;
-      const i=stops.findIndex(s=>s.offset>t);
-      if(i<=0 || stops[i].sourceIndex!==stops[i-1].sourceIndex+1)continue;
-      const ll=busInterpolate(stops,t);
-      if(ll)pos={lat:ll[0],lon:ll[1],heading:busHeading(stops,t)};
-    }
+    const pos=vehiclePosition(m._bus,Math.max(0,now-m._sampleClock)/1000);
     if(!pos)continue;
     running=true;
     const ll=m.getLatLng();
@@ -7058,7 +7127,7 @@ function busRender() {
      稍微放宽一点边界（pad），免得车在屏幕边缘反复进出、一闪一闪。 */
   const view = map.getBounds().pad(0.25);
   const okZoom = map.getZoom() >= gate;
-  const epoch=Date.now();
+  const clock=performance.now(),epoch=Date.now();
   const list = okZoom ? busPositions(epoch).concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
@@ -7082,7 +7151,8 @@ function busRender() {
       m.addTo(busLayer);
       busMarkers.set(id, m);
     }
-    m._bus=b;m._sampleEpoch=epoch;
+    m._bus=b;m._sampleClock=clock;
+    m.playTrack(b,clock);
     cameraControls.alignVehicle(m,b.heading);
     busFade(m,b.fade);
   }
@@ -7101,7 +7171,7 @@ function busRender() {
 function busNote(on,live,estimated) {
   const note='🚌 '+[live?'GPS':'',estimated?TB('est'):''].filter(Boolean).join(' / ');
   if (!on) { if (busNoteEl) { busNoteEl.remove(); busNoteEl = null; } return; }
-  if (busNoteEl) { busNoteEl.textContent = note; return; }
+  if (busNoteEl) { if(busNoteEl.textContent!==note)busNoteEl.textContent=note; return; }
   busNoteEl = document.createElement('div');
   busNoteEl.className='bus-estimate-note';
   busNoteEl.textContent = note;

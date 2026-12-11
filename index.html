@@ -2013,6 +2013,7 @@ function busInit(sch, rts, hol, platforms) {
     busRender();
     busTimer = setInterval(busRender, BUS_TICK_MS);
     // 视角变化只重定位，车辆进度始终取自班次时间。
+    map.on('movestart viewprereset',()=>{for(const m of busMarkers.values())m.stopPlayback();});
     map.on('moveend',busRender);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
@@ -2613,7 +2614,41 @@ function openBusFleet(){
 }
 $('atlas-bus-fleet').onclick=openBusFleet;
 // Leaflet 默认把标记取整到像素，远景慢速行驶时会停几帧再跳一个像素。
+function vehiclePosition(bus,elapsed){
+  if(bus.sample)return bus.sample(elapsed);
+  if(!bus.tripStops)return null;
+  const stops=bus.tripStops,t=bus.el+elapsed/60;
+  const i=stops.findIndex(s=>s.offset>t);
+  if(i<=0 || stops[i].sourceIndex!==stops[i-1].sourceIndex+1)return null;
+  const ll=busInterpolate(stops,t);
+  return ll && {lat:ll[0],lon:ll[1],heading:busHeading(stops,t)};
+}
 const VehicleMarker=L.Marker.extend({
+  stopPlayback(){
+    this._playback?.cancel();
+    this._playback=null;
+  },
+  onRemove(map){
+    this.stopPlayback();
+    L.Marker.prototype.onRemove.call(this,map);
+  },
+  // 固定视角时，预采样下一次刷新前的道路位置，由浏览器合成动画。
+  playTrack(bus,start){
+    this.stopPlayback();
+    const el=this.getElement();
+    if(!el?.animate || (!bus.sample && !bus.tripStops) || map.getContainer().classList.contains('atlas-gesture'))return;
+    const frames=[];
+    const origin=map.getPixelOrigin(),step=100,duration=BUS_TICK_MS+500;
+    for(let ms=0;ms<=duration;ms+=step){
+      const pos=vehiclePosition(bus,ms/1000);
+      if(!pos)break;
+      const p=map.project([pos.lat,pos.lon]).subtract(origin);
+      frames.push({transform:'translate3d('+p.x+'px,'+p.y+'px,0)'});
+    }
+    if(frames.length<2 || frames.every(f=>f.transform===frames[0].transform))return;
+    this._playback=el.animate(frames,{duration:(frames.length-1)*step,easing:'linear'});
+    this._playback.startTime=start;
+  },
   update(){
     if(this._map && this._icon){
       const p=this._map.project(this._latlng).subtract(this._map.getPixelOrigin());
@@ -2625,24 +2660,13 @@ const VehicleMarker=L.Marker.extend({
   }
 });
 let busFrameId=0;
-function animateBuses(){
+function animateBuses(frameTime){
   busFrameId=0;
   if(document.hidden)return;
-  const now=Date.now();
+  const now=frameTime;
   let running=false;
   for(const m of busMarkers.values()){
-    const b=m._bus;
-    if(!b.sample && !b.tripStops)continue;
-    const elapsed=Math.max(0,now-m._sampleEpoch)/1000;
-    let pos;
-    if(b.sample)pos=b.sample(elapsed);
-    else{
-      const t=b.el+elapsed/60,stops=b.tripStops;
-      const i=stops.findIndex(s=>s.offset>t);
-      if(i<=0 || stops[i].sourceIndex!==stops[i-1].sourceIndex+1)continue;
-      const ll=busInterpolate(stops,t);
-      if(ll)pos={lat:ll[0],lon:ll[1],heading:busHeading(stops,t)};
-    }
+    const pos=vehiclePosition(m._bus,Math.max(0,now-m._sampleClock)/1000);
     if(!pos)continue;
     running=true;
     const ll=m.getLatLng();
@@ -2662,7 +2686,7 @@ function busRender() {
      稍微放宽一点边界（pad），免得车在屏幕边缘反复进出、一闪一闪。 */
   const view = map.getBounds().pad(0.25);
   const okZoom = map.getZoom() >= gate;
-  const epoch=Date.now();
+  const clock=performance.now(),epoch=Date.now();
   const list = okZoom ? busPositions(epoch).concat(officialShowa ? [] : showaDepartures()).filter(b => view.contains([b.lat, b.lon])) : [];
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
@@ -2686,7 +2710,8 @@ function busRender() {
       m.addTo(busLayer);
       busMarkers.set(id, m);
     }
-    m._bus=b;m._sampleEpoch=epoch;
+    m._bus=b;m._sampleClock=clock;
+    m.playTrack(b,clock);
     cameraControls.alignVehicle(m,b.heading);
     busFade(m,b.fade);
   }
@@ -2705,7 +2730,7 @@ function busRender() {
 function busNote(on,live,estimated) {
   const note='🚌 '+[live?'GPS':'',estimated?TB('est'):''].filter(Boolean).join(' / ');
   if (!on) { if (busNoteEl) { busNoteEl.remove(); busNoteEl = null; } return; }
-  if (busNoteEl) { busNoteEl.textContent = note; return; }
+  if (busNoteEl) { if(busNoteEl.textContent!==note)busNoteEl.textContent=note; return; }
   busNoteEl = document.createElement('div');
   busNoteEl.className='bus-estimate-note';
   busNoteEl.textContent = note;

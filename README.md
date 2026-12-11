@@ -17,7 +17,7 @@
 
     python -m http.server 8123 --bind 127.0.0.1
 
-静态网页及离线版用时刻表推算。若要接入车载定位，在本地安装 `gtfs-realtime-bindings`，运行 `python tools/serve_map.py` 并打开同一地址。每 30 秒读取一次官方 GTFS-RT，只有匹配九大线路班次且在 120 秒内更新的定位才标记为 GPS。运营方没有回传位置时继续显示时刻表推算。更新静态班次可下载[佐賀県公交 GTFS](http://opendata.sagabus.info/)，运行 `python tools/import_showa_trips.py 数据包.zip` 后重新生成离线版。
+静态网页及离线版用时刻表推算。若要接入车载定位，在本地安装 `gtfs-realtime-bindings`，运行 `python tools/serve_map.py` 并打开同一地址。每 30 秒读取一次官方 GTFS-RT，只有匹配九大线路班次且在 120 秒内更新的定位才标记为 GPS。连续两次定位都能匹配线路时，图标沿道路播放到最近一次报告的位置，最多滞后一个刷新周期。只有单点或无法可靠匹配时显示报告原位。运营方没有回传位置时继续显示时刻表推算。更新静态班次可下载[佐賀県公交 GTFS](http://opendata.sagabus.info/)，运行 `python tools/import_showa_trips.py 数据包.zip` 后重新生成离线版。
 
 ## 测试与离线版
 

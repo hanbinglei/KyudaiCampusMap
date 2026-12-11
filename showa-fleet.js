@@ -46,6 +46,14 @@ function showaFleet(feed) {
     const a=points[lo],b=points[hi],f=(d-cum[lo])/(cum[hi]-cum[lo]||1);
     return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
   }
+  function shapeLengths(shape){
+    if(!lengths.has(shape)){
+      const points=feed.shapes[shape],cum=[0];
+      for(let n=1;n<points.length;n++)cum.push(cum[n-1]+Math.hypot((points[n][0]-points[n-1][0])*92732,(points[n][1]-points[n-1][1])*111320));
+      lengths.set(shape,cum);
+    }
+    return lengths.get(shape);
+  }
   function vehicles(frames,minute) {
     const result=[];
     for(const {iso,shift} of frames){
@@ -53,12 +61,7 @@ function showaFleet(feed) {
       for(const [tripId,,pattern,name,head,times] of active(iso)){
         if(now<times[1] || now>=times.at(-1))continue;
         const [shape,places]=feed.patterns[pattern],points=feed.shapes[shape];
-        if(!lengths.has(shape)){
-          const cum=[0];
-          for(let n=1;n<points.length;n++)cum.push(cum[n-1]+Math.hypot((points[n][0]-points[n-1][0])*92732,(points[n][1]-points[n-1][1])*111320));
-          lengths.set(shape,cum);
-        }
-        const cum=lengths.get(shape);
+        const cum=shapeLengths(shape);
         if(!motion.has(times)){
           const distances=places.map(p=>distanceAt(cum,p));
           motion.set(times,{distances,timeline:showaMotionTimes(times,distances)});
@@ -84,7 +87,42 @@ function showaFleet(feed) {
     return result;
   }
   const records=new Map(feed.trips.map(t=>[t[0],t]));
+  const liveTracks=new Map();
+  // 只在两次定位都贴合同一条行驶轨迹时补间，避免弯道抄近路或跨支线。
+  function roadFix(points,cum,fix,min=0,max=Infinity){
+    let best=null,error=30;
+    for(let i=1;i<points.length;i++){
+      if(cum[i]<min || cum[i-1]>max)continue;
+      const a=points[i-1],b=points[i],dx=(b[0]-a[0])*92732,dy=(b[1]-a[1])*111320;
+      const x=(fix.lon-a[0])*92732,y=(fix.lat-a[1])*111320;
+      const f=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+      const d=cum[i-1]+f*(cum[i]-cum[i-1]),offset=Math.hypot(x-f*dx,y-f*dy);
+      if(offset<error && d>=min && d<=max){
+        error=offset;best={d,lon:(x-f*dx)/92732,lat:(y-f*dy)/111320};
+      }
+    }
+    return best;
+  }
+  function nextTrack(previous,fix,epoch,shape){
+    const held={fix,at:()=>fix};
+    const span=fix.stamp-(previous?.fix.stamp??fix.stamp);
+    if(span<=0 || span>90)return held;
+    const from=previous.at(epoch),points=feed.shapes[shape],cum=shapeLengths(shape);
+    const a=roadFix(points,cum,from);
+    const b=a && roadFix(points,cum,fix,a.d,a.d+span*30);
+    if(!b || b.d<=a.d)return held;
+    // 播放至已收到的定位，到达后等待下一次报告，不外推。
+    return {fix,until:epoch+Math.min(span,30),at(time){
+      const k=Math.max(0,Math.min(1,(time-epoch)/Math.min(span,30)));
+      if(k===1)return fix;
+      const d=a.d+(b.d-a.d)*k;
+      const [lon,lat]=pointAt(points,cum,d);
+      const heading=roadHeading(pointAt(points,cum,Math.max(a.d,d-1)),pointAt(points,cum,Math.min(b.d,d+1)));
+      return {lon:lon+a.lon+(b.lon-a.lon)*k,lat:lat+a.lat+(b.lat-a.lat)*k,heading};
+    }};
+  }
   function combine(runs,fixes,frames,epoch){
+    for(const [id,track] of liveTracks)if(epoch-track.fix.stamp>120)liveTracks.delete(id);
     const indexed=new Map(runs.map(b=>[b.id,b]));
     for(const fix of fixes){
       if(!Number.isFinite(fix.stamp)||epoch-fix.stamp>120||fix.stamp>epoch+10 ||
@@ -95,9 +133,15 @@ function showaFleet(feed) {
         (!fix.date && frames.find(f=>active(f.iso).includes(trip)));
       if(!frame)continue;
       const id=frame.iso+'/'+fix.tripId, scheduled=indexed.get(id);
+      let track=liveTracks.get(id);
+      if(!track || fix.stamp>track.fix.stamp){
+        track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0]);
+        liveTracks.set(id,track);
+      }
+      const latest=track.fix,pos=track.at(epoch);
       indexed.set(id,{id,tripId:fix.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
-        dep:trip[5][1]/60+frame.shift,lat:fix.lat,lon:fix.lon,heading:fix.heading??scheduled?.heading,
-        stamp:fix.stamp,fade:1});
+        dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading??scheduled?.heading,
+        sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
     return Array.from(indexed.values());
   }
