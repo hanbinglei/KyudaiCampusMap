@@ -5578,7 +5578,7 @@ Promise.all([
   }
   if(graph){
     indoorNetwork=buildWalkways(buildings,CampusAtlas.bridgeProfiles,centroidOf,facilities);
-    buildGraphIndex();
+    buildGraphIndex(basemap);
   }
   renderBasemap(basemap);
   buildPlaceSearch();
@@ -7460,7 +7460,22 @@ function renderBusStopBoard(f, name, head, btns) {
 /* ================= A* 导航 ================= */
 const MLON = 111320 * Math.cos(33.6 * Math.PI / 180), MLAT = 111320;
 let adjIndex = null;
-function buildGraphIndex() {
+let stairEdges=new Set();
+function edgeKey(i,j){return i<j?i+'/'+j:j+'/'+i;}
+function buildGraphIndex(basemap) {
+  stairEdges=new Set();
+  if(basemap?.features){
+    const nodes=new Map(graph.nodes.map((p,i)=>[p.join(','),i]));
+    for(const f of basemap.features){
+      if(f.properties.highway!=='steps')continue;
+      let previous;
+      for(const p of f.geometry){
+        const next=nodes.get(p.lon+','+p.lat);
+        if(previous!=null && next!=null)stairEdges.add(edgeKey(previous,next));
+        previous=next;
+      }
+    }
+  }
   // 原路网在 Center 1–2 三楼连廊与下层步道的交叉处错误合并了节点。
   // 保留东西向地面路，南北向连廊改由独立通行层连接。
   const crossing='130.2234479,33.5971754';
@@ -7605,6 +7620,7 @@ function mixedWalkwayRoute(from,to,outside){
       connector:walk.connector+legs.reduce((sum,s)=>sum+s.leg.connector,0),
       lls:[latLng(from),...(start.leg?.lls||[]),...walk.lls,...(end.leg?.lls||[]),latLng(to)],
       ground:legs.map(s=>s.leg.lls),groundLinks:legs.flatMap(s=>s.links),
+      stairs:legs.flatMap(s=>s.leg.stairs||[]),
       entry:start.entrance,exit:end.entrance};
   }
   return best;
@@ -7631,7 +7647,9 @@ function outdoorRoute(from, to) {
   const connector = s.gap + e.gap;
   if (s.i === e.i && s.j === e.j) {
     const along = Math.hypot((e.lon - s.lon) * MLON, (e.lat - s.lat) * MLAT);
-    return { lls: [[s.lat, s.lon], [e.lat, e.lon]], dist: along + connector, connector };
+    const lls=[[s.lat,s.lon],[e.lat,e.lon]];
+    const stairs=along>0 && stairEdges.has(edgeKey(s.i,s.j))?[lls]:[];
+    return {lls,dist:along+connector,connector,stairs};
   }
   const vs = graph.nodes.length, ve = vs + 1;
   graph.nodes.push([s.lon, s.lat], [e.lon, e.lat]);
@@ -7646,7 +7664,13 @@ function outdoorRoute(from, to) {
   let result = null;
   if (path) {
     result = { lls: path.map(i => [graph.nodes[i][1], graph.nodes[i][0]]), dist: connector, connector };
-    for (let k = 1; k < path.length; k++) result.dist += heuristic(path[k - 1], path[k]);
+    result.stairs=[];
+    for(let k=1;k<path.length;k++){
+      const a=path[k-1],b=path[k],length=heuristic(a,b);
+      result.dist+=length;
+      const key=a===vs?edgeKey(s.i,s.j):b===ve?edgeKey(e.i,e.j):edgeKey(a,b);
+      if(length>0 && stairEdges.has(key))result.stairs.push([result.lls[k-1],result.lls[k]]);
+    }
   }
   // 还原图（虚拟节点与反向连接全部撤除）
   graph.nodes.length = vs; adjIndex.length = vs;
@@ -7906,6 +7930,12 @@ function routeOptions(r){
   }
   return html;
 }
+function stairRouteNote(stairs){
+  if(!stairs?.length)return '';
+  const metres=stairs.reduce((sum,[a,b])=>sum+Math.hypot((b[1]-a[1])*MLON,(b[0]-a[0])*MLAT),0);
+  const label=({zh:'已标注的室外台阶',ja:'地図に記載の屋外階段',en:'Mapped outdoor stairs',ko:'지도에 표시된 야외 계단',hi:'मानचित्र पर चिह्नित बाहरी सीढ़ियाँ',es:'Escaleras exteriores cartografiadas',fr:'Escaliers extérieurs cartographiés'})[lang];
+  return '<br><small>'+label+' · '+(metres<1?'&lt;1':Math.round(metres))+' m</small>';
+}
 function markWalkways(ids){
   const previous=buildingRenderer.routeBridges;
   if(!previous?.size && !ids?.length)return;
@@ -7950,6 +7980,7 @@ function drawRoute(preference='shorter',fit=true) {
     L.polyline(solid,{...lineOptions,interactive:false,color:'#ffffff',weight:8,opacity:.9}),
     L.polyline(dashed,{renderer:RR,interactive:false,color:'#8b1f41',weight:3,dashArray:'4 6',opacity:.7}),
     L.polyline(solid,{...lineOptions,interactive:false,color:'#8b1f41',weight:5,opacity:.85}),
+    ...(r.stairs?.length?[L.polyline(r.stairs.map(terrainLine),{...streetStyle,color:'#edaa52',weight:4,dashArray:'2 4'})]:[])
   ]).addTo(map);
   routeMarks = [
     L.marker([routeFrom[1], routeFrom[0]], { groundAnchor:true,
@@ -7965,6 +7996,7 @@ function drawRoute(preference='shorter',fit=true) {
   const summary=r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
   setBarPart('route-status',roomRouteHeader() + summary
     + routeOptions(r)
+    + stairRouteNote(r.stairs)
     + (!r.bridges && Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
 }

@@ -182,6 +182,38 @@ test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=
   assert.match(card(west,east),/automatic door/);
 });
 
+test('16 段实地图台阶均能匹配，只标出两个投影点之间实际走过的一段',()=>{
+  const g=require('../data/route-graph.json'),base=require('../data/basemap.json');
+  const ctx=init(g);
+  ctx.buildGraphIndex(base);
+  assert.equal(vm.runInContext('stairEdges.size',ctx),16);
+  let count=0;
+  for(const f of base.features.filter(f=>f.properties.highway==='steps')){
+    for(let i=1;i<f.geometry.length;i++){
+      const a=f.geometry[i-1],b=f.geometry[i];
+      const at=t=>[a.lon+t*(b.lon-a.lon),a.lat+t*(b.lat-a.lat)];
+      const path=ctx.outdoorRoute(at(.25),at(.75));
+      assert.equal(path.stairs.length,1);
+      assert.deepEqual(path.stairs[0],path.lls);
+      assert.ok(Math.abs(path.dist-ctx.routeDistance(at(.25),at(.75)))<.01);
+      count++;
+    }
+  }
+  assert.equal(count,16);
+});
+
+test('路线从台阶中途进入或离开，两种方向的标注长度相同',()=>{
+  const graph={nodes:[[130,33],[130.001,33],[130.002,33]],edges:[[0,1,93],[1,2,93]]};
+  const ctx=init(graph);
+  ctx.buildGraphIndex({features:[{properties:{highway:'steps'},geometry:[{lon:130,lat:33},{lon:130.001,lat:33}]}]});
+  const a=[130.0004,33],b=[130.0014,33];
+  const first=ctx.outdoorRoute(a,b),reverse=ctx.outdoorRoute(b,a);
+  assert.equal(first.stairs.length,1);
+  assert.deepEqual(first.stairs[0],reverse.stairs[0].slice().reverse());
+  assert.ok(Math.abs(first.stairs[0][1][1]-130.001)<1e-8);
+  assert.equal(ctx.outdoorRoute(b,[130.0018,33]).stairs.length,0);
+});
+
 test('Big Orange 到 West 2 双向比较经入口的连廊和全室外路线',()=>{
   const {ctx,point}=campusRoutes();
   const from=[130.2229253,33.5977021],to=point(10019151271);
