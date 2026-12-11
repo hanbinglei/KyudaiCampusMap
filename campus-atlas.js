@@ -254,7 +254,28 @@ function hitsFacade(p,part,height,sign){
   }
   return part.hitFaces.some(face=>face.bounds.contains(p) && contains(p,face.points));
 }
-function building(ctx,item,fast,catColor,texture,pitch) {
+// 平移后，画布旧边界与新边界之间最多有四条待补画区域。
+function exposedRegions(view,old){
+  const x0=Math.max(view.min.x,old.min.x),x1=Math.min(view.max.x,old.max.x);
+  const y0=Math.max(view.min.y,old.min.y),y1=Math.min(view.max.y,old.max.y);
+  const regions=[];
+  function add(left,top,right,bottom){
+    if(left<right && top<bottom)regions.push({left,top,right,bottom});
+  }
+  if(x0>=x1 || y0>=y1)add(view.min.x,view.min.y,view.max.x,view.max.y);
+  else{
+    add(view.min.x,view.min.y,x0,view.max.y);
+    add(x1,view.min.y,view.max.x,view.max.y);
+    add(x0,view.min.y,x1,y0);
+    add(x0,y1,x1,view.max.y);
+  }
+  return regions;
+}
+function touchesRegion(regions,x0,y0,x1,y1){
+  // 留出描边和抗锯齿余量，精确裁切仍由 Canvas 完成。
+  return regions.some(r=>x1+2>=r.left && x0-2<=r.right && y1+2>=r.top && y0-2<=r.bottom);
+}
+function building(ctx,item,fast,catColor,texture,pitch,regions) {
   const b=item.b, ring=item.ring, h=item.h;
   const isLibrary=b.i==='770575330';
   const profile=b.x ? null : CampusFacades[b.i];
@@ -294,6 +315,14 @@ function building(ctx,item,fast,catColor,texture,pitch) {
       if(dx*sign>0) {
         const axis=item.axis, along=Math.abs(dx*axis[0]+dy/pitch*axis[1])>length*.76;
         const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i]);
+        if(regions){
+          let top=Infinity,bottom=-Infinity;
+          for(const p of surface){top=Math.min(top,p[1]);bottom=Math.max(bottom,p[1]);}
+          if(!touchesRegion(regions,Math.min(r[i][0],r[j][0]),top,Math.max(r[i][0],r[j][0]),bottom)){
+            travelled+=length;
+            continue;
+          }
+        }
         if(fast || !profile?.motif){
           poly(ctx,surface,profile?.wall || (dx*dy>0 ? colors[2] : colors[1]));
           // 远景转动时把密集窗格合成窗带，仍按坡地截断，避免逐墙裁切纹理。
@@ -866,15 +895,29 @@ function facadeSection(t,x){
   for(let i=1;i<cuts.length;i+=2)faces.push({top:cuts[i-1],bottom:cuts[i],m:1,c:t.h+offset});
   return faces;
 }
-function westJointMask(layers,view){
+function westJointMask(layers,view,retain=false){
   const pair=layers.filter(({layer})=>['167423390','10019151271'].includes(layer.atlasItem?.b?.i));
   for(const entry of pair)entry.layer.atlasItem.jointMask=null;
   if(pair.length!==2 || !view || camera.study)return;
   const [earlier,later]=pair.map(p=>p.layer.atlasItem);
-  const left=Math.floor(Math.max(view.min.x,earlier.box.x0,later.box.x0));
-  const right=Math.ceil(Math.min(view.max.x,earlier.box.x1,later.box.x1));
-  const columns=new Map(),path=new Path2D();
+  const x0=Math.max(earlier.box.x0,later.box.x0),x1=Math.min(earlier.box.x1,later.box.x1);
+  const left=Math.floor(Math.max(view.min.x,x0)),right=Math.ceil(Math.min(view.max.x,x1));
+  // 复用完整接缝的深度交点，屏幕裁切与命中范围仍按本次视口生成。
+  const cached=retain && later.westJoint?.earlier===earlier;
+  const columns=cached?later.westJoint.columns:westJointColumns(earlier,later,left,right);
+  if(retain && !cached && view.min.x<=x0 && x1<=view.max.x)later.westJoint={earlier,columns};
+  if(!columns.size)return;
+  const visible=new Map(),path=new Path2D();
   path.rect(view.min.x-2,view.min.y-2,view.max.x-view.min.x+4,view.max.y-view.min.y+4);
+  for(const [col,spans] of columns){
+    if(col<left || col>=right)continue;
+    visible.set(col,spans);
+    for(const [lo,hi] of spans)path.rect(col,lo,1,hi-lo);
+  }
+  if(visible.size)later.jointMask={path,columns:visible};
+}
+function westJointColumns(earlier,later,left,right){
+  const columns=new Map();
   function depth(faces,y){
     let depth=-Infinity;
     for(const f of faces)if(f.top<y && y<f.bottom)depth=Math.max(depth,f.m*y+f.c);
@@ -910,14 +953,11 @@ function westJointMask(layers,view){
         else spans.push([lo,hi]);
       }
     }
-    if(spans.length){
-      columns.set(col,spans);
-      for(const [lo,hi] of spans)path.rect(col,lo,1,hi-lo);
-    }
+    if(spans.length)columns.set(col,spans);
   }
-  if(columns.size)later.jointMask={path,columns};
+  return columns;
 }
-function orderBuildings(layers,view) {
+function orderBuildings(layers,view,retain=false) {
   const depth=p=>camera.study && p.layer.atlasItem?.model ? Infinity : p.layer.atlasItem?.depth ?? Infinity;
   layers.sort((a,b)=>depth(a)-depth(b));
   if(!camera.study){
@@ -931,7 +971,14 @@ function orderBuildings(layers,view) {
         const b=candidates[j],bb=b.layer._pxBounds;
         if(bb.min.x>bounds.max.x)break;
         if(!bounds.intersects(bb))continue;
-        const sign=footprintOrder(a.layer.atlasItem,b.layer.atlasItem);
+        const first=a.layer.atlasItem,second=b.layer.atlasItem;
+        // 正式平移会沿用整栋楼的投影。旋转预览的投影仅用一帧。
+        const orders=retain && (first.footprintOrders??=new WeakMap());
+        let sign=orders?orders.get(second):undefined;
+        if(sign===undefined){
+          sign=footprintOrder(first,second);
+          if(orders)orders.set(second,sign);
+        }
         if(!sign)continue;
         const front=sign>0?a:b,back=sign>0?b:a;
         if(!behind.has(front))behind.set(front,[]);
@@ -951,7 +998,7 @@ function orderBuildings(layers,view) {
     layers.forEach(visit);
     for(let i=0;i<layers.length;i++)layers[i]=ordered[i];
   }
-  westJointMask(layers,view);
+  westJointMask(layers,view,retain);
   const parent=layers.findIndex(p=>p.layer.atlasItem?.b?.i===deckId);
   const child=layers.findIndex(p=>deckOccupants.has(p.layer.atlasItem?.b?.i));
   if(child>=0 && parent>child)layers.splice(child,0,layers.splice(parent,1)[0]);
@@ -983,13 +1030,16 @@ const Renderer=L.Canvas.extend({
     const canReuse=camera.active && this._scene && view && !this._postponeUpdatePaths &&
       !this._redrawRequest && !this._hoverGroup && !this.previewing && canvas.width;
     const size=this._map?.getSize();
-    if(canReuse && this._sceneKey && this._projection===sceneProjection(this._map) &&
-      this._paintSize?.equals(size) && view.contains(L.bounds(shifting,shifting.add(size)).pad(.04))){
+    const sameView=canReuse && this._sceneKey && this._projection===sceneProjection(this._map) &&
+      this._paintSize?.equals(size);
+    const viewport=sameView && L.bounds(shifting,shifting.add(size));
+    if(viewport && view.contains(viewport.pad(.04))){
       // 保留下一次拖动的边缘余量。画布、命中检测和标签继续使用相同的图层坐标。
       return;
     }
     this._paintSize=size;
-    if(canReuse && !view.getCenter().round().equals(shifting.add(size.divideBy(2)).round())){
+    if(viewport && view.overlaps(viewport.pad(this.options.padding)) &&
+      !view.getCenter().round().equals(shifting.add(size.divideBy(2)).round())){
       const buffer=this._panBuffer??=document.createElement('canvas');
       if(buffer.width!==canvas.width)buffer.width=canvas.width;
       if(buffer.height!==canvas.height)buffer.height=canvas.height;
@@ -1075,7 +1125,7 @@ const Renderer=L.Canvas.extend({
         layer._pxBounds=null;
         outside.push(p);
       }
-      orderBuildings(layers,view);
+      orderBuildings(layers,view,true);
       // 保留所有节点供 Leaflet 增删，只有可见建筑进入绘制与命中检测。
       const buildings=layers.filter(p=>!p.layer.atlasItem?.tree).concat(outside);
       buildings.forEach((p,i)=>{p.prev=buildings[i-1];p.next=buildings[i+1];});
@@ -1093,6 +1143,8 @@ const Renderer=L.Canvas.extend({
         const size=dirty.getSize();ctx.beginPath();ctx.rect(dirty.min.x,dirty.min.y,size.x,size.y);ctx.clip();
       }
       const overlap=reuse && !dirty && this._previousView;
+      const regions=overlap && exposedRegions(view,overlap);
+      this._paintRegions=regions;
       if(overlap){
         const size=overlap.getSize();
         ctx.drawImage(this._panBuffer,overlap.min.x,overlap.min.y,size.x,size.y);
@@ -1112,13 +1164,15 @@ const Renderer=L.Canvas.extend({
             tree.x+tree.img.canvas.width*tree.scale>=dirty.min.x && tree.y+tree.img.canvas.height*tree.scale>=dirty.min.y))
             CampusWoodland.draw(ctx,tree);
         }else if(!dirty || layer._pxBounds?.intersects(dirty)){
-          if(overlap && overlap.contains(layer._pxBounds))continue;
+          const bb=layer._pxBounds;
+          if(overlap && (overlap.contains(bb) ||
+            !touchesRegion(regions,bb.min.x,bb.min.y,bb.max.x,bb.max.y)))continue;
           ctx.imageSmoothingEnabled=true;
           layer._updatePath();
           ctx.imageSmoothingEnabled=false;
         }
       }
-    }finally{this._drawing=false;ctx.restore();}
+    }finally{this._drawing=false;this._paintRegions=null;ctx.restore();}
   },
   _updatePoly(layer,closed) {
     const t=layer.atlasItem;
@@ -1168,7 +1222,7 @@ const Renderer=L.Canvas.extend({
       ctx.save();ctx.clip(t.jointMask.path,'evenodd');
     }
     building(ctx,t,preview && (!t.b.n || t.h<48),t.b.n && !t.b.x && color,
-      texture.complete && texture.naturalWidth ? texture : null,camera.pitch);
+      texture.complete && texture.naturalWidth ? texture : null,camera.pitch,this._paintRegions);
     if(t.jointMask)ctx.restore();
   }
 });

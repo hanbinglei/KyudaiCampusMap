@@ -76,6 +76,20 @@ test('西2至4号馆的凹形外墙每旋转五度都从后向前绘制',()=>{
   assert.ok(overlaps>1000);
 });
 
+test('水平、垂直与斜向平移只补画新露出的区域',()=>{
+  const code=source.slice(source.indexOf('function exposedRegions('),source.indexOf('function building('));
+  const regions=vm.runInNewContext(code+';exposedRegions');
+  const box=(x,y)=>({min:{x,y},max:{x:x+12,y:y+10}});
+  const old=box(0,0);
+  for(const [x,y] of [[0,0],[3,0],[0,-3],[-4,3],[10,-8],[12,10],[20,0]]){
+    const strips=regions(box(x,y),old);
+    for(let px=x+.5;px<x+12;px++)for(let py=y+.5;py<y+10;py++){
+      const painted=strips.filter(r=>px>r.left&&px<r.right&&py>r.top&&py<r.bottom).length;
+      assert.equal(painted,Number(px<0||px>12||py<0||py>10));
+    }
+  }
+});
+
 test('相邻楼的接缝随横坐标改变遮挡，离开视野后清除旧裁切',()=>{
   function item(id,frontLeft,frontRight){
     const ring=[[0,0],[12,0],[12,frontRight],[0,frontLeft]];
@@ -90,4 +104,19 @@ test('相邻楼的接缝随横坐标改变遮挡，离开视野后清除旧裁�
   assert.equal(cut(8,6),false);
   context.westJointMask(layers.slice(1),{});
   assert.equal(b.jointMask,null);
+
+  const full={min:{x:-2,y:-9},max:{x:16,y:20}};
+  context.westJointMask(layers,{min:{x:2,y:0},max:{x:6,y:9}},true);
+  assert.equal(b.westJoint,undefined);
+  context.westJointMask(layers,full,true);
+  const mask=b.jointMask;
+  assert.ok(mask.columns.size>0);
+  context.westJointMask(layers,{min:{x:4,y:2},max:{x:9,y:11}},true);
+  assert.equal(b.jointMask.columns.get(4),mask.columns.get(4));
+  assert.ok([...b.jointMask.columns.keys()].every(x=>x>=4 && x<9));
+  context.westJointMask(layers.slice(1),{},true);
+  assert.equal(b.jointMask,null);
+  layers[0].layer.atlasItem=item('167423390',4,18);
+  context.westJointMask(layers,full,true);
+  assert.notEqual(b.jointMask,mask);
 });
