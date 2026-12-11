@@ -5865,6 +5865,41 @@ function benchmarkMotion(previous,current){
   const pan=changedView || previous.preview!==current.preview?0:Math.hypot(current.x-previous.x,current.y-previous.y);
   return {rotate,zoom,pan,moved:changedView || pan>.01};
 }
+// 静置测试跟踪一辆可见的行驶车辆，直接读取车标在页面上的位置。
+function benchmarkVehicleMotion(){
+  let marker,last,viewport,samples=0,repeated=0,largest=0;
+  const visible=rect=>{
+    viewport??=map.getContainer().getBoundingClientRect();
+    return rect.right>viewport.left && rect.left<viewport.right && rect.bottom>viewport.top && rect.top<viewport.bottom;
+  };
+  return {
+    sample(now){
+      if(!marker){
+        for(const m of busMarkers.values()){
+          const elapsed=Math.max(0,now-m._sampleClock)/1000;
+          const a=vehiclePosition(m._bus,elapsed),b=vehiclePosition(m._bus,elapsed+1);
+          if(a && b && (a.lon!==b.lon || a.lat!==b.lat) &&
+            m.getElement() && visible(m.getElement().getBoundingClientRect())){marker=m;break;}
+        }
+      }
+      const el=marker?.getElement();
+      if(!el){last=null;return;}
+      const pos=vehiclePosition(marker._bus,Math.max(0,now-marker._sampleClock)/1000);
+      if(!pos){last=null;return;}
+      const expected=map.project([pos.lat,pos.lon]),rect=el.getBoundingClientRect();
+      if(!visible(rect)){last=null;return;}
+      if(last && expected.distanceTo(last.expected)>.025){
+        const step=Math.hypot(rect.x-last.x,rect.y-last.y);
+        samples++;if(step<.005)repeated++;
+        largest=Math.max(largest,step);
+      }
+      last={expected,x:rect.x,y:rect.y};
+    },
+    result(){
+      return samples?' · 行驶采样 '+samples+' 次，车标位置重复 '+repeated+' 次，最大相邻位移 '+largest.toFixed(2)+' px':' · 未采到可见车辆的行驶位移';
+    }
+  };
+}
 function mountFrameBenchmark(readyMs){
   const panel=document.createElement('details');
   panel.id='frame-benchmark';
@@ -5874,6 +5909,7 @@ function mountFrameBenchmark(readyMs){
   const button=panel.querySelector('button'),result=panel.querySelector('output'),mode=panel.querySelector('select');
   button.onclick=()=>{
     const gaps=[],kind=mode.value,label=mode.selectedOptions[0].textContent;
+    const busMotion=kind==='still'?benchmarkVehicleMotion():null;
     const anchor=map.getCenter(),initial=cameraControls.displayedView(anchor),armed=performance.now();
     let previous=initial,frame=0,start,last,used=0,changes=0,amount=0,fleet=busMarkers.size;
     button.disabled=mode.disabled=true;
@@ -5891,6 +5927,7 @@ function mountFrameBenchmark(readyMs){
       if(kind==='still' && motion.moved){
         stop();result.textContent='地图视角发生变化，请重新记录静置场景。';return;
       }
+      busMotion?.sample(now);
       const changed=kind!=='still' && motion[kind]>.0001;
       if(start===undefined && (kind==='still' || changed)){
         start=kind!=='still' && last!==undefined?last:now;fleet=busMarkers.size;
@@ -5914,7 +5951,7 @@ function mountFrameBenchmark(readyMs){
       gaps.sort((a,b)=>a-b);
       const p95=gaps[Math.ceil(gaps.length*.95)-1];
       const travel=kind==='still'?'':' · 累计 '+amount.toFixed(1)+({pan:' px',rotate:'°',zoom:' 级'})[kind]+'（'+changes+' 次变化）';
-      result.textContent=label+' · 采样 '+(duration/1000).toFixed(2)+' 秒'+travel+' · '+(1000*gaps.length/duration).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+initial.zoom+' · 附近公交 '+fleet+' 辆';
+      result.textContent=label+' · 采样 '+(duration/1000).toFixed(2)+' 秒'+travel+' · '+(1000*gaps.length/duration).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+initial.zoom+' · 附近公交 '+fleet+' 辆'+(busMotion?.result()||'');
     }
     document.addEventListener('visibilitychange',hidden);
     frame=requestAnimationFrame(sample);
@@ -6853,7 +6890,7 @@ function busInit(sch, rts) {
     drawBusNetwork(rts.routes);
     syncBusClock();
     // 视角变化只重定位，车辆进度始终取自班次时间。
-    map.on('movestart viewprereset',()=>{for(const m of busMarkers.values())m.stopPlayback();});
+    map.on('movestart viewprereset',()=>{for(const m of busMarkers.values()){m._sampleEpoch=null;m.stopPlayback();}});
     map.on('moveend',busRender);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
@@ -7633,11 +7670,14 @@ const VehicleMarker=L.Marker.extend({
     this._cardPlayback=el.animate(frames,track.timing);
     this._cardPlayback.startTime=track.start;
   },
-  stopPlayback(){
+  stopRelocation(){
     if(this._relocation){
       for(const animation of this._relocation)animation.cancel();
       this._relocation=null;
     }
+  },
+  stopPlayback(cancelRelocation=true){
+    if(cancelRelocation)this.stopRelocation();
     if(!this._playback)return;
     this.stopCardPlayback();
     this.syncPlaybackPosition();
@@ -7649,15 +7689,23 @@ const VehicleMarker=L.Marker.extend({
     // 交还给 Leaflet 前同步最新逻辑车位，手势从屏幕上正在显示的位置开始。
     this.update();
   },
-  // 大幅定位修正先淡出旧位置，再在新位置显现，避免车标穿过两点之间的建筑。
-  showRelocation(transform,shift){
-    const fade=(el,hold)=>[
-      el.animate([hold,hold],120),
-      el.animate([{opacity:1},{opacity:0,offset:.45},{opacity:0,offset:.55},{opacity:1}],240)
-    ];
-    this._relocation=fade(this.getElement(),{transform});
-    const card=this._busPopup?.getElement();
-    if(card)this._relocation.push(...fade(card,{translate:shift.x+'px '+shift.y+'px'}));
+  // translate 在道路动画的 transform 之外补偿位置差，车与信息卡共用一个偏移。
+  showRelocation(previous){
+    const el=this.getElement(),next=el.getBoundingClientRect();
+    const dx=previous.x-next.x,dy=previous.y-next.y,distance=Math.hypot(dx,dy);
+    if(distance<.25)return;
+    const offset={translate:dx+'px '+dy+'px'};
+    const elements=[el,this._busPopup?.getElement()].filter(Boolean);
+    this._relocation=[];
+    for(const element of elements){
+      if(distance<12){
+        this._relocation.push(element.animate([offset,{translate:'0px 0px'}],
+          {duration:300,easing:'ease-out',fill:'backwards'}));
+      }else{
+        this._relocation.push(element.animate([offset,offset],{duration:120,fill:'backwards'}),
+          element.animate([{opacity:1},{opacity:0,offset:.45},{opacity:0,offset:.55},{opacity:1}],240));
+      }
+    }
   },
   onRemove(map){
     this.stopPlayback();
@@ -7667,14 +7715,14 @@ const VehicleMarker=L.Marker.extend({
   playTrack(bus,start){
     const el=this.getElement();
     if(!el?.animate || (!bus.sample && !bus.tripStops) || map.getContainer().classList.contains('atlas-gesture')){
-      this.stopPlayback();return;
+      this.stopPlayback(false);return;
     }
     const track=this._track;
     if(track && track.end-start>BUS_TICK_MS && start>=track.start && bus.stamp===track.bus.stamp){
       const expected=vehiclePosition(track.bus,(start-track.start)/1000);
       if(expected && Math.hypot((expected.lon-bus.lon)*MLON,(expected.lat-bus.lat)*MLAT)<.05)return;
     }
-    this.stopPlayback();
+    this.stopPlayback(false);
     const frames=[],points=[];
     const origin=map.getPixelOrigin(),step=100,duration=5*BUS_TICK_MS;
     for(let ms=0;ms<=duration;ms+=step){
@@ -7761,12 +7809,14 @@ function busRender() {
     const id = busMarkerId(b);
     alive.add(id);
     let m = busMarkers.get(id);
-    let oldTransform,shift;
+    let previousRect;
     if (m) {
-      if(m._bus.stamp!==b.stamp && m.getElement()?.animate && !map.getContainer().classList.contains('atlas-gesture') &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches){
-        shift=map.project(m.getLatLng()).subtract(map.project([b.lat,b.lon]));
-        if(Math.hypot(shift.x,shift.y)>=12)oldTransform=getComputedStyle(m.getElement()).transform;
+      // 只有定位来源、报告或班次时钟发生修正时才读屏幕位置。正常整秒刷新沿用原动画。
+      const drift=m._sampleEpoch==null?0:Math.abs((epoch-m._sampleEpoch)-(clock-m._sampleClock));
+      if(m._sampleEpoch!=null && (m._bus.stamp!==b.stamp || drift>32) && m.getElement()?.animate &&
+        !map.getContainer().classList.contains('atlas-gesture') && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        previousRect=m.getElement().getBoundingClientRect();
+        m.stopRelocation();
       }
       m.setLatLng([b.lat, b.lon]);
     } else {
@@ -7777,13 +7827,13 @@ function busRender() {
       m.addTo(busLayer);
       busMarkers.set(id, m);
     }
-    m._bus=b;m._sampleClock=clock;
+    m._bus=b;m._sampleClock=clock;m._sampleEpoch=epoch;
     if(m._busPopup){
       const content=busPopupContent(b);
       if(content!==m._busPopup.getContent())m._busPopup.setContent(content);
     }
     m.playTrack(b,clock);
-    if(oldTransform && oldTransform!=='none')m.showRelocation(oldTransform,shift);
+    if(previousRect)m.showRelocation(previousRect);
     cameraControls.alignVehicle(m,b.heading);
     busFade(m,b.fade);
   }

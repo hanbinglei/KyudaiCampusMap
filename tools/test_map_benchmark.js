@@ -30,6 +30,20 @@ test('未旋转时不给旋转成绩，实际平移会使静置样本失效',()=
   assert.match(still.output.textContent,/重新记录静置/);
 });
 
+test('静置测试对照预计车位与屏幕车标，剔除停站和视口外的位移',()=>{
+  let x=10,lon=0;
+  const rect=()=>({x,y:10,left:x,right:x+8,top:10,bottom:18});
+  const marker={_bus:{},_sampleClock:0,getElement:()=>({getBoundingClientRect:rect})};
+  const meter=vm.runInNewContext(code+';benchmarkVehicleMotion()',{
+    busMarkers:new Map([['trip',marker]]),vehiclePosition:(_,t)=>({lat:0,lon:lon+t}),
+    map:{getContainer:()=>({getBoundingClientRect:()=>({left:0,top:0,right:100,bottom:100})}),
+      project:([,n])=>({n,distanceTo:p=>Math.abs(n-p.n)})}
+  });
+  meter.sample(0);lon=1;meter.sample(16);x=12;lon=2;meter.sample(32);
+  meter.sample(48);x=200;lon=3;meter.sample(64);
+  assert.match(meter.result(),/行驶采样 2 次，车标位置重复 1 次，最大相邻位移 2.00 px/);
+});
+
 test('3D 滚轮以指针位移累计，正反半级对称吸附并遵守缩放边界',()=>{
   const camera=fs.readFileSync(path.join(__dirname,'../map-camera.js'),'utf8');
   const wheel=camera.slice(camera.indexOf('  function wheelFrame('),camera.indexOf("  root.addEventListener('pointerdown'",camera.indexOf('  function wheelFrame(')));

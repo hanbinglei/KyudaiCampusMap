@@ -556,6 +556,34 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(cancelled,1);
 });
 
+test('小幅定位修正与随车卡片同步补间，整秒刷新期间保留，手势接管时取消',()=>{
+  const marker=vm.runInNewContext(html.slice(html.indexOf('const VehicleMarker='),html.indexOf('let busFrameId='))+
+    '\nVehicleMarker',{L:{Marker:{extend:spec=>spec}}});
+  const animations=[];
+  function animate(keys,timing){
+    const anim={keys,timing,cancelled:false,cancel(){this.cancelled=true;}};
+    animations.push(anim);return anim;
+  }
+  marker.getElement=()=>({getBoundingClientRect:()=>({x:18,y:10}),animate});
+  marker._busPopup={getElement:()=>({animate})};
+  marker.showRelocation({x:10,y:10});
+  assert.equal(animations.length,2);
+  for(const anim of animations){
+    assert.equal(anim.keys[0].translate,'-8px 0px');
+    assert.equal(anim.keys[1].translate,'0px 0px');
+    assert.equal(anim.timing.duration,300);
+  }
+  marker.stopPlayback(false);
+  assert.ok(animations.every(anim=>!anim.cancelled));
+  marker.stopPlayback();
+  assert.ok(animations.every(anim=>anim.cancelled));
+  marker.showRelocation({x:18.1,y:10});
+  assert.equal(animations.length,2);
+  marker.showRelocation({x:38,y:10});
+  assert.equal(animations.length,6);
+  assert.equal(animations[3].keys[1].opacity,0);
+});
+
 test('随车卡片首次自动平移时同步车位，不再次发起平移',()=>{
   let follow,positions=0;
   const ll={lat:33.6,lng:130.22};
