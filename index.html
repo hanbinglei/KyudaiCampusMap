@@ -3309,7 +3309,9 @@ function markWalkways(ids){
     }
   });
 }
-function drawRoute(preference='shorter') {
+let routePreference='shorter';
+function drawRoute(preference='shorter',fit=true) {
+  routePreference=preference;
   clearRoute(false);
   if (destinationRoom && routeFrom[0] === routeTo[0] && routeFrom[1] === routeTo[1]) {
     setBarPart('route-status',roomRouteHeader() + T('sameBuilding') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
@@ -3345,7 +3347,7 @@ function drawRoute(preference='shorter') {
     icon: L.divIcon({ className: '', html: '<div style="font-size:24px">🏁</div>', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
   ];
-  map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
+  if(fit)map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
   const total = Math.round(dist);
   setBarPart('route-status',roomRouteHeader() + T('route')(total, Math.max(1, Math.round(total / 80)))
     + routeOptions(r)
@@ -3868,7 +3870,7 @@ function setMapLanguage(next) {
   if (!$('langswitch').options.length) return;
   applyLang();
   if (resultsDiv.style.display === 'block' && $('q').value) $('q').dispatchEvent(new Event('input'));
-  if (routeFrom && routeTo) drawRoute();
+  if (routeFrom && routeTo) drawRoute(routePreference,false);
   else if (routeTo || routeFrom) showPendingRoute();
   map.eachLayer(layer => { if (layer instanceof L.Popup) layer.update(); });
 }

@@ -3481,6 +3481,33 @@ function roofDetails(ctx,item,pitch,motif) {
     for(const [u,v] of positions) poly(ctx,[point(u-.07,v),point(u-.04,v-.12),point(u+.06,v-.09),point(u+.09,v+.07),point(u,v+.12)],'#8b8677');
   }
 }
+// 凹形立面的各段可在同一屏幕横坐标重叠。在交叠区比较墙脚纵坐标，先画后墙。
+function wallPaintOrder(ring,sign){
+  const edges=[];
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[j],b=ring[i],dx=b[0]-a[0];
+    if(dx*sign<=0)continue;
+    edges.push({i,a,left:Math.min(a[0],b[0]),right:Math.max(a[0],b[0]),slope:(b[1]-a[1])/dx,behind:[]});
+  }
+  edges.sort((a,b)=>a.left-b.left);
+  for(let i=0;i<edges.length;i++){
+    const a=edges[i];
+    for(let j=i+1;j<edges.length;j++){
+      const b=edges[j],right=Math.min(a.right,b.right);
+      if(b.left>=a.right)break;
+      const x=(b.left+right)/2;
+      const ay=a.a[1]+(x-a.a[0])*a.slope,by=b.a[1]+(x-b.a[0])*b.slope;
+      if(Math.abs(ay-by)>1e-7)(ay>by?a:b).behind.push(ay>by?b:a);
+    }
+  }
+  const order=[];
+  function visit(e){
+    if(e.seen)return;
+    e.seen=true;e.behind.forEach(visit);order.push(e.i);
+  }
+  edges.forEach(visit);
+  return order;
+}
 function wallFace(a,b,ga,gb,h,contacts) {
   const bottom=(x,y,roofY)=>[x,Math.max(y,roofY)];
   const edge=[bottom(a[0],ga[1],a[1]-h)];
@@ -3507,9 +3534,20 @@ function building(ctx,item,fast,catColor,texture,pitch) {
     roofPath(ctx,item,h);ctx.fillStyle=baseRoof;ctx.fill();
     return;
   }
-  const side=(r,ground,sign,contacts)=>{
+  const side=(r,ground,sign,contacts,order)=>{
+    // 外墙纹理从原轮廓起点累计，改变遮挡顺序时保留窗格相位。
     let travelled=0;
-    for(let i=0,j=r.length-1;i<r.length;j=i++) {
+    let offsets;
+    if(order && !fast && profile?.motif){
+      offsets=[];let perimeter=0;
+      for(let i=0,j=r.length-1;i<r.length;j=i++){
+        offsets.push(perimeter);
+        perimeter+=Math.hypot(r[i][0]-r[j][0],(r[i][1]-r[j][1])/pitch);
+      }
+    }
+    for(let k=0;k<(order||r).length;k++){
+      const i=order?order[k]:k,j=(i+r.length-1)%r.length;
+      if(offsets)travelled=offsets[i];
       // 朝向观察者的边：外环和中庭的可见面相反。
       const dx=r[i][0]-r[j][0], dy=r[i][1]-r[j][1];
       const length=fast || !profile?.motif ? 0 : Math.hypot(dx,dy/pitch);
@@ -3542,10 +3580,10 @@ function building(ctx,item,fast,catColor,texture,pitch) {
       travelled+=length;
     }
   };
-  side(ring,item.ground,item.sign,item.contacts);
+  side(ring,item.ground,item.sign,item.contacts,item.faceOrder);
   for(const hole of item.holes){
     ctx.save();ctx.beginPath();path(ctx,hole.ring,h,false);ctx.clip();
-    side(hole.ring,hole.ground,hole.wallSign,hole.contacts);
+    side(hole.ring,hole.ground,hole.wallSign,hole.contacts,hole.faceOrder);
     ctx.restore();
   }
   roofPath(ctx,item,h);
@@ -3840,6 +3878,11 @@ function attach(layer,meta) {
   const footprint=geographicRings.map(r=>r.map(ll=>base.latLngToPoint(ll,14)));
   // 正交旋转和正俯仰比例不会翻转轮廓。以首点为原点计算，保留狭窄内院的方向。
   const signs=footprint.map(r=>Math.sign(area(r.map(p=>[p.x-r[0].x,p.y-r[0].y]))));
+  const concave=footprint.map((r,k)=>r.some((a,i)=>{
+    const b=r[(i+1)%r.length],c=r[(i+2)%r.length];
+    return ((b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x))*signs[k]<-1e-10;
+  }));
+  let wallAngle,wallOrders;
   layer.atlasFootBounds=L.bounds(footprint[0]);
   const approach=footprint[0].map((p,i)=>{
     const ll=vertices[i];
@@ -3944,12 +3987,16 @@ function attach(layer,meta) {
     const ring=rings[0];
 
     const sign=-signs[0];
+    if(wallAngle!==camera.angle){
+      wallOrders=rings.map((r,k)=>concave[k]?wallPaintOrder(r,k?signs[k]:sign):null);
+      wallAngle=camera.angle;
+    }
     const holes=rings.slice(1).map((r,i)=>{
       // 天井朝内，正面判定与相同绕向的外墙相反。绘图和拾取共用此符号。
       const wallSign=signs[i+1];
-      return {ring:r,ground:grounds[i+1],contacts:contacts?.[i+1],reverse:wallSign===-sign,wallSign};
+      return {ring:r,faceOrder:wallOrders[i+1],ground:grounds[i+1],contacts:contacts?.[i+1],reverse:wallSign===-sign,wallSign};
     });
-    this.atlasItem={b:meta,ring,ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
+    this.atlasItem={b:meta,ring,faceOrder:wallOrders[0],ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
       depth:box.y1+(floor-ItoTerrain.datum)*terrainLift()*scale};
     if(span || (ordinary && type==='roof')){
       // 独立连廊的平面轮廓也用来画地表投影，桥下仍可透视和拾取。
@@ -3991,6 +4038,7 @@ function attach(layer,meta) {
     if(!camera.active)return !!this._parts && !meta.bridge && flatHit.call(this,p);
     if(!t)return false;
     if(!this._pxBounds.contains(p)) return false;
+    if(t.jointMask?.columns.get(Math.floor(p.x))?.some(([lo,hi])=>p.y>=lo && p.y<hi))return false;
     if(t.model) return t.detail.hit(t.model,p);
     const mesh=t.bridgeMesh || t.canopy;
     if(mesh)return mesh.some(({pts,width})=>width
@@ -4041,6 +4089,89 @@ function footprintOrder(a,b) {
   }
   return order;
 }
+// 西2与西3的凹形接合处会同时出现两种前后关系。沿屏幕竖线求屋面与墙面的深度。
+function facadeSection(t,x){
+  const cuts=[],faces=[],offset=t.depth-t.box.y1;
+  function trace(r,ground,contacts,sign,hole){
+    const holeCuts=[],walls=[];
+    for(let i=0,j=r.length-1;i<r.length;j=i++){
+      const a=r[j],b=r[i],dx=b[0]-a[0];
+      if((a[0]>x)===(b[0]>x))continue;
+      const k=(x-a[0])/dx,base=a[1]+k*(b[1]-a[1]),top=base-t.h;
+      cuts.push(top);holeCuts.push(top);
+      if(dx*sign<=0)continue;
+      let start=ground[j],end=ground[i];
+      for(const p of contacts?.[i]||[]){
+        if(k<=p[2]){end=p;break;}
+        start=p;
+      }
+      const bottom=start[1]+(x-start[0])*(end[1]-start[1])/(end[0]-start[0]);
+      walls.push({top,bottom,m:0,c:base+offset});
+    }
+    if(!hole){faces.push(...walls);return;}
+    holeCuts.sort((a,b)=>a-b);
+    for(const wall of walls)for(let i=1;i<holeCuts.length;i+=2){
+      const top=Math.max(wall.top,holeCuts[i-1]),bottom=Math.min(wall.bottom,holeCuts[i]);
+      if(top<bottom)faces.push({...wall,top,bottom});
+    }
+  }
+  trace(t.ring,t.ground,t.contacts,t.sign,false);
+  for(const h of t.holes)trace(h.ring,h.ground,h.contacts,h.wallSign,true);
+  cuts.sort((a,b)=>a-b);
+  for(let i=1;i<cuts.length;i+=2)faces.push({top:cuts[i-1],bottom:cuts[i],m:1,c:t.h+offset});
+  return faces;
+}
+function westJointMask(layers,view){
+  const pair=layers.filter(({layer})=>['167423390','10019151271'].includes(layer.atlasItem?.b?.i));
+  for(const entry of pair)entry.layer.atlasItem.jointMask=null;
+  if(pair.length!==2 || !view || camera.study)return;
+  const [earlier,later]=pair.map(p=>p.layer.atlasItem);
+  const left=Math.floor(Math.max(view.min.x,earlier.box.x0,later.box.x0));
+  const right=Math.ceil(Math.min(view.max.x,earlier.box.x1,later.box.x1));
+  const columns=new Map(),path=new Path2D();
+  path.rect(view.min.x-2,view.min.y-2,view.max.x-view.min.x+4,view.max.y-view.min.y+4);
+  function depth(faces,y){
+    let depth=-Infinity;
+    for(const f of faces)if(f.top<y && y<f.bottom)depth=Math.max(depth,f.m*y+f.c);
+    return depth;
+  }
+  for(let col=left;col<right;col++){
+    const a=facadeSection(earlier,col+.5);
+    if(!a.length)continue;
+    const b=facadeSection(later,col+.5);
+    if(!b.length)continue;
+    // 只有屋面和立面之间的交点才能在连续区间内改变前后关系。
+    const edges=[];
+    for(const u of a)for(const v of b){
+      const lo=Math.max(u.top,v.top),hi=Math.min(u.bottom,v.bottom);
+      if(lo>=hi || Math.max((u.m-v.m)*lo+u.c-v.c,(u.m-v.m)*hi+u.c-v.c)<=1e-6)continue;
+      edges.push(lo,hi);
+    }
+    if(!edges.length)continue;
+    const all=a.concat(b);
+    for(const f of all)edges.push(f.top,f.bottom);
+    for(const u of a)for(const v of b)if(u.m!==v.m){
+      const y=(v.c-u.c)/(u.m-v.m);
+      if(y>Math.max(u.top,v.top)&&y<Math.min(u.bottom,v.bottom))edges.push(y);
+    }
+    edges.sort((u,v)=>u-v);
+    const spans=[];
+    for(let i=1;i<edges.length;i++){
+      const lo=edges[i-1],hi=edges[i];
+      if(hi-lo<1e-7)continue;
+      const mid=(lo+hi)/2,db=depth(b,mid);
+      if(Number.isFinite(db)&&depth(a,mid)>db+1e-6){
+        if(spans.length && spans.at(-1)[1]===lo)spans.at(-1)[1]=hi;
+        else spans.push([lo,hi]);
+      }
+    }
+    if(spans.length){
+      columns.set(col,spans);
+      for(const [lo,hi] of spans)path.rect(col,lo,1,hi-lo);
+    }
+  }
+  if(columns.size)later.jointMask={path,columns};
+}
 function orderBuildings(layers,view) {
   const depth=p=>camera.study && p.layer.atlasItem?.model ? Infinity : p.layer.atlasItem?.depth ?? Infinity;
   layers.sort((a,b)=>depth(a)-depth(b));
@@ -4075,6 +4206,7 @@ function orderBuildings(layers,view) {
     layers.forEach(visit);
     for(let i=0;i<layers.length;i++)layers[i]=ordered[i];
   }
+  westJointMask(layers,view);
   const parent=layers.findIndex(p=>p.layer.atlasItem?.b?.i===deckId);
   const child=layers.findIndex(p=>deckOccupants.has(p.layer.atlasItem?.b?.i));
   if(child>=0 && parent>child)layers.splice(child,0,layers.splice(parent,1)[0]);
@@ -4272,8 +4404,12 @@ const Renderer=L.Canvas.extend({
       }
       return;
     }
+    if(t.jointMask){
+      ctx.save();ctx.clip(t.jointMask.path,'evenodd');
+    }
     building(ctx,t,preview && (!t.b.n || t.h<48),t.b.n && !t.b.x && color,
       texture.complete && texture.naturalWidth ? texture : null,camera.pitch);
+    if(t.jointMask)ctx.restore();
   }
 });
 return {camera,setAngle,crs,groundXY,MapView,Renderer,attach,project14,westFootprints,bridgeProfiles,isBridgePath,contains,projectedBounds,texture};
@@ -7567,7 +7703,9 @@ function markWalkways(ids){
     }
   });
 }
-function drawRoute(preference='shorter') {
+let routePreference='shorter';
+function drawRoute(preference='shorter',fit=true) {
+  routePreference=preference;
   clearRoute(false);
   if (destinationRoom && routeFrom[0] === routeTo[0] && routeFrom[1] === routeTo[1]) {
     setBarPart('route-status',roomRouteHeader() + T('sameBuilding') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
@@ -7603,7 +7741,7 @@ function drawRoute(preference='shorter') {
     icon: L.divIcon({ className: '', html: '<div style="font-size:24px">🏁</div>', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
   ];
-  map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
+  if(fit)map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
   const total = Math.round(dist);
   setBarPart('route-status',roomRouteHeader() + T('route')(total, Math.max(1, Math.round(total / 80)))
     + routeOptions(r)
@@ -8126,7 +8264,7 @@ function setMapLanguage(next) {
   if (!$('langswitch').options.length) return;
   applyLang();
   if (resultsDiv.style.display === 'block' && $('q').value) $('q').dispatchEvent(new Event('input'));
-  if (routeFrom && routeTo) drawRoute();
+  if (routeFrom && routeTo) drawRoute(routePreference,false);
   else if (routeTo || routeFrom) showPendingRoute();
   map.eachLayer(layer => { if (layer instanceof L.Popup) layer.update(); });
 }

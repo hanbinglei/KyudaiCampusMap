@@ -21,7 +21,7 @@
 
 ## 测试与离线版
 
-    node --test tools/test_map_routes.js tools/test_map_search.js
+    node --test tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js
     python tools/build_offline.py
 
 生成的 `dist/kyudaimap-offline.html` 可直接双击打开。建筑标高、部分外观和树冠包含示意建模，公交班次以运营方最新公告为准。
