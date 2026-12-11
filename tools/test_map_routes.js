@@ -196,6 +196,27 @@ test('West 1 与 West 2 连桥双向经过同一折角，整座桥只提示一�
 });
 
 const exitPlanData=html.slice(html.indexOf('const centerExitPlans='),html.indexOf('function floorExitList('));
+test('西区馆内走法双向保留已知通行层，不把楼内接点画成桥或计入距离',()=>{
+  const {ctx,point}=campusRoutes(),ids=[0,10012235450,10019151271,167423390,10019151272];
+  for(const [a,b] of [[1,3],[1,4],[2,3],[2,4],[3,4]]){
+    const from=point(ids[a]),to=point(ids[b]),outside=ctx.routeBetween(from,to,'outside');
+    assert.ok(outside.dist>0 && outside.hasFloorGuide);
+    const go=ctx.routeBetween(from,to,'indoor'),back=ctx.routeBetween(to,from,'indoor');
+    assert.deepEqual(back.floorGuide,go.floorGuide.slice().reverse());
+    assert.equal(go.alternative,outside.dist);
+    assert.equal(go.dist,undefined);
+    assert.deepEqual(Array.from(go.bridges),a===1?['west12']:[]);
+    assert.equal(go.spans.length,a===1?1:0);
+    assert.equal(go.inside.length,0);
+    if(a===1){
+      assert.deepEqual(JSON.parse(JSON.stringify(go.floorGuide)),[[1,9],[2,7],[2,8],[b,7]]);
+      assert.deepEqual(go.spans[0],back.spans[0].slice().reverse());
+    }
+  }
+  assert.equal(ctx.westInteriorRoute(point(ids[2]),point(ids[1])),null);
+  assert.equal(ctx.westInteriorRoute(point(ids[2]),point(165694547)),null);
+});
+
 test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=>{
   const {ctx,point}=campusRoutes();
   const door=ctx.places.find(f=>f.id==='west1-east-entrance');

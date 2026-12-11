@@ -7674,6 +7674,7 @@ function nearestEdgePoint(lon, lat) {
 let indoorNetwork=null;
 function buildWalkways(features,profiles,centerOf,places=[]){
   const nodes=[],adj=[],doors=new Map(),starts=new Map(),links=new Map(),entrances=[];
+  const westBuildings=new Map(),westNumbers={10012235450:1,10019151271:2,167423390:3,10019151272:4};
   const add=p=>{adj.push([]);return nodes.push(p)-1;};
   function connect(i,j){
     const d=routeDistance(nodes[i],nodes[j]);
@@ -7706,17 +7707,24 @@ function buildWalkways(features,profiles,centerOf,places=[]){
   }
   for(const f of features){
     const group=doors.get(Number(f.properties.id));
-    if(group)register(centerOf(f),group);
+    const west=westNumbers[f.properties.id];
+    if(!group && !west)continue;
+    const point=centerOf(f);
+    if(group)register(point,group);
+    if(west)westBuildings.set(point.join(','),west);
   }
   // 只给目录明确标注楼栋的室内设施接入桥头，保留设施原坐标。
   for(const place of places){
     const group=doors.get(Number(place.building));
-    if(!group || !Number.isFinite(place.lon) || !Number.isFinite(place.lat))continue;
+    if(!Number.isFinite(place.lon) || !Number.isFinite(place.lat))continue;
     const entrance=place.type==='entrance' && place.position_precision==='facade_estimate';
-    if(entrance || place.position_precision==='building')register([place.lon,place.lat],group);
+    const located=entrance || place.position_precision==='building';
+    if(located && westNumbers[place.building])westBuildings.set([place.lon,place.lat].join(','),westNumbers[place.building]);
+    if(!group)continue;
+    if(located)register([place.lon,place.lat],group);
     if(entrance)entrances.push(place);
   }
-  return {nodes,adj,starts,links,entrances};
+  return {nodes,adj,starts,links,entrances,westBuildings,westBridge:profiles.west12};
 }
 function routeDistance(a,b){
   return Math.hypot((a[0]-b[0])*MLON,(a[1]-b[1])*MLAT);
@@ -7783,10 +7791,37 @@ function mixedWalkwayRoute(from,to,outside){
   }
   return best;
 }
+// 工学部核实了楼内平层关系；缺少走廊测线，只给楼层指引和已定位的西区连桥。
+function westInteriorRoute(from,to){
+  const network=indoorNetwork;
+  if(!network?.westBuildings)return null;
+  const a=network.westBuildings.get(from.join(',')),b=network.westBuildings.get(to.join(','));
+  if(!a || !b || a===b || Math.max(a,b)<3)return null;
+  const bridge=a===1 || b===1,spans=[],floorGuide=[];
+  if(bridge){
+    const p=network.westBridge;
+    if(!p)return null;
+    const span=[p.ends[0],p.bend,p.ends[1]].map(([lon,lat])=>[lat,lon]);
+    spans.push(a===1?span:span.reverse());
+  }
+  const floor=n=>n===2?8:7;
+  if(a===1)floorGuide.push([1,9],[2,7],[2,8],[b,7]);
+  else if(b===1)floorGuide.push([a,7],[2,8],[2,7],[1,9]);
+  else floorGuide.push([a,floor(a)],[b,floor(b)]);
+  return {floorGuide,spans,inside:[],bridges:bridge?['west12']:[],
+    lls:[[from[1],from[0]],...spans.flat(),[to[1],to[0]]]};
+}
 function routeBetween(from,to,preference='shorter'){
   const outside=outdoorRoute(from,to);
   if(!adjIndex)return outside;
+  const guide=westInteriorRoute(from,to);
+  if(guide && (preference==='indoor' || !outside || outside.error)){
+    guide.alternative=outside?.dist;
+    return guide;
+  }
+  if(guide)outside.hasFloorGuide=true;
   const inside=walkwayRoute(from,to) || mixedWalkwayRoute(from,to,outside);
+  if(guide && inside)inside.hasFloorGuide=true;
   if(!inside)return outside;
   if(!outside || outside.error)return inside;
   const useBridge=preference==='bridge' || (preference==='shorter' && inside.dist<outside.dist);
@@ -8049,7 +8084,30 @@ function routeOptions(r,fromRoom=null,toRoom=null){
     fr:['Passerelles','Extérieur','Trajets intérieurs estimés, hors changements d’étage. Vérifiez les horaires.']
   }[lang];
   let html='';
-  if(r.bridges){
+  const indoorLabel={zh:'馆内走法',ja:'館内経路',en:'Indoor directions',ko:'건물 내부 경로',hi:'भवन के अंदर का मार्ग',es:'Ruta interior',fr:'Itinéraire intérieur'}[lang];
+  if(r.floorGuide){
+    const points=r.floorGuide.map(([building,floor])=>['West '+building,floor+'F']);
+    for(const [room,first] of [[fromRoom,true],[toRoom,false]]){
+      if(!room)continue;
+      const at=first?0:points.length-1;
+      if(room.source?.endsWith('/west34.html'))points[at][0]='West 3 / 4';
+      if(/^\d+$/.test(room.floor) && points[at][1]!==room.floor+'F'){
+        const stop=[points[at][0],room.floor+'F'];
+        if(first)points.unshift(stop);else points.push(stop);
+      }
+    }
+    const change={zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'}[lang];
+    const legs=points.slice(1).map(([name,floor],i)=>{
+      const [prev,level]=points[i];
+      if(prev===name)return level===floor?name+' '+floor:'<span class="floor-change">'+change+' · '+name+' '+level+' → '+floor+'</span>';
+      const via=prev==='West 1' || name==='West 1' ? bridge+' · ' : '';
+      return via+prev+' '+level+' → '+name+' '+floor;
+    });
+    const source={zh:'工学部设施说明',ja:'工学部施設紹介',en:'School of Engineering facilities',ko:'공학부 시설 안내',hi:'इंजीनियरिंग संकाय की सुविधाएँ',es:'Instalaciones de Ingeniería',fr:'Installations de la faculté de génie'}[lang];
+    html='<ol class="route-steps">'+legs.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
+      +'<small><a href="https://www.eng.kyushu-u.ac.jp/about/facilities/" target="_blank" rel="noopener">'+source+' ↗</a>'
+      +(r.bridges.length?' · <a href="https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304" target="_blank" rel="noopener">'+bridge+' ↗</a>':'')+'</small>';
+  }else if(r.bridges){
     const guides=[];
     const floorStop=place=>{
       const floor=place && /^(\d+)F?$/.exec(place.floor);
@@ -8106,6 +8164,7 @@ function routeOptions(r,fromRoom=null,toRoom=null){
     if(r.exit)steps.push(busEsc(facName(r.exit)));
     html='<ol class="route-steps">'+steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+guides.join('')+'<small>'+note+'</small>';
   }
+  if(r.hasFloorGuide)html+='<button data-route-mode="indoor" onclick="drawRoute(this.dataset.routeMode)">'+indoorLabel+'</button>';
   if(r.alternative!=null){
     const mode=r.bridges?'outside':'bridge';
     html+='<button data-route-mode="'+mode+'" onclick="drawRoute(this.dataset.routeMode)">'+
@@ -8184,7 +8243,8 @@ function drawRoute(preference='shorter',fit=true) {
   if(fit)map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
   const total = Math.round(dist);
   const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied'};
-  const summary=r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
+  const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier'};
+  const summary=r.floorGuide?indoorSummary[lang]:r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
   setBarPart('route-status',roomRouteHeader() + summary
     + routeOptions(r,originRoom,destinationRoom)
     + stairRouteNote(r.stairs)
