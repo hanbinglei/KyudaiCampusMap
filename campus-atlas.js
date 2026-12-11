@@ -963,15 +963,25 @@ function groundExtent(map,visible){
     extent.min=extent.min.subtract([30,30]);extent.max=extent.max.add([30,30]);
     return extent;
 }
+function sceneProjection(map){
+  const origin=map.getPixelOrigin();
+  return [map.getZoom(),origin.x,origin.y,camera.angle,camera.pitch,camera.study,camera.cityReference].join('|');
+}
 const Renderer=L.Canvas.extend({
   _update(){
     // Leaflet 平移结束后会清空整个画布。仅同投影平移可复用重叠区域。
     const canvas=this._container,view=this._bounds;
     const shifting=this._map && this._map.containerPointToLayerPoint([0,0]);
-    const canCopy=camera.active && this._scene && view && !this._postponeUpdatePaths &&
-      !this._redrawRequest && !this._hoverGroup && !this.previewing && canvas.width &&
-      !view.getCenter().round().equals(shifting.add(this._map.getSize().divideBy(2)).round());
-    if(canCopy){
+    const canReuse=camera.active && this._scene && view && !this._postponeUpdatePaths &&
+      !this._redrawRequest && !this._hoverGroup && !this.previewing && canvas.width;
+    const size=this._map?.getSize();
+    if(canReuse && this._sceneKey && this._projection===sceneProjection(this._map) &&
+      this._paintSize?.equals(size) && view.contains(L.bounds(shifting,shifting.add(size)).pad(.04))){
+      // 保留下一次拖动的边缘余量。画布、命中检测和标签继续使用相同的图层坐标。
+      return;
+    }
+    this._paintSize=size;
+    if(canReuse && !view.getCenter().round().equals(shifting.add(size.divideBy(2)).round())){
       const buffer=this._panBuffer??=document.createElement('canvas');
       if(buffer.width!==canvas.width)buffer.width=canvas.width;
       if(buffer.height!==canvas.height)buffer.height=canvas.height;
@@ -1035,7 +1045,7 @@ const Renderer=L.Canvas.extend({
       return L.Canvas.prototype._draw.call(this);
     }
     const map=this._map,view=this._bounds,origin=map.getPixelOrigin();
-    const projection=[map.getZoom(),origin.x,origin.y,camera.angle,camera.pitch,camera.study,camera.cityReference].join('|');
+    const projection=sceneProjection(map);
     const key=[projection,view.min.x,view.min.y,view.max.x,view.max.y].join('|');
     if(this.previewing)return;
     const reuse=projection===this._projection;

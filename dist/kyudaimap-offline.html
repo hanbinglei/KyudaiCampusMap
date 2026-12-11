@@ -4250,15 +4250,25 @@ function groundExtent(map,visible){
     extent.min=extent.min.subtract([30,30]);extent.max=extent.max.add([30,30]);
     return extent;
 }
+function sceneProjection(map){
+  const origin=map.getPixelOrigin();
+  return [map.getZoom(),origin.x,origin.y,camera.angle,camera.pitch,camera.study,camera.cityReference].join('|');
+}
 const Renderer=L.Canvas.extend({
   _update(){
     // Leaflet 平移结束后会清空整个画布。仅同投影平移可复用重叠区域。
     const canvas=this._container,view=this._bounds;
     const shifting=this._map && this._map.containerPointToLayerPoint([0,0]);
-    const canCopy=camera.active && this._scene && view && !this._postponeUpdatePaths &&
-      !this._redrawRequest && !this._hoverGroup && !this.previewing && canvas.width &&
-      !view.getCenter().round().equals(shifting.add(this._map.getSize().divideBy(2)).round());
-    if(canCopy){
+    const canReuse=camera.active && this._scene && view && !this._postponeUpdatePaths &&
+      !this._redrawRequest && !this._hoverGroup && !this.previewing && canvas.width;
+    const size=this._map?.getSize();
+    if(canReuse && this._sceneKey && this._projection===sceneProjection(this._map) &&
+      this._paintSize?.equals(size) && view.contains(L.bounds(shifting,shifting.add(size)).pad(.04))){
+      // 保留下一次拖动的边缘余量。画布、命中检测和标签继续使用相同的图层坐标。
+      return;
+    }
+    this._paintSize=size;
+    if(canReuse && !view.getCenter().round().equals(shifting.add(size.divideBy(2)).round())){
       const buffer=this._panBuffer??=document.createElement('canvas');
       if(buffer.width!==canvas.width)buffer.width=canvas.width;
       if(buffer.height!==canvas.height)buffer.height=canvas.height;
@@ -4322,7 +4332,7 @@ const Renderer=L.Canvas.extend({
       return L.Canvas.prototype._draw.call(this);
     }
     const map=this._map,view=this._bounds,origin=map.getPixelOrigin();
-    const projection=[map.getZoom(),origin.x,origin.y,camera.angle,camera.pitch,camera.study,camera.cityReference].join('|');
+    const projection=sceneProjection(map);
     const key=[projection,view.min.x,view.min.y,view.max.x,view.max.y].join('|');
     if(this.previewing)return;
     const reuse=projection===this._projection;
@@ -5395,6 +5405,8 @@ let facultyOffices = [], facultyUnlocated = [];
 let buildingLayer, poiLayer, facilityLayer = null, activeCat = null;
 let campusBoundary = null;  // §1 校地边界
 let labelLayer = null;      // §3 常驻标签
+const roofLabels=new Map();
+let labelScene=null,labelLanguage=null;
 
 const CAT_COLORS = {
   teaching: '#2a78d6', research: '#4a3aa7', library: '#1baf7a',
@@ -6024,12 +6036,18 @@ function visibleRoofAnchor(layer,front,width,used,preferred) {
 }
 function placeBuildingLabels() {
   if(buildingRenderer.previewing)return;
-  if(labelLayer)map.removeLayer(labelLayer);
-  labelLayer=null;
   const z=map.getZoom();
-  if(z<16 || !buildingLayer || CampusAtlas.camera.study)return;
-  const items=[],front=[],used=[];
-  const view=L.bounds(map.containerPointToLayerPoint([0,0]),map.containerPointToLayerPoint(map.getSize())).pad(.12);
+  if(z<16 || !buildingLayer || CampusAtlas.camera.study){
+    if(labelLayer)map.removeLayer(labelLayer);
+    labelLayer=null;roofLabels.clear();labelScene=null;
+    return;
+  }
+  const scene=CampusAtlas.camera.active && buildingRenderer._sceneKey ? buildingRenderer._scene : null;
+  if(scene && scene===labelScene && lang===labelLanguage)return;
+  labelScene=scene;labelLanguage=lang;
+  if(!labelLayer)labelLayer=L.layerGroup().addTo(map);
+  const keep=new Set(),front=[],used=[];
+  const view=scene?buildingRenderer._bounds.pad(.02):L.bounds(map.containerPointToLayerPoint([0,0]),map.containerPointToLayerPoint(map.getSize())).pad(.12);
   labelFont.font='11px '+getComputedStyle(map.getContainer()).fontFamily;
   for(let node=buildingRenderer._drawLast;node;node=node.prev){
     const layer=node.layer,f=layer.feature;
@@ -6048,14 +6066,22 @@ function placeBuildingLabels() {
         if(anchor){used.push(anchor.rect);position=anchor.p;}else position=null;
       }
       if(position){
-        const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
-          iconSize:[width,14],iconAnchor:[ground.x-position.x+width/2,ground.y-position.y+7]});
-        items.push(L.marker(ll,{icon,interactive:false}));
+        const anchorX=ground.x-position.x+width/2,anchorY=ground.y-position.y+7;
+        keep.add(layer);
+        const old=roofLabels.get(layer);
+        if(!old || old.label!==label || old.width!==width || old.anchorX!==anchorX || old.anchorY!==anchorY){
+          const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
+            iconSize:[width,14],iconAnchor:[anchorX,anchorY]});
+          const marker=old?old.marker.setIcon(icon):L.marker(ll,{icon,interactive:false}).addTo(labelLayer);
+          roofLabels.set(layer,{marker,label,width,anchorX,anchorY});
+        }
       }
     }
     if(t)front.push(layer);
   }
-  labelLayer=L.layerGroup(items).addTo(map);
+  for(const [layer,{marker}] of roofLabels)if(!keep.has(layer)){
+    labelLayer.removeLayer(marker);roofLabels.delete(layer);
+  }
 }
 map.on('viewreset moveend resize',updateLabels);
 
