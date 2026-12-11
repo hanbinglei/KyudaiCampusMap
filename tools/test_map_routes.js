@@ -503,9 +503,32 @@ test('固定相机复用合成补间，未启用补间的车辆和弹窗仍逐�
   const markers=[make({},null,null),make({}, {}, {}),make(null,null,null),make({}, {}, null)];
   const tick=vm.runInNewContext(html.slice(html.indexOf('let busFrameId='),html.indexOf('function busRender()'))+
     '\nanimateBuses',{document:{hidden:false},busMarkers:markers,vehiclePosition:()=>({lat:1,lon:2}),
-    cameraControls:{alignVehicle(){}},requestAnimationFrame:()=>1});
+    cameraControls:{alignVehicle(){}},requestAnimationFrame:()=>1,clearTimeout(){}});
   for(let t=0;t<=200;t+=10)tick(t);
   assert.deepEqual(markers.map(m=>m.updates),[3,3,21,21]);
+});
+
+test('合成公交只在采样时唤醒，切回逐帧时取消等待，后台不申请帧',()=>{
+  const pending=new Map(),frames=new Map(),document={hidden:false};
+  const marker={_bus:{},_sampleClock:0,_playback:{},getLatLng:()=>({lat:1,lng:2})};
+  let id=0;
+  const state=vm.runInNewContext(html.slice(html.indexOf('let busFrameId='),html.indexOf('function busRender()'))+
+    '\n({requestBusFrame,animateBuses})',{document,busMarkers:[marker],vehiclePosition:()=>({lat:1,lon:2}),
+    requestAnimationFrame:fn=>(frames.set(++id,fn),id),
+    clearTimeout:key=>pending.delete(key),setTimeout:(fn,ms)=>(pending.set(++id,{fn,ms}),id)});
+  state.animateBuses(0);
+  assert.equal(frames.size,0);
+  assert.deepEqual([...pending.values()].map(t=>t.ms),[100]);
+  marker._playback=null;
+  state.requestBusFrame();state.requestBusFrame();
+  assert.equal(pending.size,0);
+  assert.equal(frames.size,1);
+  const [key,frame]=[...frames][0];frames.delete(key);frame(16);
+  assert.equal(frames.size,1);
+  document.hidden=true;
+  frames.clear();state.animateBuses(32);state.requestBusFrame();
+  assert.equal(frames.size,0);
+  assert.equal(pending.size,0);
 });
 
 test('随车弹窗与车标共用连续投影，并保留弹窗尖角偏移',()=>{
