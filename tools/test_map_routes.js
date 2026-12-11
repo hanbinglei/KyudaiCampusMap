@@ -115,7 +115,7 @@ test('慢网重试只发一次请求，按最新端点恢复，取消后不会�
 });
 
 test('定位可作为普通建筑的导航起点，手选起点优先', () => {
-  const context=vm.createContext({myPos:[130.22,33.60],routeFrom:null,routeTo:null,destinationRoom:null,
+  const context=vm.createContext({myPos:[130.22,33.60],routeFrom:null,routeTo:null,originPlace:null,destinationPlace:null,
     classrooms:[],map:{closePopup(){}},drawRoute(){},showPendingRoute(){}});
   vm.runInContext(html.slice(html.indexOf('function doSetRoute('), html.indexOf('function showRouteDisclaimer(')),context);
   context.doSetRoute('to',130.23,33.59);
@@ -255,6 +255,30 @@ test('西区馆内走法双向保留已知通行层，不把楼内接点画成�
   assert.equal(ctx.westInteriorRoute(point(ids[2]),point(165694547)),null);
 });
 
+test('设施和教室保留端点身份，同楼双向只给楼层，共用楼号的目录保留不确定性',()=>{
+  const {ctx}=campusRoutes();
+  Object.assign(ctx,{facilities:ctx.places,classrooms:require('../data/classrooms.json'),buildings:ctx.features,
+    map:{closePopup(){}},myPos:null,lang:'zh',busEsc:String,facName:p=>p.name_zh,nameOf:b=>String(b.properties.id),
+    T:key=>({floorPattern:'{n}楼',sameBuilding:'同楼',floorUnknown:'楼层待核实'}[key]||key),
+    clearRoute(){},showPendingRoute(){},setBarPart(_,html){ctx.card=html;}});
+  vm.runInContext("let routeFrom=null,routeTo=null,originPlace=null,destinationPlace=null;"+
+    html.slice(html.indexOf('function doSetRoute('),html.indexOf('function showRouteDisclaimer('))+
+    html.slice(html.indexOf('function routePlaceLabel('),html.indexOf('function routeOptions('))+
+    html.slice(html.indexOf("function drawRoute(preference="),html.indexOf('  if(!adjIndex){',html.indexOf("function drawRoute(preference=")))+
+    "throw Error('unexpected outdoor route');}",ctx);
+  const idx=ctx.classrooms.findIndex(r=>r.code==='2304'),cafe=ctx.places.find(p=>p.id==='n3362698194');
+  const room=[130.2239,33.5971,idx],place=[cafe.lon,cafe.lat,cafe.id];
+  function check(from,to){
+    vm.runInContext('routeFrom=routeTo=null;originPlace=destinationPlace=null;',ctx);
+    ctx.doSetRoute('from',...from);ctx.doSetRoute('to',...to);return ctx.card;
+  }
+  assert.match(check(place,room),/QASIS 咖啡 · 1楼 → 2304 · 3楼/);
+  assert.match(check(room,place),/2304 · 3楼 → QASIS 咖啡 · 1楼/);
+  assert.match(check(place,[130.2239,33.5971,{building:cafe.building}]),/同楼/);
+  const shared=ctx.classrooms.findIndex(r=>r.source?.endsWith('/west34.html'));
+  assert.match(check([130.217,33.595,shared],[130.216,33.596,{building:167423390}]),/请先确认具体楼栋/);
+});
+
 test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=>{
   const {ctx,point}=campusRoutes();
   const door=ctx.places.find(f=>f.id==='west1-east-entrance');
@@ -284,6 +308,10 @@ test('连续桥跨、教室和正门按行进顺序换层，未知桥端保留�
   assert.doesNotMatch(card(a,b),/2310/);
   assert.match(changes(card(a,b)).join(),/3F → 2F$/);
   assert.match(changes(card(b,a)).join(),/2F → 3F$/);
+  const salc=ctx.places.find(p=>p.id==='indoor-salc'),at=[salc.lon,salc.lat];
+  assert.match(changes(card(at,c,salc)).join(),/1F → 3F$/);
+  assert.match(changes(card(c,at,null,salc)).join(),/3F → 1F$/);
+  assert.deepEqual(changes(card(at,c,{...salc,floor:'1F / 2F'})),[]);
   const room={building:165694554,floor:'4'};
   assert.match(changes(card(c,a,room)).join(),/4F → 3F$/);
   assert.match(changes(card(a,c,null,room)).join(),/3F → 4F$/);

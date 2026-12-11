@@ -6484,10 +6484,11 @@ function nearbyRoofReference(id) {
 
 }
 /** 路网缺失时保留地点信息，同时说明原因。 */
-function routeButtons(lon, lat, roomIndex = -1) {
+function routeButtons(lon, lat, placeRef = -1) {
+  const ref=busEsc(JSON.stringify(placeRef));
   return `<div class="popup-btns" style="margin-top:6px">
-    <button onclick="setRoute('from', ${lon}, ${lat}${roomIndex>=0?', '+roomIndex:''})">${T('from')}</button>
-    <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${roomIndex})">${T('to')}</button>
+    <button onclick="setRoute('from', ${lon}, ${lat}${placeRef!==-1?', '+ref:''})">${T('from')}</button>
+    <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${ref})">${T('to')}</button>
   </div>`;
 }
 function fillRoomCount(node) {
@@ -6570,6 +6571,8 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
     indoorHtml = `<details class="indoor-list"><summary>${indoorText('list')} · ${children.length}</summary><div class="indoor-body">`
       + children.map(f => `<button data-indoor-id="${busEsc(f.id)}">${busEsc(facName(f))}<br><small>${busEsc(f.floor || indoorText('floorUnknown'))} ›</small></button>`).join('') + '</div></details>';
   }
+  const indoor=facility?.building && (facility.position_precision==='building' || facility.type==='entrance');
+  const placeRef=indoor?facility.id:osmId?{building:osmId}:-1;
   const html = `
     <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${catColor};margin-right:4px"></span><span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
     ${secondName ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${secondName} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
@@ -6582,7 +6585,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
     ${TimberPavilions.models[osmId] && !facility ? '<button type="button" onclick="enterHE10(TimberPavilions.models['+osmId+'])">旋转查看木构建筑</button>' : ''}
     ${CompoundBuildings[osmId] && !facility ? '<button type="button" onclick="enterHE10(CompoundBuildings['+osmId+'])">旋转查看分栋模型</button>' : ''}
     ${String(osmId)===Gym.id && !facility ? '<button type="button" onclick="enterHE10(Gym)">旋转查看综合体育馆</button>' : ''}
-    ${routeButtons(pt[0], pt[1])}`;
+    ${routeButtons(pt[0], pt[1], placeRef)}`;
   // 用 DOM 内容保留 details 的展开状态与监听器；popup.update() 不能重新写 HTML。
   const content = document.createElement('div');
   content.innerHTML = html;
@@ -8398,26 +8401,27 @@ function locateMe(fromPopup) {
 }
 
 let routeFrom = null, routeTo = null;   // [lon, lat]
-let originRoom = null, destinationRoom = null;
-function setRoute(which, lon, lat, roomIndex = -1) {
+let originPlace = null, destinationPlace = null;
+function setRoute(which, lon, lat, placeRef = -1) {
   routeRevision++;
   const ACK = 'kyudai_route_disclaimer_ack';
   let acked = false;
   try { acked = localStorage.getItem(ACK) === '1'; } catch (e) {}
   if (!acked) {
-    showRouteDisclaimer(function () { doSetRoute(which, lon, lat, roomIndex); });
+    showRouteDisclaimer(function () { doSetRoute(which, lon, lat, placeRef); });
     return;
   }
-  doSetRoute(which, lon, lat, roomIndex);
+  doSetRoute(which, lon, lat, placeRef);
 }
-function doSetRoute(which, lon, lat, roomIndex) {
+function doSetRoute(which, lon, lat, placeRef) {
   map.closePopup();
+  const place=typeof placeRef==='string'?facilities.find(f=>f.id===placeRef):placeRef?.building?placeRef:classrooms[placeRef];
   if (which === 'from') {
     routeFrom = [lon, lat];
-    originRoom = classrooms[roomIndex] || null;
+    originPlace = place || null;
   } else {
     routeTo = [lon, lat];
-    destinationRoom = classrooms[roomIndex] || null;
+    destinationPlace = place || null;
     if (!routeFrom && myPos) routeFrom = [...myPos];
   }
   if (!routeFrom || !routeTo) {
@@ -8461,13 +8465,28 @@ function showPendingRoute() {
   setBarPart('route-status',roomRouteHeader() + T(routeTo ? 'pickStart' : 'pickEnd') + useLocation
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
 }
-function roomRouteHeader() {
-  if (!destinationRoom) return '';
-  const building = buildings.find(f => f.properties.id === destinationRoom.building);
-  return `<div><b>${busEsc(destinationRoom.code)}</b> · ${roomBuilding(destinationRoom, building)} · ${roomFloor(destinationRoom)}
-    <button onclick="openRoom(destinationRoom)">${T('showRoom')}</button></div>`;
+function routePlaceLabel(place){
+  if(!place.code && !place.id){
+    const building=buildings.find(f=>Number(f.properties.id)===Number(place.building));
+    return building?busEsc(nameOf(building)):T('approx');
+  }
+  const n=/^(\d+)F?$/.exec(place.floor);
+  const floor=n?T('floorPattern').replace('{n}',n[1]):busEsc(place.floor)||T('floorUnknown');
+  return busEsc(place.code||facName(place))+' · '+floor;
 }
-function routeOptions(r,fromRoom=null,toRoom=null){
+function roomRouteHeader(){
+  if(!destinationPlace)return '';
+  const place=destinationPlace;
+  if(!place.code && !place.id)return '';
+  const building=buildings.find(f=>Number(f.properties.id)===Number(place.building));
+  const button=place.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
+  return '<div><b>'+routePlaceLabel(place)+'</b> · '+roomBuilding(place,building)+button+'</div>';
+}
+function routeOptions(r,fromPlace=null,toPlace=null){
+  const singleFloor=place=>{
+    const match=/^(B?\d+)F?$/.exec(place?.floor);
+    return match?match[1]+'F':null;
+  };
   const [bridge,outdoor,note]={
     zh:['走连廊','走室外','楼内虚线为估算，未计换层。请确认开放时间。'],
     ja:['連絡通路','屋外経路','館内の破線は概算です。階の移動は含みません。開館時間をご確認ください。'],
@@ -8481,12 +8500,13 @@ function routeOptions(r,fromRoom=null,toRoom=null){
   const indoorLabel={zh:'馆内走法',ja:'館内経路',en:'Indoor directions',ko:'건물 내부 경로',hi:'भवन के अंदर का मार्ग',es:'Ruta interior',fr:'Itinéraire intérieur'}[lang];
   if(r.floorGuide){
     const points=r.floorGuide.map(([building,floor])=>['West '+building,floor+'F']);
-    for(const [room,first] of [[fromRoom,true],[toRoom,false]]){
-      if(!room)continue;
+    for(const [place,first] of [[fromPlace,true],[toPlace,false]]){
+      if(!place)continue;
       const at=first?0:points.length-1;
-      if(room.source?.endsWith('/west34.html'))points[at][0]='West 3 / 4';
-      if(/^\d+$/.test(room.floor) && points[at][1]!==room.floor+'F'){
-        const stop=[points[at][0],room.floor+'F'];
+      if(place.source?.endsWith('/west34.html'))points[at][0]='West 3 / 4';
+      const floor=singleFloor(place);
+      if(floor && points[at][1]!==floor){
+        const stop=[points[at][0],floor];
         if(first)points.unshift(stop);else points.push(stop);
       }
     }
@@ -8504,10 +8524,10 @@ function routeOptions(r,fromRoom=null,toRoom=null){
   }else if(r.bridges){
     const guides=[];
     const floorStop=place=>{
-      const floor=place && /^(\d+)F?$/.exec(place.floor);
-      return floor ? {building:Number(place.building),floor:floor[1]+'F'} : null;
+      const floor=singleFloor(place);
+      return floor?{building:Number(place.building),floor}:null;
     };
-    let previous=floorStop(fromRoom||r.entry);
+    let previous=floorStop(fromPlace||r.entry);
     const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'})[lang];
     function transfer(next){
       if(!previous?.floor || !next?.floor || previous.building!==next.building || previous.floor===next.floor)return '';
@@ -8552,7 +8572,7 @@ function routeOptions(r,fromRoom=null,toRoom=null){
       guides.push('<details><summary>'+entryLabel+' · '+busEsc(name)+'</summary>'+busEsc(approach[lang]||approach.en)
         +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>');
     });
-    const arrival=transfer(floorStop(toRoom||r.exit));
+    const arrival=transfer(floorStop(toPlace||r.exit));
     if(arrival)steps.push(arrival);
     if(r.entry)steps.unshift(busEsc(facName(r.entry)));
     if(r.exit)steps.push(busEsc(facName(r.exit)));
@@ -8587,8 +8607,27 @@ let routePreference='shorter';
 function drawRoute(preference='shorter',fit=true) {
   routePreference=preference;
   clearRoute(false);
-  if (destinationRoom && routeFrom[0] === routeTo[0] && routeFrom[1] === routeTo[1]) {
-    setBarPart('route-status',roomRouteHeader() + T('sameBuilding') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
+  const sharedWest=[originPlace,destinationPlace].find(p=>p?.source?.endsWith('/west34.html'));
+  const sameBuilding=originPlace?.building && destinationPlace?.building &&
+    String(originPlace.building)===String(destinationPlace.building) && !sharedWest;
+  const samePoint=routeFrom[0]===routeTo[0] && routeFrom[1]===routeTo[1];
+  const westPair=sharedWest && [originPlace,destinationPlace].every(p=>[167423390,10019151272].includes(Number(p?.building)));
+  if(sameBuilding || westPair || (samePoint && (originPlace || destinationPlace))){
+    pendingRouteView=null;
+    const pair=originPlace && destinationPlace;
+    const endpoints=pair?'<div>'+routePlaceLabel(originPlace)+' → '+routePlaceLabel(destinationPlace)+'</div>':roomRouteHeader();
+    const detail=pair && destinationPlace.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
+    const verify={
+      zh:'目录将 West 3、4 号馆合列，请先确认具体楼栋。',
+      ja:'資料ではウエスト3・4号館が一括掲載されています。利用する建物をご確認ください。',
+      en:'The directory groups West 3 and 4 together. Check which building you need.',
+      ko:'안내 자료에는 West 3·4가 함께 표시되어 있습니다. 이용할 건물을 확인하세요.',
+      hi:'निर्देशिका में West 3 और 4 एक साथ हैं। पहले सही भवन की पुष्टि करें।',
+      es:'El directorio agrupa West 3 y 4. Confirma el edificio antes de salir.',
+      fr:'L’annuaire regroupe West 3 et 4. Vérifiez le bâtiment avant de partir.'
+    };
+    const note=sharedWest?verify[lang]:T('sameBuilding');
+    setBarPart('route-status',endpoints+note+detail+`<button onclick="clearRoute(true)">${T('clear')}</button>`);
     return;
   }
   if(!adjIndex){
@@ -8640,7 +8679,7 @@ function drawRoute(preference='shorter',fit=true) {
   const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier'};
   const summary=r.floorGuide?indoorSummary[lang]:r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
   setBarPart('route-status',roomRouteHeader() + summary
-    + routeOptions(r,originRoom,destinationRoom)
+    + routeOptions(r,originPlace,destinationPlace)
     + stairRouteNote(r.stairs)
     + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
@@ -8649,7 +8688,7 @@ function clearRoute(reset) {
   markWalkways(null);
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
   routeMarks.forEach(m => map.removeLayer(m)); routeMarks = [];
-  if (reset) { pendingRouteView=null; routeRevision++; originRoom = destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
+  if (reset) { pendingRouteView=null; routeRevision++; originPlace = destinationPlace = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
 }
 
 /* ================= 搜索 ================= */
