@@ -6497,7 +6497,7 @@ function fillRoomCount(node) {
   node.textContent=total ? `🚪 ${total} ${T('classroom')}` : '';
 }
 
-function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
+function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) {
   const pt = lonlat || [latlng.lng, latlng.lat];
   const ann = annotations[osmId] || {};
   const survey = !facility && CampusFacades[osmId];
@@ -6572,7 +6572,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
       + children.map(f => `<button data-indoor-id="${busEsc(f.id)}">${busEsc(facName(f))}<br><small>${busEsc(f.floor || indoorText('floorUnknown'))} ›</small></button>`).join('') + '</div></details>';
   }
   const indoor=facility?.building && (facility.position_precision==='building' || facility.type==='entrance');
-  const placeRef=indoor?facility.id:osmId?{building:osmId}:-1;
+  const placeRef=directoryRef ?? (indoor?facility.id:osmId?{building:osmId}:-1);
   const html = `
     <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${catColor};margin-right:4px"></span><span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
     ${secondName ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${secondName} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
@@ -8415,7 +8415,7 @@ function setRoute(which, lon, lat, placeRef = -1) {
 }
 function doSetRoute(which, lon, lat, placeRef) {
   map.closePopup();
-  const place=typeof placeRef==='string'?facilities.find(f=>f.id===placeRef):placeRef?.building?placeRef:classrooms[placeRef];
+  const place=resolveRoutePlace(placeRef);
   if (which === 'from') {
     routeFrom = [lon, lat];
     originPlace = place || null;
@@ -8429,6 +8429,16 @@ function doSetRoute(which, lon, lat, placeRef) {
     return;
   }
   drawRoute();
+}
+function resolveRoutePlace(ref){
+  if(ref?.office)return offices.find(o=>o.id===ref.office);
+  if(ref?.faculty){
+    const person=facultyOffices.find(p=>p.id===ref.faculty);
+    if(person)return {...person,building:person.buildingId};
+    return null;
+  }
+  if(typeof ref==='string')return facilities.find(f=>f.id===ref);
+  return ref?.building?ref:classrooms[ref];
 }
 /** 导航声明：选择出发点 / 目的地时弹出；勾选「以后不弹出」后写入 localStorage，不再提示 */
 function showRouteDisclaimer(onAck) {
@@ -8472,15 +8482,21 @@ function routePlaceLabel(place){
   }
   const n=/^(\d+)F?$/.exec(place.floor);
   const floor=n?T('floorPattern').replace('{n}',n[1]):busEsc(place.floor)||T('floorUnknown');
-  return busEsc(place.code||facName(place))+' · '+floor;
+  const name=place.buildingId
+    ? busEsc((lang==='en' && place.english)||place.name)+' · '+facultyPlaceType(place)
+    : busEsc(place.code||facName(place));
+  const room=place.room && T('facultyRoom')+' '+busEsc(place.room);
+  return [name,floor,room].filter(Boolean).join(' · ');
 }
 function roomRouteHeader(){
-  if(!destinationPlace)return '';
-  const place=destinationPlace;
-  if(!place.code && !place.id)return '';
-  const building=buildings.find(f=>Number(f.properties.id)===Number(place.building));
-  const button=place.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
-  return '<div><b>'+routePlaceLabel(place)+'</b> · '+roomBuilding(place,building)+button+'</div>';
+  const places=[originPlace,destinationPlace].filter(p=>p && (p.code || p.id));
+  if(!places.length)return '';
+  const labels=places.map(p=>{
+    const building=buildings.find(f=>Number(f.properties.id)===Number(p.building));
+    return '<b>'+routePlaceLabel(p)+'</b> · '+roomBuilding(p,building);
+  });
+  const button=destinationPlace?.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
+  return '<div>'+labels.join(' → ')+button+'</div>';
 }
 function routeOptions(r,fromPlace=null,toPlace=null){
   const singleFloor=place=>{
@@ -9053,12 +9069,14 @@ function roomFloor(room) {
 function facultyTitle(person) {
   return [...new Set([person.name, person.english, ...(person.aliases || [])])].filter(Boolean).map(busEsc).join(' · ');
 }
+function facultyPlaceType(person){
+  return T(person.shared===true?'facultyShared':person.kind==='office'?'facultyOffice':'facultyContact');
+}
 /** 搜索和弹窗共用同一地点性质和地址。只给纯数字楼层套用楼层格式。 */
 function facultyDetails({obj, building}, fuzzyBadge = '') {
   const floor = /^\d+$/.test(obj.floor) ? roomFloor(obj) : busEsc(obj.floor);
   const where = [busEsc(obj.department), busEsc(nameOf(building)), floor, obj.room && T('facultyRoom')+' '+busEsc(obj.room)];
-  const label = obj.shared === true ? 'facultyShared' : obj.kind==='office' ? 'facultyOffice' : 'facultyContact';
-  return `<span class="r-name"><span class="r-tag r-tag-office">${T(label)}</span> ${facultyTitle(obj)}${fuzzyBadge}</span>
+  return `<span class="r-name"><span class="r-tag r-tag-office">${facultyPlaceType(obj)}</span> ${facultyTitle(obj)}${fuzzyBadge}</span>
     <span class="r-sub">${where.filter(Boolean).join(' · ')}</span>`;
 }
 
@@ -9157,7 +9175,7 @@ function gotoResult(r) {
     map.setView([lat,lon],18,{animate:false});
     L.popup({minWidth:220}).setLatLng([lat,lon]).setContent(() =>
       `<div class="faculty-card">${facultyDetails(r)}</div>${facultySources(r.obj)}
-      <div class="popup-sub">${T('buildingEnd')}</div>${routeButtons(lon,lat)}`
+      <div class="popup-sub">${T('buildingEnd')}</div>${routeButtons(lon,lat,{faculty:r.obj.id})}`
     ).openOn(map);
     return;
   }
@@ -9188,7 +9206,7 @@ function gotoResult(r) {
     const where = [o.floor ? roomFloor(o) : '', o.room].filter(Boolean).join(' ');
     const title = `${poiName(o)}\n${nameOf(b)}${where ? ' ' + where : ''}`;
     map.setView(ll0, 18, {animate:false});
-    openFeaturePopup(L.latLng(ll0), title, null, lonlat0);
+    openFeaturePopup(L.latLng(ll0), title, null, lonlat0, null, {office:o.id});
     return;
   }
 

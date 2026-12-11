@@ -279,6 +279,23 @@ test('设施和教室保留端点身份，同楼双向只给楼层，共用楼�
   assert.match(check([130.217,33.595,shared],[130.216,33.596,{building:167423390}]),/请先确认具体楼栋/);
 });
 
+test('事务窗口和教师联系点按目录身份解析，房号不用于推断楼层',()=>{
+  const ctx=vm.createContext({offices:require('../data/offices.json').offices,facultyOffices:require('../data/faculty-offices.json'),
+    T:key=>({floorPattern:'{n}F'}[key]||key),lang:'en',facName:p=>p.name_en,busEsc:String});
+  vm.runInContext(html.slice(html.indexOf('function resolveRoutePlace('),html.indexOf('function showRouteDisclaimer('))+
+    html.slice(html.indexOf('function routePlaceLabel('),html.indexOf('function roomRouteHeader('))+
+    html.slice(html.indexOf('function facultyPlaceType('),html.indexOf('function facultyDetails(')),ctx);
+  const office=ctx.resolveRoutePlace({office:'off-eng-kyomu'});
+  assert.equal(office.building,10019151272);
+  assert.match(ctx.routePlaceLabel(office),/2F · facultyRoom 203/);
+  const shared=ctx.resolveRoutePlace({faculty:'100020785'});
+  assert.equal(shared.building,shared.buildingId);
+  assert.match(ctx.routePlaceLabel(shared),/facultyShared · 4F · facultyRoom 437/);
+  const contact=ctx.resolveRoutePlace({faculty:'cm-10000380'});
+  assert.match(ctx.routePlaceLabel(contact),/facultyContact · floorUnknown · facultyRoom 754/);
+  assert.equal(ctx.resolveRoutePlace({faculty:'not-listed'}),null);
+});
+
 test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=>{
   const {ctx,point}=campusRoutes();
   const door=ctx.places.find(f=>f.id==='west1-east-entrance');

@@ -197,7 +197,7 @@ test('来源别名、假名和新旧汉字含简体可匹配，错字只标为�
   }
 });
 
-test('输入同姓先显示选择列表，点第二人打开对应弹窗并只向该建筑传递路线坐标',()=>{
+test('同姓选择列表点第二人，起终点按钮保留该联系点及其楼栋坐标',()=>{
   const callbacks = [], views = [];
   let input, popupContent, popupPoint;
   const results = { style:{}, querySelectorAll:()=>callbacks.map((_,i)=>({
@@ -224,8 +224,10 @@ test('输入同姓先显示选择列表，点第二人打开对应弹窗并只�
   assert.deepEqual(views,[[lat,lon]]);
   assert.deepEqual(popupPoint,[lat,lon]);
   const content = popupContent();
-  for (const s of ['例野 光','公开联系地点','B-07','室外路线到建筑附近','A &amp; B',`setRoute('to', ${lon}, ${lat}, -1)`])
+  for (const s of ['例野 光','公开联系地点','B-07','室外路线到建筑附近','A &amp; B'])
     assert.ok(content.includes(s),s);
+  const ref=vm.runInContext('busEsc',ctx)(JSON.stringify({faculty:sampleContact.id}));
+  for(const side of ['from','to'])assert.ok(content.includes(`setRoute('${side}', ${lon}, ${lat}, ${ref})`));
   assert.ok(!content.includes('个人办公室'));
 });
 
