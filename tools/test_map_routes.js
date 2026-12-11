@@ -443,6 +443,15 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(frames[5].transform,'translate3d(5px,0px,0)');
   assert.equal(frames[10].transform,frames[15].transform);
   const end=frames[10].transform;
+  const cardAnimation={cancelled:0,cancel(){this.cancelled++;}};
+  let cardFrames,cardTiming;
+  marker._busPopup={_getAnchor:()=>({x:3,y:-2}),getElement:()=>({
+    animate(keys,timing){cardFrames=keys;cardTiming=timing;return cardAnimation;}
+  })};
+  marker.playCardTrack();
+  assert.equal(cardFrames[5].transform,'translate3d(8px,-2px,0)');
+  assert.equal(cardAnimation.startTime,animation.startTime);
+  assert.equal(cardTiming.duration,5000);
   marker.playTrack({sample:t=>at(t+0.25),...at(0.25)},270);
   assert.equal(marker._playback,animation);
   assert.equal(cancelled,0);
@@ -458,9 +467,45 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(marker._playback,null);
   assert.equal(end,'translate3d(5px,5px,0)');
   assert.equal(positionWrites,1);
+  assert.equal(cardAnimation.cancelled,1);
+  assert.equal(marker._cardPlayback,null);
   gesture=true;marker.playTrack({sample:at},1050);
   assert.equal(marker._playback,null);
   assert.equal(cancelled,1);
+});
+
+test('随车卡片首次自动平移时同步车位，不再次发起平移',()=>{
+  let follow,positions=0;
+  const ll={lat:33.6,lng:130.22};
+  class Popup {
+    constructor(){this.options={autoPan:true};}
+    setLatLng(p){assert.equal(this._latlng,undefined);this._latlng=p;return this;}
+    setContent(){return this;}
+    once(){}
+    openOn(){follow({latlng:ll});}
+    _updatePosition(){positions++;}
+  }
+  const marker={syncPlaybackPosition(){},getLatLng:()=>({lat:33.59,lng:130.21}),
+    on(event,fn){if(event==='move')follow=fn;return this;},playCardTrack(){}};
+  const open=vm.runInNewContext(html.slice(html.indexOf('function openVehiclePopup('),
+    html.indexOf('/* 把箭头转到行进方向'))+'\nopenVehiclePopup',{VehiclePopup:Popup,map:{},busPopupContent:()=>''});
+  open(marker);
+  assert.equal(marker._busPopup._latlng,ll);
+  assert.equal(marker._busPopup.options.autoPan,false);
+  assert.equal(positions,1);
+});
+
+test('固定相机复用合成补间，未启用补间的车辆和弹窗仍逐帧跟随',()=>{
+  const make=(playback,popup,card)=>({
+    _bus:{},_sampleClock:0,_playback:playback,_busPopup:popup,_cardPlayback:card,updates:0,
+    getLatLng:()=>({lat:0,lng:0}),setLatLng(){this.updates++;}
+  });
+  const markers=[make({},null,null),make({}, {}, {}),make(null,null,null),make({}, {}, null)];
+  const tick=vm.runInNewContext(html.slice(html.indexOf('let busFrameId='),html.indexOf('function busRender()'))+
+    '\nanimateBuses',{document:{hidden:false},busMarkers:markers,vehiclePosition:()=>({lat:1,lon:2}),
+    cameraControls:{alignVehicle(){}},requestAnimationFrame:()=>1});
+  for(let t=0;t<=200;t+=10)tick(t);
+  assert.deepEqual(markers.map(m=>m.updates),[3,3,21,21]);
 });
 
 test('随车弹窗与车标共用连续投影，并保留弹窗尖角偏移',()=>{

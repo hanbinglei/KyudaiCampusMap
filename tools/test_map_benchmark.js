@@ -30,6 +30,42 @@ test('未旋转时不给旋转成绩，实际平移会使静置样本失效',()=
   assert.match(still.output.textContent,/重新记录静置/);
 });
 
+test('3D 滚轮以指针位移累计，正反半级对称吸附并遵守缩放边界',()=>{
+  const camera=fs.readFileSync(path.join(__dirname,'../map-camera.js'),'utf8');
+  const wheel=camera.slice(camera.indexOf('  function wheelFrame('),camera.indexOf("  root.addEventListener('pointerdown'",camera.indexOf('  function wheelFrame(')));
+  function zoom(start,deltas,deltaMode=0){
+    let time=0,z=start,handle,frame;
+    const ctx={root:{addEventListener:(_,fn)=>{handle=fn;}},gesture:null,
+      map:{scrollWheelZoom:{enabled:()=>true},getZoom:()=>z,getMinZoom:()=>14,getMaxZoom:()=>19},
+      enabled:()=>true,useEvent(){},point:()=>({}),paint(){},
+      begin(){ctx.gesture={kind:'wheel',startZoom:z,z};},
+      finish(){z=Math.round(ctx.gesture.z);ctx.gesture=null;},
+      clamp:(n,min,max)=>Math.max(min,Math.min(max,n)),performance:{now:()=>time},
+      requestAnimationFrame:fn=>{frame=fn;return 1;},
+      L:{DomEvent:{getWheelDelta:e=>e.deltaMode===1?-20*e.deltaY:-60*e.deltaY}}
+    };
+    vm.runInNewContext(wheel,ctx);
+    for(const deltaY of deltas){
+      handle({target:{closest:()=>null},deltaMode,deltaY});
+      time+=16;if(frame)frame(time);
+    }
+    for(let i=0;i<100&&ctx.gesture;i++){time+=16;frame(time);}
+    assert.equal(ctx.gesture,null);
+    return z;
+  }
+  for(const delta of [50,100]){
+    assert.equal(zoom(18,[delta]),17);
+    assert.equal(zoom(18,[-delta]),19);
+  }
+  assert.equal(zoom(18,[8]),18);
+  assert.equal(zoom(18,[20,20,20,20]),17);
+  assert.equal(zoom(18,[50,-50]),18);
+  assert.equal(zoom(18,[3],1),17);
+  assert.equal(zoom(18,[-1],2),19);
+  assert.equal(zoom(19,[-100]),19);
+  assert.equal(zoom(14,[100]),14);
+});
+
 test('角度跨过正北使用短弧，保留操作中长帧而剔除两端等待',()=>{
   const run=record('rotate');
   run.frame(100);run.frame(2000);run.frame(2016,{angle:1});

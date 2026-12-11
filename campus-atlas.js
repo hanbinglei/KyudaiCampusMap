@@ -439,8 +439,39 @@ const crs=Object.assign(Object.create(base),{
 });
 function corners(b) {return [b.getNorthWest(),b.getNorthEast(),b.getSouthEast(),b.getSouthWest()];}
 function projectedBounds(map,b,z) {return L.bounds(corners(b).map(p=>map.project(p,z)));}
+const groundPanes=new Set(['basemap','landuse','parkingAreas','campusBoundary']);
+const GroundSVG=L.SVG.extend({
+  _updatePoly(layer,closed){
+    L.SVG.prototype._updatePoly.call(this,layer,closed);
+    const {weight,noClip,smoothFactor}=layer.options;
+    layer._groundClip={rings:layer._rings,view:this._bounds,weight,noClip,smoothFactor};
+  },
+  _setPath(layer,value){
+    if(layer._path.getAttribute('d')!==value)L.SVG.prototype._setPath.call(this,layer,value);
+  },
+  _updatePaths(){
+    const view=this._bounds;
+    for(const id in this._layers){
+      const layer=this._layers[id],bb=layer._pxBounds,old=layer._groundClip;
+      const {weight,noClip,smoothFactor}=layer.options;
+      if(old && bb && old.rings===layer._rings && old.weight===weight &&
+          old.noClip===noClip && old.smoothFactor===smoothFactor){
+        // 两次均完整可见时，简化后的路径相同。空路径仍在画面外时也可复用。
+        if(view.contains(bb) && old.view.contains(bb))continue;
+        // Leaflet 的多边形按线宽向外裁切；视口边缘和刚进入视口的部分仍交给它处理。
+        if(!layer._parts.length && (bb.max.x<view.min.x-weight || bb.min.x>view.max.x+weight ||
+            bb.max.y<view.min.y-weight || bb.min.y>view.max.y+weight))continue;
+      }
+      layer._update();
+    }
+  }
+});
 // 旋转后用四角包围盒处理视野、路线缩放与平移边界。
 const MapView=L.Map.extend({
+  _createRenderer(options){
+    if(groundPanes.has(options?.pane) && L.Browser.svg && !this.options.preferCanvas)return new GroundSVG(options);
+    return L.Map.prototype._createRenderer.call(this,options);
+  },
   getBounds() {
     const b=this.getPixelBounds();
     return L.latLngBounds([b.min,b.max,b.getTopRight(),b.getBottomLeft()].map(p=>this.unproject(p)));

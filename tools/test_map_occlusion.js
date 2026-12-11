@@ -14,6 +14,38 @@ for(const [start,end] of [['function wallPaintOrder','function wallFace'],['func
   vm.runInContext(source.slice(first,last),context);
 }
 
+test('底图仅复用裁切结果仍有效的路径，线宽边缘和重新投影必须更新',()=>{
+  let writes=0,updates=0;
+  const svg={extend:spec=>spec,prototype:{
+    _updatePoly(layer){this._setPath(layer,layer.d);},
+    _setPath(layer,d){layer._path.d=d;writes++;}
+  }};
+  const renderer=vm.runInNewContext(source.slice(source.indexOf('const GroundSVG='),source.indexOf('const MapView='))+';GroundSVG',{L:{SVG:svg}});
+  const box=(left,right)=>({min:{x:left,y:0},max:{x:right,y:10},
+    contains(b){return left<=b.min.x && b.max.x<=right && b.min.y>=0 && b.max.y<=10;}});
+  const layer={_pxBounds:box(10,20),_rings:[],_parts:[[]],options:{weight:3,smoothFactor:1},
+    d:'M10 1L20 1',_path:{getAttribute(){return this.d;}},
+    _update(){updates++;this._parts=this.d==='M0 0'?[]:[[]];renderer._updatePoly(this,false);}};
+  renderer._layers={road:layer};
+  const paint=(left,right)=>{renderer._bounds=box(left,right);renderer._updatePaths();};
+  paint(0,30);paint(1,31);
+  assert.equal(updates,1);assert.equal(writes,1);
+  layer._rings=[];
+  paint(1,31);
+  layer.options.smoothFactor=2;
+  paint(1,31);
+  assert.equal(updates,3);assert.equal(writes,1);
+  layer.d='M0 0';
+  paint(40,70);paint(45,75);
+  assert.equal(updates,4);assert.equal(writes,2);
+  paint(23,53);
+  assert.equal(updates,5);
+  layer.options.noClip=true;
+  layer.d='M12 2L18 2';
+  paint(1,31);
+  assert.equal(updates,6);assert.equal(writes,3);
+});
+
 test('地图拖动后的 click 跳过建筑拾取，新按下、正常单击和双击仍交给 Leaflet',()=>{
   const calls=[];
   const L={Canvas:{prototype:{_onClick(event){calls.push(event.type);}}}};

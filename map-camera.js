@@ -170,7 +170,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const g=gesture;
     if(g?.kind!=='wheel')return;
     const settling=now-g.lastWheel>=100;
-    const target=settling ? Math.round(g.targetZoom) : g.targetZoom;
+    const offset=g.targetZoom-g.startZoom;
+    const target=settling ? g.startZoom+Math.sign(offset)*Math.round(Math.abs(offset)) : g.targetZoom;
     const dt=clamp(now-g.lastFrame,1,50);
     g.lastFrame=now;
     g.z+=(target-g.z)*(1-Math.exp(-dt/40));
@@ -186,7 +187,9 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     if(!enabled() || !map.scrollWheelZoom.enabled() || e.target.closest('.leaflet-popup,.leaflet-control'))return;
     useEvent(e);
     if(gesture && gesture.kind!=='wheel')return;
-    const change=clamp(L.DomEvent.getWheelDelta(e)/100,-1,1);
+    // 像素模式沿用事件位移，避免高分屏把单次滚动缩小到吸附阈值以内。
+    const pixels=e.deltaMode===0 && Number.isFinite(e.deltaY) ? -e.deltaY : L.DomEvent.getWheelDelta(e);
+    const change=clamp(pixels/100,-1,1);
     if(!change)return;
     const now=performance.now();
     if(!gesture){
