@@ -182,6 +182,42 @@ test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=
   assert.match(card(west,east),/automatic door/);
 });
 
+test('Big Orange 到 West 2 双向比较经入口的连廊和全室外路线',()=>{
+  const {ctx,point}=campusRoutes();
+  const from=[130.2229253,33.5977021],to=point(10019151271);
+  const before=ctx.graph.nodes.length;
+  const r=ctx.routeBetween(from,to),back=ctx.routeBetween(to,from);
+  assert.equal(r.entry.id,'west1-east-entrance');
+  assert.equal(back.exit.id,r.entry.id);
+  assert.deepEqual(Array.from(r.bridges),['west12']);
+  assert.equal(r.ground.length,1);
+  assert.equal(r.groundLinks.length,2);
+  assert.ok(Math.abs(r.dist-back.dist)<.01);
+  assert.deepEqual(back.spans[0],r.spans[0].slice().reverse());
+  assert.equal(Math.round(r.dist),661);
+  const outside=ctx.routeBetween(from,to,'outside');
+  assert.equal(outside.bridges,undefined);
+  assert.equal(Math.round(outside.dist),866);
+  assert.equal(outside.alternative,r.dist);
+  assert.equal(ctx.graph.nodes.length,before);
+});
+test('两个街道端点可从一个已标入口穿行到另一个，覆盖区外不接入',()=>{
+  const {ctx}=campusRoutes();
+  const streets=['west1-east-entrance','center1-main-entrance'].map(id=>{
+    const door=ctx.places.find(p=>p.id===id);
+    const projection=ctx.nearestEdgePoint(door.lon,door.lat);
+    return [projection.lon,projection.lat];
+  });
+  const r=ctx.routeBetween(...streets);
+  assert.equal(r.entry.id,'west1-east-entrance');
+  assert.equal(r.exit.id,'center1-main-entrance');
+  assert.equal(r.ground.length,2);
+  assert.equal(r.groundLinks.length,4);
+  assert.ok(r.dist<r.alternative);
+  assert.equal(ctx.routeBetween(streets[0],streets[0]).dist,0);
+  assert.equal(ctx.routeBetween([130,33],streets[1]).error,'uncovered');
+});
+
 test('室内目录按所属楼栋接入，楼外近点和同楼设施不产生过桥提示',()=>{
   const {ctx,point}=campusRoutes();
   const location=id=>{const f=ctx.places.find(f=>f.id===id);return [f.lon,f.lat];};

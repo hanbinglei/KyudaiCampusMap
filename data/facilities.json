@@ -3273,6 +3273,35 @@
    }
   ],
   "checked": "2026-12-11",
-  "position_precision": "facade_midpoint"
+  "position_precision": "facade_estimate"
+ },
+ {
+  "id": "center1-main-entrance",
+  "type": "entrance",
+  "building": "165694547",
+  "name_zh": "Center 1号馆正门（Big Orange侧）",
+  "name_ja": "センター1号館 正面玄関（ビッグオレンジ側）",
+  "name_en": "Center 1 main entrance (Big Orange side)",
+  "floor": "1F",
+  "lat": 33.59760807,
+  "lon": 130.22348315,
+  "aliases": [
+   "Center 1 正门",
+   "センター1号館 正面玄関",
+   "Center 1 main door"
+  ],
+  "notes": {
+   "zh": "校方楼层图把正门标在 Big Orange 一侧的 1F。往 Center 2 的连廊在 3F 中庭一侧。位置依示意图与建筑外轮廓估算。",
+   "ja": "正面玄関はビッグオレンジ側の1階、2号館への渡り廊下は中庭側の3階です。ピンは大学の配置図と建物外形から推定しました。",
+   "en": "The main entrance is on 1F facing Big Orange. The walkway to Center 2 leaves from the courtyard side on 3F. The pin is estimated from the university floor plan and building outline."
+  },
+  "sources": [
+   {
+    "label": "九州大学 基幹教育 · センター1号館教室等配置図",
+    "url": "https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202"
+   }
+  ],
+  "checked": "2026-12-11",
+  "position_precision": "facade_estimate"
  }
 ]

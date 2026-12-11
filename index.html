@@ -1855,7 +1855,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
   } else if (facility && facility.building) {
     const note = (facility.notes || {})[lang] || (facility.notes || {}).en || '';
     indoorHtml = `<div class="indoor-body"><div>${busEsc(facilityWhere(facility))}</div>
-      <p>${busEsc(note)}</p>${facility.position_precision==='facade_midpoint'?'':'<p style="color:#777">'+busEsc(indoorText('precision'))+'</p>'}
+      <p>${busEsc(note)}</p>${facility.position_precision==='facade_estimate'?'':'<p style="color:#777">'+busEsc(indoorText('precision'))+'</p>'}
       <div style="color:#777">${indoorText('checked')}: ${busEsc(facility.checked)}</div>
       <div class="indoor-sources">${(facility.sources || []).map(s =>
         `<a href="${busEsc(s.url)}" target="_blank" rel="noopener noreferrer">${indoorText('sources')}: ${busEsc(s.label)} ↗</a>`).join('')}</div></div>`;
@@ -3041,7 +3041,7 @@ function nearestEdgePoint(lon, lat) {
 // 连廊桥头属于建筑的通行层。即使经纬度重合，也不能从桥跨中部接入地面步道。
 let indoorNetwork=null;
 function buildWalkways(features,profiles,centerOf,places=[]){
-  const nodes=[],adj=[],doors=new Map(),starts=new Map(),links=new Map();
+  const nodes=[],adj=[],doors=new Map(),starts=new Map(),links=new Map(),entrances=[];
   const add=p=>{adj.push([]);return nodes.push(p)-1;};
   function connect(i,j){
     const d=routeDistance(nodes[i],nodes[j]);
@@ -3079,10 +3079,12 @@ function buildWalkways(features,profiles,centerOf,places=[]){
   // 只给目录明确标注楼栋的室内设施接入桥头，保留设施原坐标。
   for(const place of places){
     const group=doors.get(Number(place.building));
-    if(group && (place.position_precision==='building' || place.position_precision==='facade_midpoint') && Number.isFinite(place.lon) && Number.isFinite(place.lat))
-      register([place.lon,place.lat],group);
+    if(!group || !Number.isFinite(place.lon) || !Number.isFinite(place.lat))continue;
+    const entrance=place.type==='entrance' && place.position_precision==='facade_estimate';
+    if(entrance || place.position_precision==='building')register([place.lon,place.lat],group);
+    if(entrance)entrances.push(place);
   }
-  return {nodes,adj,starts,links};
+  return {nodes,adj,starts,links,entrances};
 }
 function routeDistance(a,b){
   return Math.hypot((a[0]-b[0])*MLON,(a[1]-b[1])*MLAT);
@@ -3109,10 +3111,47 @@ function walkwayRoute(from,to){
   }
   return bridges.length ? {lls,dist,connector,bridges,spans,inside} : null;
 }
+// 街道路网只通过有入口资料的点接入楼内网。桥头本身不作地面入口。
+function mixedWalkwayRoute(from,to,outside){
+  if(!indoorNetwork || outside?.dist===0)return null;
+  const outsideDistance=outside?.dist??Infinity;
+  const known=p=>indoorNetwork.starts.has(p.join(','));
+  if(known(from) && known(to))return null;
+  const latLng=p=>[p[1],p[0]];
+  function approaches(point,arriving){
+    if(known(point))return [{point}];
+    const choices=[];
+    for(const entrance of indoorNetwork.entrances){
+      const door=[entrance.lon,entrance.lat];
+      if(routeDistance(point,door)>=outsideDistance)continue;
+      const leg=arriving?outdoorRoute(door,point):outdoorRoute(point,door);
+      if(!leg?.lls || leg.dist>=outsideDistance)continue;
+      const a=latLng(arriving?door:point),b=latLng(arriving?point:door);
+      choices.push({point:door,entrance,leg,links:[[a,leg.lls[0]],[leg.lls.at(-1),b]]});
+    }
+    return choices;
+  }
+  const starts=approaches(from,false),ends=approaches(to,true);
+  let best=null;
+  for(const start of starts)for(const end of ends){
+    const groundDist=(start.leg?.dist||0)+(end.leg?.dist||0);
+    const limit=best?.dist??outsideDistance;
+    if(groundDist+routeDistance(start.point,end.point)>=limit)continue;
+    const walk=walkwayRoute(start.point,end.point);
+    if(!walk || groundDist+walk.dist>=limit)continue;
+    const legs=[start,end].filter(s=>s.leg);
+    best={...walk,dist:groundDist+walk.dist,
+      connector:walk.connector+legs.reduce((sum,s)=>sum+s.leg.connector,0),
+      lls:[latLng(from),...(start.leg?.lls||[]),...walk.lls,...(end.leg?.lls||[]),latLng(to)],
+      ground:legs.map(s=>s.leg.lls),groundLinks:legs.flatMap(s=>s.links),
+      entry:start.entrance,exit:end.entrance};
+  }
+  return best;
+}
 function routeBetween(from,to,preference='shorter'){
   const outside=outdoorRoute(from,to);
   if(!adjIndex)return outside;
-  const inside=walkwayRoute(from,to);
+  const inside=walkwayRoute(from,to) || mixedWalkwayRoute(from,to,outside);
   if(!inside)return outside;
   if(!outside || outside.error)return inside;
   const useBridge=preference==='bridge' || (preference==='shorter' && inside.dist<outside.dist);
@@ -3368,6 +3407,7 @@ function routeOptions(r){
   }[lang];
   let html='';
   if(r.bridges){
+    const guides=[];
     const names=r.bridges.map((id,i)=>{
       const p=CampusAtlas.bridgeProfiles[id];
       const name=p['name_'+lang]||p.name_en;
@@ -3390,11 +3430,13 @@ function routeOptions(r){
       });
       const entrySource=west?'http://qu-concrete.com/access/west2/':p.floorSource.replace('#page=202','#page=203');
       const entryLabel=({zh:'入口指引',ja:'入口案内',en:'Entrance guide'})[lang]||'Entrance guide';
-      return stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>'
-        +'<details><summary>'+entryLabel+'</summary>'+busEsc(approach[lang]||approach.en)
-        +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>';
+      guides.push('<details><summary>'+entryLabel+' · '+busEsc(name)+'</summary>'+busEsc(approach[lang]||approach.en)
+        +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>');
+      return stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>';
     });
-    html='<div class="route-steps">'+names.join(' → ')+'</div><small>'+note+'</small>';
+    if(r.entry)names.unshift(busEsc(facName(r.entry)));
+    if(r.exit)names.push(busEsc(facName(r.exit)));
+    html='<div class="route-steps">'+names.join(' → ')+'</div>'+guides.join('')+'<small>'+note+'</small>';
   }
   if(r.alternative!=null){
     const mode=r.bridges?'outside':'bridge';
@@ -3435,11 +3477,15 @@ function drawRoute(preference='shorter',fit=true) {
   if (!window.routeRenderer) window.routeRenderer = L.canvas({pane:'walkingRoute'});
   const RR = window.routeRenderer;
   const solid=r.spans || terrainLine(lls);
-  const dashed=r.inside || [terrainLine(head),terrainLine(tail)];
+  const dashed=r.inside ? r.inside.concat((r.groundLinks||[]).map(terrainLine)) : [terrainLine(head),terrainLine(tail)];
   // 3D 桥面由建筑画布按遮挡顺序高亮，平面模式使用相同的桥头坐标。
   const lineOptions=r.bridges ? {pane:'walkingRoute',className:'route-span'} : {renderer:RR};
   markWalkways(r.bridges);
+  const ground=(r.ground||[]).map(terrainLine);
+  const streetStyle={renderer:RR,interactive:false};
   routeLine = L.layerGroup([
+    ...(ground.length?[L.polyline(ground,{...streetStyle,color:'#ffffff',weight:8,opacity:.9}),
+      L.polyline(ground,{...streetStyle,color:'#8b1f41',weight:5,opacity:.85})]:[]),
     L.polyline(solid,{...lineOptions,interactive:false,color:'#ffffff',weight:8,opacity:.9}),
     L.polyline(dashed,{renderer:RR,interactive:false,color:'#8b1f41',weight:3,dashArray:'4 6',opacity:.7}),
     L.polyline(solid,{...lineOptions,interactive:false,color:'#8b1f41',weight:5,opacity:.85}),
@@ -3454,7 +3500,9 @@ function drawRoute(preference='shorter',fit=true) {
   ];
   if(fit)map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
   const total = Math.round(dist);
-  setBarPart('route-status',roomRouteHeader() + T('route')(total, Math.max(1, Math.round(total / 80)))
+  const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied'};
+  const summary=r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
+  setBarPart('route-status',roomRouteHeader() + summary
     + routeOptions(r)
     + (!r.bridges && Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
