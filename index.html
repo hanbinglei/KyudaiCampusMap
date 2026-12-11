@@ -327,7 +327,8 @@
 .atlas-active .atlas-water-line{fill:none;stroke:#8bb4bc}
 .atlas-active .atlas-bridge-path,.atlas-active .route-span{display:none}
 #routebar:has(.route-steps){width:max-content;box-sizing:border-box;max-height:34vh;overflow:auto;line-height:1.5}
-.route-steps{color:#8b1f41;font-weight:600;max-width:min(80vw,600px)}
+.floor-change{display:inline-block;border-bottom:1px dotted currentColor}
+.route-steps{margin:4px 0;padding-inline-start:1.5em;color:#8b1f41;font-weight:600;max-width:min(80vw,600px)}
 .atlas-active .atlas-roads{stroke:#baad94}
 .atlas-vehicle{position:absolute;left:-4px;top:1px;width:36px;height:26px;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #5c514c88)}
 .showa-sprite{position:absolute;inset:50% auto auto 50%;width:48px;height:30px;transform:translate(-50%,-50%);background:url('showa-directions.png') 0 center/400% 100% no-repeat;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #423d3c66)}
@@ -1820,7 +1821,7 @@ function nearbyRoofReference(id) {
 /** 路网缺失时保留地点信息，同时说明原因。 */
 function routeButtons(lon, lat, roomIndex = -1) {
   return `<div class="popup-btns" style="margin-top:6px">
-    <button onclick="setRoute('from', ${lon}, ${lat})">${T('from')}</button>
+    <button onclick="setRoute('from', ${lon}, ${lat}${roomIndex>=0?', '+roomIndex:''})">${T('from')}</button>
     <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${roomIndex})">${T('to')}</button>
   </div>`;
 }
@@ -3255,7 +3256,9 @@ function walkwayRoute(from,to){
     }
     else{connector+=d;inside.push([lls[i-1],lls[i]]);}
   }
-  return bridges.length ? {lls,dist,connector,bridges,spans,inside} : null;
+  if(!bridges.length)return null;
+  const entranceAt=p=>indoorNetwork.entrances.find(door=>door.lon===p[0] && door.lat===p[1]);
+  return {lls,dist,connector,bridges,spans,inside,entry:entranceAt(from),exit:entranceAt(to)};
 }
 // 街道路网只通过有入口资料的点接入楼内网。桥头本身不作地面入口。
 function mixedWalkwayRoute(from,to,outside){
@@ -3291,7 +3294,7 @@ function mixedWalkwayRoute(from,to,outside){
       lls:[latLng(from),...(start.leg?.lls||[]),...walk.lls,...(end.leg?.lls||[]),latLng(to)],
       ground:legs.map(s=>s.leg.lls),groundLinks:legs.flatMap(s=>s.links),
       stairs:legs.flatMap(s=>s.leg.stairs||[]),
-      entry:start.entrance,exit:end.entrance};
+      entry:start.entrance||walk.entry,exit:end.entrance||walk.exit};
   }
   return best;
 }
@@ -3481,7 +3484,7 @@ function locateMe(fromPopup) {
 }
 
 let routeFrom = null, routeTo = null;   // [lon, lat]
-let destinationRoom = null;
+let originRoom = null, destinationRoom = null;
 function setRoute(which, lon, lat, roomIndex = -1) {
   routeRevision++;
   const ACK = 'kyudai_route_disclaimer_ack';
@@ -3497,6 +3500,7 @@ function doSetRoute(which, lon, lat, roomIndex) {
   map.closePopup();
   if (which === 'from') {
     routeFrom = [lon, lat];
+    originRoom = classrooms[roomIndex] || null;
   } else {
     routeTo = [lon, lat];
     destinationRoom = classrooms[roomIndex] || null;
@@ -3549,7 +3553,7 @@ function roomRouteHeader() {
   return `<div><b>${busEsc(destinationRoom.code)}</b> · ${roomBuilding(destinationRoom, building)} · ${roomFloor(destinationRoom)}
     <button onclick="openRoom(destinationRoom)">${T('showRoom')}</button></div>`;
 }
-function routeOptions(r){
+function routeOptions(r,fromRoom=null,toRoom=null){
   const [bridge,outdoor,note]={
     zh:['走连廊','走室外','楼内虚线为估算，未计换层。请确认开放时间。'],
     ja:['連絡通路','屋外経路','館内の破線は概算です。階の移動は含みません。開館時間をご確認ください。'],
@@ -3562,16 +3566,36 @@ function routeOptions(r){
   let html='';
   if(r.bridges){
     const guides=[];
-    const names=r.bridges.map((id,i)=>{
+    const floorStop=place=>{
+      const floor=place && /^(\d+)F?$/.exec(place.floor);
+      return floor ? {building:Number(place.building),floor:floor[1]+'F'} : null;
+    };
+    let previous=floorStop(fromRoom||r.entry);
+    const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'})[lang];
+    function transfer(next){
+      if(!previous?.floor || !next?.floor || previous.building!==next.building || previous.floor===next.floor)return '';
+      const a=annotations[next.building]||{};
+      return '<span class="floor-change">'+changeLabel+' · '+busEsc(a['name_'+lang]||a.name_en||a.name_ja)+' '+previous.floor+' → '+next.floor+'</span>';
+    }
+    const steps=[];
+    r.bridges.forEach((id,i)=>{
       const p=CampusAtlas.bridgeProfiles[id];
       const name=p['name_'+lang]||p.name_en;
-      if(!p.endFloors)return busEsc(name)+(p.level?' ('+p.level+')':'');
+      if(!p.endFloors){previous=null;steps.push(busEsc(name));return;}
       const start=r.spans[i][0],forward=start[0]===p.ends[0][1] && start[1]===p.ends[0][0];
-      const stops=(forward?[0,1]:[1,0]).map(k=>{
+      const order=forward?[0,1]:[1,0];
+      const stop=k=>({building:p.walk[k],floor:p.endFloors[k]});
+      const change=transfer(stop(order[0]));
+      previous=stop(order[1]);
+      const stops=order.map(k=>{
         const a=annotations[p.walk[k]]||{};
-        return busEsc(a['name_'+lang]||a.name_en||a.name_ja)+' '+p.endFloors[k];
+        return busEsc(a['name_'+lang]||a.name_en||a.name_ja)+(p.endFloors[k]?' '+p.endFloors[k]:'');
       });
       const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire'})[lang]||'University guide';
+      if(change)steps.push(change);
+      const bridgeName=p.endFloors.includes(null)?busEsc(name)+' · ':'';
+      steps.push(bridgeName+stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>');
+      if(id!=='west12' && id!=='1388121576')return;
       const west=id==='west12';
       const approach=west ? ({
         zh:forward?'West 1 东侧阶梯入口在中央区一侧。进楼后找 9F 西侧连桥。过桥到 West 2 的 7F；往工学部前站，从 2F 自动门一侧出楼。':'从工学部前站往南穿过架空层，左转，黑色台阶后是 West 2 的自动门。这里是 2F，进楼后按 7F 连桥指示前往 West 1。',
@@ -3586,11 +3610,12 @@ function routeOptions(r){
       const entryLabel=({zh:'入口指引',ja:'入口案内',en:'Entrance guide'})[lang]||'Entrance guide';
       guides.push('<details><summary>'+entryLabel+' · '+busEsc(name)+'</summary>'+busEsc(approach[lang]||approach.en)
         +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>');
-      return stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>';
     });
-    if(r.entry)names.unshift(busEsc(facName(r.entry)));
-    if(r.exit)names.push(busEsc(facName(r.exit)));
-    html='<div class="route-steps">'+names.join(' → ')+'</div>'+guides.join('')+'<small>'+note+'</small>';
+    const arrival=transfer(floorStop(toRoom||r.exit));
+    if(arrival)steps.push(arrival);
+    if(r.entry)steps.unshift(busEsc(facName(r.entry)));
+    if(r.exit)steps.push(busEsc(facName(r.exit)));
+    html='<ol class="route-steps">'+steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+guides.join('')+'<small>'+note+'</small>';
   }
   if(r.alternative!=null){
     const mode=r.bridges?'outside':'bridge';
@@ -3672,16 +3697,16 @@ function drawRoute(preference='shorter',fit=true) {
   const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied'};
   const summary=r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
   setBarPart('route-status',roomRouteHeader() + summary
-    + routeOptions(r)
+    + routeOptions(r,originRoom,destinationRoom)
     + stairRouteNote(r.stairs)
-    + (!r.bridges && Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
+    + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
     + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
 }
 function clearRoute(reset) {
   markWalkways(null);
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
   routeMarks.forEach(m => map.removeLayer(m)); routeMarks = [];
-  if (reset) { pendingRouteView=null; routeRevision++; destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
+  if (reset) { pendingRouteView=null; routeRevision++; originRoom = destinationRoom = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
 }
 
 /* ================= 搜索 ================= */

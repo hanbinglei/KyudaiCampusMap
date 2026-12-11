@@ -200,12 +200,31 @@ test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=
   const door=ctx.places.find(f=>f.id==='west1-east-entrance');
   const east=[door.lon,door.lat],west=point(10019151271);
   ctx.annotations=require('../data/annotations-claude.json');
-  vm.runInContext("const lang='en',busEsc=String,CampusAtlas={bridgeProfiles};"+
+  vm.runInContext("const lang='en',busEsc=String,facName=f=>f.name_en,CampusAtlas={bridgeProfiles};"+
     html.slice(html.indexOf('function routeOptions('),html.indexOf('function markWalkways(')),ctx);
   const card=(from,to)=>ctx.routeOptions(ctx.routeBetween(from,to,'bridge'));
   assert.match(card(east,west),/West Zone 1 9F → West Zone 2 \(Stores\) 7F/);
   assert.match(card(west,east),/West Zone 2 \(Stores\) 7F → West Zone 1 9F/);
   assert.match(card(west,east),/automatic door/);
+  assert.doesNotMatch(card(east,west),/class="floor-change"/);
+});
+
+test('连续桥跨、教室和正门按行进顺序换层，未知桥端保留空缺',()=>{
+  const {ctx,point}=campusRoutes();
+  ctx.annotations=require('../data/annotations-claude.json');
+  vm.runInContext("const lang='en',busEsc=String,facName=f=>f.name_en,CampusAtlas={bridgeProfiles};"+
+    html.slice(html.indexOf('function routeOptions('),html.indexOf('function markWalkways(')),ctx);
+  const a=point(165694547),b=point(166556363),c=point(165694554);
+  const card=(from,to,roomA,roomB)=>ctx.routeOptions(ctx.routeBetween(from,to,'bridge'),roomA,roomB);
+  const changes=s=>Array.from(s.matchAll(/class="floor-change">([^<]*)</g),m=>m[1]);
+  assert.match(changes(card(a,b)).join(),/3F → 2F$/);
+  assert.match(changes(card(b,a)).join(),/2F → 3F$/);
+  const room={building:165694554,floor:'4'};
+  assert.match(changes(card(c,a,room)).join(),/4F → 3F$/);
+  assert.match(changes(card(a,c,null,room)).join(),/3F → 4F$/);
+  const door=ctx.places.find(p=>p.id==='center1-main-entrance');
+  assert.match(changes(card([door.lon,door.lat],c)).join(),/1F → 3F$/);
+  assert.deepEqual(changes(card(b,c,{building:166556363,floor:'1'})),[]);
 });
 
 test('16 段实地图台阶均能匹配，只标出两个投影点之间实际走过的一段',()=>{
