@@ -1083,19 +1083,9 @@ Promise.all([
   loadData('basemap').catch(() => null),
   // 取不到就降级成空（地图其余功能不受影响），不要因为一个新数据源挂掉整张图
   loadData('offices').catch(() => ({ offices: [], elsewhere: [] })),
-  // 昭和バス三件套。同样是「取不到就当没有」：巴士功能整体消失，地图照常能用。
-  loadData('bus-schedule').catch(() => null),
-  loadData('bus-routes').catch(() => null),
-  loadData('jp-holidays').catch(() => null),
   loadData('parking-areas').catch(() => []),
   loadData('classroom-plans').catch(() => ({})),
-  loadData('faculty-offices').catch(() => []),
-  loadData('faculty-unlocated').catch(() => []),
-  loadData('bus-platforms').catch(() => null),
-  loadData('showa-trips').catch(() => null),
-]).then(([geo, ann, poi, g, rooms, fac, boundary, basemap, off, bsch, brt, bhol, lots, plans, faculty, unlocated, platforms, showa]) => {
-  facultyOffices = Array.isArray(faculty) ? faculty : [];
-  facultyUnlocated = Array.isArray(unlocated) ? unlocated : [];
+]).then(([geo, ann, poi, g, rooms, fac, boundary, basemap, off, lots, plans]) => {
   offices = (off && off.offices) || [];
   elsewhere = (off && off.elsewhere) || [];
   buildings = geo.features;
@@ -1131,16 +1121,36 @@ Promise.all([
   }
   renderBasemap(basemap);
   buildPlaceSearch();
-  officialShowa=showa && showaFleet(showa);
-  busInit(bsch, brt, bhol, platforms);
-  const liveUrl=document.querySelector('meta[name="showa-position-feed"]')?.content;
-  if(officialShowa && liveUrl)refreshShowaPositions(liveUrl);
   buildLangSwitch();
   applyLang();
   window.removeEventListener('error',showMapScriptError,true);
   const loading=document.getElementById('dataload');
   loading.classList.add('gone');
+  if(new URLSearchParams(location.search).has('benchmark'))mountFrameBenchmark(performance.now());
   setTimeout(()=>loading.remove(),320);
+
+  // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
+  const facultyReady=Promise.all([
+    loadData('faculty-offices').catch(()=>[]),
+    loadData('faculty-unlocated').catch(()=>[])
+  ]).then(([located,unlocated])=>{
+    facultyOffices=Array.isArray(located)?located:[];
+    facultyUnlocated=Array.isArray(unlocated)?unlocated:[];
+    indexFaculty();
+    if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
+  });
+  Promise.all([
+    loadData('bus-schedule').catch(()=>null),
+    loadData('bus-routes').catch(()=>null),
+    loadData('jp-holidays').catch(()=>null),
+    loadData('bus-platforms').catch(()=>null),
+    loadData('showa-trips').catch(()=>null)
+  ]).then(([schedule,routes,holidays,platforms,showa])=>{
+    officialShowa=showa && showaFleet(showa);
+    busInit(schedule,routes,holidays,platforms);
+    const liveUrl=document.querySelector('meta[name="showa-position-feed"]')?.content;
+    if(officialShowa && liveUrl)refreshShowaPositions(liveUrl);
+  });
 
   /* URL 深链。两个参数：
        ?focus=<建筑 id 或名字>  直奔那栋楼并打开信息卡（村历「在地图上标出来」用）
@@ -1164,7 +1174,7 @@ Promise.all([
       map.setView(sample.anchorLatLng,18,{animate:false});enterHE10(sample); done=true;
     }
     const view=params.get('view') || (!location.search && document.body.dataset.view);
-    const viewpoints={east:[33.5987,130.22696,92,19],west:[33.59645,130.21893,48,19],west34:[33.59552,130.2169,74,19],
+    const viewpoints={west1entrance:[33.59665,130.22145,65,19],east:[33.5987,130.22696,92,19],west:[33.59645,130.21893,48,19],west34:[33.59552,130.2169,74,19],
       centerbridges:[33.59688,130.22261,218,19],center12:[33.59718,130.223445,90,20],parking:[33.5980,130.2223,0,17],
       green:[33.60043,130.21113,0,17],woodland:[33.59945,130.20749,32,18],
       trees:[33.5989,130.2270,18,18],he40:[33.59965,130.22712,0,19],
@@ -1189,7 +1199,14 @@ Promise.all([
     if (!done) {
       const term = qp || fp || $('q').value;
       const qEl = term && document.getElementById('q');
-      if (qEl) { qEl.value = term; qEl.dispatchEvent(new Event('input')); }
+      if (qEl) {
+        qEl.value = term; qEl.dispatchEvent(new Event('input'));
+        if(fp && !qp)facultyReady.then(()=>{
+          if(qEl.value!==term || resultsDiv.style.display!=='block')return;
+          const hits=searchAll(term).filter(r=>r.exact && r.kind!=='category');
+          if(hits.length===1 && hits[0].kind==='faculty')gotoResult(hits[0]);
+        });
+      }
     }
   } catch (e) {}
 }).catch((err) => {
@@ -1206,6 +1223,40 @@ Promise.all([
   if (el) el.classList.add('failed');
 });
 });
+
+// 通过 ?benchmark 在实际浏览器记录显示帧间隔；仅在用户开始后采样。
+function mountFrameBenchmark(readyMs){
+  const panel=document.createElement('details');
+  panel.id='frame-benchmark';
+  panel.style.cssText='position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:10px;z-index:1400;background:white;padding:8px;border-radius:8px;max-width:min(300px,88vw);font:13px/1.45 system-ui;color:#333';
+  panel.innerHTML='<summary>地图性能测试</summary><div>地图就绪 '+Math.round(readyMs)+' ms</div><select aria-label="测试场景"><option>地图静止</option><option>平移</option><option>旋转</option><option>缩放</option></select> <button type="button">记录 6 秒</button><output style="display:block"></output>';
+  document.body.appendChild(panel);
+  const button=panel.querySelector('button'),result=panel.querySelector('output'),mode=panel.querySelector('select');
+  button.onclick=()=>{
+    const gaps=[],fleet=busMarkers.size,zoom=map.getZoom();
+    let frame=0,start,last;
+    button.disabled=mode.disabled=true;
+    result.textContent='记录中…';
+    function stop(){
+      cancelAnimationFrame(frame);button.disabled=mode.disabled=false;
+      document.removeEventListener('visibilitychange',hidden);
+    }
+    function hidden(){
+      if(document.hidden){stop();result.textContent='页面进入后台，请重新记录。';}
+    }
+    function sample(now){
+      if(last!==undefined)gaps.push(now-last);
+      start??=now;last=now;
+      if(now-start<6000){frame=requestAnimationFrame(sample);return;}
+      stop();
+      gaps.sort((a,b)=>a-b);
+      const p95=gaps[Math.ceil(gaps.length*.95)-1];
+      result.textContent=mode.value+' · '+(1000*gaps.length/(now-start)).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+zoom+' · 公交 '+fleet+' 辆';
+    }
+    document.addEventListener('visibilitychange',hidden);
+    frame=requestAnimationFrame(sample);
+  };
+}
 
 /** 默认视角：敷地面积加权形心为中心，缩放至全校园恰好充满画面 */
 function fitCampusView() {
@@ -1804,7 +1855,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility) {
   } else if (facility && facility.building) {
     const note = (facility.notes || {})[lang] || (facility.notes || {}).en || '';
     indoorHtml = `<div class="indoor-body"><div>${busEsc(facilityWhere(facility))}</div>
-      <p>${busEsc(note)}</p><p style="color:#777">${busEsc(indoorText('precision'))}</p>
+      <p>${busEsc(note)}</p>${facility.position_precision==='facade_midpoint'?'':'<p style="color:#777">'+busEsc(indoorText('precision'))+'</p>'}
       <div style="color:#777">${indoorText('checked')}: ${busEsc(facility.checked)}</div>
       <div class="indoor-sources">${(facility.sources || []).map(s =>
         `<a href="${busEsc(s.url)}" target="_blank" rel="noopener noreferrer">${indoorText('sources')}: ${busEsc(s.label)} ↗</a>`).join('')}</div></div>`;
@@ -3028,7 +3079,7 @@ function buildWalkways(features,profiles,centerOf,places=[]){
   // 只给目录明确标注楼栋的室内设施接入桥头，保留设施原坐标。
   for(const place of places){
     const group=doors.get(Number(place.building));
-    if(group && place.position_precision==='building' && Number.isFinite(place.lon) && Number.isFinite(place.lat))
+    if(group && (place.position_precision==='building' || place.position_precision==='facade_midpoint') && Number.isFinite(place.lon) && Number.isFinite(place.lat))
       register([place.lon,place.lat],group);
   }
   return {nodes,adj,starts,links};
@@ -3317,10 +3368,31 @@ function routeOptions(r){
   }[lang];
   let html='';
   if(r.bridges){
-    const names=r.bridges.map(id=>{
+    const names=r.bridges.map((id,i)=>{
       const p=CampusAtlas.bridgeProfiles[id];
       const name=p['name_'+lang]||p.name_en;
-      return busEsc(name)+(p.level?' ('+p.level+')':'');
+      if(!p.endFloors)return busEsc(name)+(p.level?' ('+p.level+')':'');
+      const start=r.spans[i][0],forward=start[0]===p.ends[0][1] && start[1]===p.ends[0][0];
+      const stops=(forward?[0,1]:[1,0]).map(k=>{
+        const a=annotations[p.walk[k]]||{};
+        return busEsc(a['name_'+lang]||a.name_en||a.name_ja)+' '+p.endFloors[k];
+      });
+      const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire'})[lang]||'University guide';
+      const west=id==='west12';
+      const approach=west ? ({
+        zh:forward?'West 1 东侧阶梯入口在中央区一侧。进楼后找 9F 西侧连桥。过桥到 West 2 的 7F；往工学部前站，从 2F 自动门一侧出楼。':'从工学部前站往南穿过架空层，左转，黑色台阶后是 West 2 的自动门。这里是 2F，进楼后按 7F 连桥指示前往 West 1。',
+        ja:forward?'センター地区側の東階段入口からウエスト1号館へ。9階西側の連絡橋を渡ると2号館7階です。工学部前バス停へは2階の自動ドア側へ。':'工学部前から南のピロティを抜けて左折。黒い階段の先の自動ドアが2号館2階の入口です。館内では7階の連絡橋へ。',
+        en:forward?'From the Center Zone, enter West 1 by the east steps. Find the west-side bridge on 9F to reach West 2 on 7F. For the Engineering bus stop, exit West 2 on 2F.':'From the Engineering bus stop, head south through the open ground floor and turn left. The automatic door beyond the black steps opens onto West 2 on 2F. Follow signs to the bridge on 7F.'
+      }) : ({
+        zh:'桥头在两馆的中庭侧。Center 1 正门在 Big Orange 一侧的 1F；Center 2 的 3F 桥头靠近电梯与楼梯。',
+        ja:'渡り廊下は両館の中庭側です。1号館の正面玄関はビッグオレンジ側の1階、2号館の3階橋口は階段・EVの近くです。',
+        en:'Both ends face the courtyard. Center 1 has its main entrance on 1F on the Big Orange side. The Center 2 bridge end is by the stairs and lift on 3F.'
+      });
+      const entrySource=west?'http://qu-concrete.com/access/west2/':p.floorSource.replace('#page=202','#page=203');
+      const entryLabel=({zh:'入口指引',ja:'入口案内',en:'Entrance guide'})[lang]||'Entrance guide';
+      return stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>'
+        +'<details><summary>'+entryLabel+'</summary>'+busEsc(approach[lang]||approach.en)
+        +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>';
     });
     html='<div class="route-steps">'+names.join(' → ')+'</div><small>'+note+'</small>';
   }

@@ -19,7 +19,7 @@ function poly(ctx, pts, color) {
   ctx.fillStyle=color; ctx.beginPath(); path(ctx,pts,0,false); ctx.fill();
 }
 // 局部坐标以楼板为水平轴，纹样节距沿外环累计，弧墙上的相邻短边保持连续。
-function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture) {
+function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntrance) {
   const dx=b[0]-a[0],dy=b[1]-a[1];
   if(length<.05 || Math.abs(dx)<.05) return;
   if(!profile?.motif) {
@@ -143,6 +143,15 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture) {
       case 'vault':
         band(0,.52,accent);bays(.63,.28,.54,h*.58,'#68787b');break;
     }
+  }
+  if(eastEntrance){
+    // 校方东面照：中央蓝灰玻璃、两侧竖框和底部退进的入口。
+    panel(length*.34,.035,length*.32,.62,'#537888');
+    for(let n=1;n<=6;n++)panel(length*.34,n*.095,length*.32,.009,'#9fb1b3');
+    for(const x of [.27,.32,.66,.71])panel(length*x,.02,length*.017,.98,'#dad0bc');
+    panel(length*.25,.77,length*.5,.23,'#414443');
+    panel(length*.32,.82,length*.36,.18,'#30393a');
+    panel(length*.24,.75,length*.52,.035,'#847b70');
   }
   if(dx*dy>0) panel(0,0,length,1,'rgba(45,47,42,.16)');
   ctx.restore();
@@ -290,7 +299,7 @@ function building(ctx,item,fast,catColor,texture,pitch) {
         }else{
           ctx.save();ctx.beginPath();path(ctx,surface,0,false);ctx.clip();
           ctx.fillStyle=profile?.wall || colors[1];ctx.fill();
-          wall(ctx,r[j],r[i],h,colors,profile,travelled,length,along,texture);
+          wall(ctx,r[j],r[i],h,colors,profile,travelled,length,along,texture,r===ring && i===item.eastEntryEdge);
           ctx.restore();
         }
       }
@@ -465,12 +474,12 @@ const bridgeDeck=(CampusLevels[10012235450][2]+8*(CampusLevels[10012235450][3]-C
 // 桥面标高为估算值（米）。端点来自步道与建筑共用的 OSM 节点。
 const bridgeProfiles={
   // 西区连桥属于 West 1 的原始轮廓，导航和桥面高亮共用折线。
-  west12:{walk:[10012235450,10019151271],level:'West 1 · 9F / West 2 · 7F',deck:bridgeDeck,
+  west12:{walk:[10012235450,10019151271],level:'West 1 · 9F / West 2 · 7F',endFloors:['9F','7F'],floorSource:'https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304',deck:bridgeDeck,
     ends:[[130.2197269,33.5964549],[130.2191818,33.5962709]],bend:[130.219177,33.596437],
     name_zh:'西1－2号馆连桥',name_ja:'ウエスト1・2号館連絡橋',name_en:'West 1–2 walkway'},
   // 中央区三跨均有独立的 PLATEAU 屋面。1－2 号馆按校方 30 m 通行层，
   // Big Sand 东侧沿用同层估算，西侧参考 West 1 号馆底标高。桥面宽度为示意。
-  1388121576:{walk:[165694547,165694554],level:'3F',deck:30,cover:CampusLevels[1388121576][3]-30,deckWidth:4.5,
+  1388121576:{walk:[165694547,165694554],level:'3F',endFloors:['3F','3F'],floorSource:'https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202',deck:30,cover:CampusLevels[1388121576][3]-30,deckWidth:4.5,
     ends:[[130.2233855,33.5973264],[130.2235026,33.597036]],
     name_zh:'Center 1－2号馆连廊',name_ja:'センター1・2号館渡り廊下',name_en:'Center 1–2 walkway'},
   1388121668:{walk:[165694554,166556363],level:'Center 2 · 2F',
@@ -590,6 +599,17 @@ function attach(layer,meta) {
     const a=base.project(vertices[j]),b=base.project(vertices[i]);
     const dx=b.x-a.x,dy=a.y-b.y,len=Math.hypot(dx,dy);
     if(len>longest){ux=dx/len;uy=dy/len;longest=len;}
+  }
+  // 以地理轮廓定位东端整面，视角反转时入口不会换到另一端。
+  let eastEntryEdge=-1;
+  if(String(meta.i)==='10012235450'){
+    let furthest=-Infinity;
+    for(let i=0,j=vertices.length-1;i<vertices.length;j=i++){
+      const a=vertices[j],b=vertices[i],mid=(a.lng+b.lng)/2;
+      if(mid>furthest && Math.abs(b.lat-a.lat)*111320>25){
+        furthest=mid;eastEntryEdge=i;
+      }
+    }
   }
   const pavilion=TimberPavilions.get(meta.i,vertices);
   const footprint=geographicRings.map(r=>r.map(ll=>base.latLngToPoint(ll,14)));
@@ -713,7 +733,7 @@ function attach(layer,meta) {
       const wallSign=signs[i+1];
       return {ring:r,faceOrder:wallOrders[i+1],ground:grounds[i+1],contacts:contacts?.[i+1],reverse:wallSign===-sign,wallSign};
     });
-    this.atlasItem={b:meta,ring,faceOrder:wallOrders[0],ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
+    this.atlasItem={b:meta,ring,eastEntryEdge,faceOrder:wallOrders[0],ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
       depth:box.y1+(floor-ItoTerrain.datum)*terrainLift()*scale};
     if(span || (ordinary && type==='roof')){
       // 独立连廊的平面轮廓也用来画地表投影，桥下仍可透视和拾取。

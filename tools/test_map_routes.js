@@ -169,6 +169,19 @@ test('West 1 与 West 2 连桥双向经过同一折角，整座桥只提示一�
   assert.ok(r.dist>ctx.routeDistance(a,b));
 });
 
+test('东侧阶梯入口可接入连桥，两端楼层随步行方向反转',()=>{
+  const {ctx,point}=campusRoutes();
+  const door=ctx.places.find(f=>f.id==='west1-east-entrance');
+  const east=[door.lon,door.lat],west=point(10019151271);
+  ctx.annotations=require('../data/annotations-claude.json');
+  vm.runInContext("const lang='en',busEsc=String,CampusAtlas={bridgeProfiles};"+
+    html.slice(html.indexOf('function routeOptions('),html.indexOf('function markWalkways(')),ctx);
+  const card=(from,to)=>ctx.routeOptions(ctx.routeBetween(from,to,'bridge'));
+  assert.match(card(east,west),/West Zone 1 9F → West Zone 2 \(Stores\) 7F/);
+  assert.match(card(west,east),/West Zone 2 \(Stores\) 7F → West Zone 1 9F/);
+  assert.match(card(west,east),/automatic door/);
+});
+
 test('室内目录按所属楼栋接入，楼外近点和同楼设施不产生过桥提示',()=>{
   const {ctx,point}=campusRoutes();
   const location=id=>{const f=ctx.places.find(f=>f.id===id);return [f.lon,f.lat];};

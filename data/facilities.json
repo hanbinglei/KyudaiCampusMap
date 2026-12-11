@@ -3246,5 +3246,33 @@
   "checked": "2026-10-05",
   "position_precision": "building",
   "directory_owner": "official-indoor-directory"
+ },
+ {
+  "id": "west1-east-entrance",
+  "type": "entrance",
+  "building": "10012235450",
+  "name_zh": "West 1号馆东侧阶梯入口",
+  "name_ja": "ウエスト1号館 東側階段入口",
+  "name_en": "West 1 east entrance (stairs)",
+  "lat": 33.59664805,
+  "lon": 130.22154765,
+  "aliases": [
+   "West 1 东门",
+   "West 1 east door",
+   "ウエスト1号館 東口"
+  ],
+  "notes": {
+   "zh": "从中央区一侧认蓝灰色玻璃端墙，沿室外台阶到退进的门厅。标记取东立面中点，具体门位及无台阶路线待现场确认。",
+   "ja": "センター地区側の青灰色のガラス面と屋外階段が目印です。位置は東面の中央から推定しました。扉の位置と段差のない経路は現地でご確認ください。",
+   "en": "Look for the glazed end facing the Center Zone. Exterior steps lead to the recessed entrance. The pin marks the approximate centre of the facade. Check the door and step-free access on site."
+  },
+  "sources": [
+   {
+    "label": "九州大学 施設部 · 東面外観",
+    "url": "https://shisetsu.jimu.kyushu-u.ac.jp/ippan/saikin/data/H27/west1.pdf"
+   }
+  ],
+  "checked": "2026-12-11",
+  "position_precision": "facade_midpoint"
  }
 ]
