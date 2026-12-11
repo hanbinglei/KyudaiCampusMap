@@ -103,18 +103,22 @@ function showaFleet(feed) {
     }
     return best;
   }
-  function nextTrack(previous,fix,epoch,shape){
-    const held={fix,at:()=>fix};
+  function nextTrack(previous,fix,epoch,shape,scheduledHeading){
+    const from=previous?.at(epoch);
+    // 缺少实测方位时沿用最后显示的车头方向。停车后不跟随时刻表里的另一处弯道转向。
+    const heldPosition={...fix,heading:fix.heading??from?.heading??scheduledHeading};
+    const held={fix,at:()=>heldPosition};
     const span=fix.stamp-(previous?.fix.stamp??fix.stamp);
     if(span<=0 || span>90)return held;
-    const from=previous.at(epoch),points=feed.shapes[shape],cum=shapeLengths(shape);
+    const points=feed.shapes[shape],cum=shapeLengths(shape);
     const a=roadFix(points,cum,from);
     const b=a && roadFix(points,cum,fix,a.d,a.d+span*30);
     if(!b || b.d<=a.d)return held;
-    // 播放至已收到的定位，到达后等待下一次报告，不外推。
+    const arrived={...fix,heading:fix.heading??roadHeading(pointAt(points,cum,Math.max(a.d,b.d-1)),pointAt(points,cum,b.d))};
+    // 播放至已收到的定位，到达后保留驶入方向，等待下一次报告。
     return {fix,until:epoch+span,at(time){
       const k=Math.max(0,Math.min(1,(time-epoch)/span));
-      if(k===1)return fix;
+      if(k===1)return arrived;
       const d=a.d+(b.d-a.d)*k;
       const [lon,lat]=pointAt(points,cum,d);
       const heading=roadHeading(pointAt(points,cum,Math.max(a.d,d-1)),pointAt(points,cum,Math.min(b.d,d+1)));
@@ -147,7 +151,7 @@ function showaFleet(feed) {
       const id=frame.iso+'/'+fix.tripId;
       let track=liveTracks.get(id);
       if(!track || fix.stamp>track.fix.stamp){
-        track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0]);
+        track=nextTrack(track,fix,epoch,feed.patterns[trip[2]][0],indexed.get(id)?.heading);
         track.day=frame.iso;
         liveTracks.set(id,track);
       }
@@ -158,7 +162,7 @@ function showaFleet(feed) {
       if(!frame || epoch-latest.stamp>120){liveTracks.delete(id);continue;}
       const trip=records.get(latest.tripId),scheduled=indexed.get(id),pos=track.at(epoch);
       indexed.set(id,{id,tripId:latest.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
-        dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading??scheduled?.heading,
+        dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading,
         sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
     return Array.from(indexed.values());

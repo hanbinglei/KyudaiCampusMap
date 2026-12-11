@@ -58,6 +58,43 @@ test('公交加载可保留成功的数据，重复重试只启动一套地图�
   assert.deepEqual(names.map(n=>requests[n]),[2,1,1,1,3]);
 });
 
+test('发车与到站按整秒刷新，晚回调不累计相位，停用后台时钟',()=>{
+  let now=2384,id=0,calls=0;
+  const timers=new Map(),document={hidden:false};
+  const ctx=vm.createContext({document,Date:{now:()=>now},busRender:()=>calls++,BUS_TICK_MS:1000,busTimer:null,
+    setTimeout:(fn,ms)=>(timers.set(++id,ms),id),clearTimeout:key=>timers.delete(key)});
+  vm.runInContext(html.slice(html.indexOf('function syncBusClock('),html.indexOf('/* 沿折线按【距离比例】取点')),ctx);
+  ctx.syncBusClock();assert.deepEqual([...timers.values()],[616]);
+  now=3023;ctx.syncBusClock();assert.deepEqual([...timers.values()],[977]);
+  document.hidden=true;ctx.syncBusClock();assert.equal(timers.size,0);assert.equal(calls,2);
+  document.hidden=false;now=6000;ctx.syncBusClock();assert.deepEqual([...timers.values()],[1000]);
+});
+
+test('切回前台只补到期的 GPS 请求，慢响应期间不重复请求，接口失败后继续刷新',async()=>{
+  let now=0,id=0,change,release,count=0,renders=0;
+  const timers=new Map();
+  const document={hidden:false,addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');change=fn;}};
+  const ctx=vm.createContext({document,Date:{now:()=>now},AbortController,busRender:()=>renders++,
+    setTimeout:(fn,ms)=>(timers.set(++id,{fn,ms}),id),clearTimeout:key=>timers.delete(key),
+    fetch:()=>{count++;return new Promise(resolve=>{release=resolve;});}});
+  vm.runInContext(html.slice(html.indexOf('let showaFixes='),html.indexOf('function positionLabel(')),ctx);
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  ctx.refreshShowaPositions('/api/showa-positions');assert.equal(count,1);
+  release({ok:true,json:async()=>[{stamp:1}]});await settle();
+  document.hidden=true;now=1000;await change();assert.equal(timers.size,0);
+  document.hidden=false;now=5000;await change();
+  assert.deepEqual([...timers.values()].map(t=>t.ms),[25000]);assert.equal(count,1);
+  document.hidden=true;await change();now=95000;document.hidden=false;
+  const loading=change();await change();assert.equal(count,2);
+  document.hidden=true;await change();release({ok:false});await loading;
+  assert.equal(renders,1);assert.equal(timers.size,0);
+  now=130000;document.hidden=false;const retry=change();
+  release({ok:true,json:async()=>[{stamp:3}]});await retry;
+  assert.equal(count,3);assert.equal(renders,2);
+  assert.equal(vm.runInContext('showaFixes[0].stamp',ctx),3);
+  assert.deepEqual([...timers.values()].map(t=>t.ms),[30000]);
+});
+
 test('同一路段内可直接双向通行，并计入端点接驳距离', () => {
   const graph = { nodes: [[130, 33.6], [130, 33.601]], edges: [[0, 1, 111.32]] };
   const context = init(graph);
@@ -649,6 +686,21 @@ test('无运行日的定位在午夜后仍覆盖前一日末班车，缺报和�
   const evening=read(fri,1435,'2026-12-04T23:55:00+09:00');
   assert.deepEqual(Array.from(evening,b=>b.id),[fri[0].iso+'/'+tripId]);
   assert.ok(evening[0].stamp);
+});
+
+test('无方位的 GPS 停在原位时不跟着时刻表转向，到站保留驶入方向，实测方位优先',()=>{
+  const feed={patterns:[[0,[0,2]]],shapes:[[[130,33],[130.001,33],[130.001,33.001]]],
+    trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
+  const model=fleetContext.showaFleet(feed),id=workday[0].iso+'/X';
+  const report=(lon,lat,stamp,heading)=>({tripId:'X',date:'20261203',lon,lat,stamp,heading});
+  const read=(fix,time,heading)=>model.combine([{id,heading,line:{}}],fix?[fix]:[],workday,time)[0];
+  assert.equal(read(report(130,33,1000),1000,50).heading,50);
+  assert.equal(read(null,1010,130).heading,50);
+  const moving=read(report(130.001,33.001,1030),1030,180);
+  assert.ok(moving.sample(1).heading>85);
+  assert.equal(moving.sample(30).heading,0);
+  assert.equal(read(null,1070,-110).heading,0);
+  assert.equal(read(report(130.001,33.001,1071,27),1071,-110).heading,27);
 });
 
 test('GPS 报告间隔 60 秒时，后半程继续沿道路播放，抵达后原地等待',()=>{
