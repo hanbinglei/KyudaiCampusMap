@@ -15,7 +15,7 @@
 
 West 1 的东侧阶梯入口可按「West 1 东门」搜索。入口位置取东立面中点，门位和无台阶路线仍需现场确认。选择连廊路线时，路线卡按行走方向列出已核实的两端楼层。[校方建筑照片](https://shisetsu.jimu.kyushu-u.ac.jp/ippan/saikin/data/H27/west1.pdf)
 
-用手机打开[性能测试页](https://hanbinglei.github.io/KyudaiCampusMap/?benchmark=1)。记录机型、浏览器和冷启动或再次打开，展开右下角的「地图性能测试」，分别在相同视角静置、平移、旋转和缩放 6 秒。地图就绪时间从导航开始计时；帧率、P95 帧间隔和长帧数来自前台浏览器的动画回调。
+用手机打开[性能测试页](https://hanbinglei.github.io/KyudaiCampusMap/?benchmark=1)。记录机型、浏览器和冷启动或再次打开，展开右下角的「地图性能测试」，分别在相同视角静置、平移、旋转和缩放 6 秒。动态场景从画面首次发生所选变化开始计时，结果附实际采样时长与累计位移、转角或缩放量。两次变化之间的停顿计入帧间隔，末次变化保留到下一帧，其余尾部静置不计。静置场景中移动地图或切到后台需重新记录。地图就绪时间从导航开始计时，帧率与 P95 衡量前台浏览器的动画回调间隔。
 
 步行路网单独载入。等候期间可以浏览地图、搜索教室并选择起终点。路网下载失败时，在路线卡点「重试」即可沿用当前选择。
 
@@ -29,7 +29,7 @@ West 1 的东侧阶梯入口可按「West 1 东门」搜索。入口位置取东
 
 ## 测试与离线版
 
-    node --test tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js
+    node --test tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js tools/test_map_benchmark.js
     python tools/build_offline.py
 
 生成的 `dist/kyudaimap-offline.html` 可直接双击打开。建筑标高、部分外观和树冠包含示意建模，公交班次以运营方最新公告为准。

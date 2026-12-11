@@ -4733,7 +4733,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
-        g.view={angle:g.angle,pitch:g.pitch,matrix};
+        g.view={angle:g.angle,pitch:g.pitch,zoom:g.z,matrix};
         for(const [el,layer,ll,basePoint] of anchors){
           const target=layer.options.groundAnchor
             ? matrix.transformPoint(basePoint)
@@ -4922,7 +4922,14 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
   }
-  sync();return {sync,setLanguage,finish,alignVehicle};
+  // 基准页读正在显示的预览视角；双指或滚轮松开前，Leaflet 仍保留起始视角。
+  function displayedView(anchor){
+    const view=gesture?.view,base=map.latLngToContainerPoint(anchor);
+    const p=view?view.matrix.transformPoint(base):base;
+    return {x:p.x,y:p.y,zoom:view?.zoom??map.getZoom(),angle:view?.angle??atlas.camera.angle,
+      pitch:view?.pitch??atlas.camera.pitch,active:atlas.camera.active,preview:Boolean(view)};
+  }
+  sync();return {sync,setLanguage,finish,alignVehicle,displayedView};
 }
 
 </script>
@@ -5686,18 +5693,27 @@ Promise.all([
 });
 
 // 通过 ?benchmark 在实际浏览器记录显示帧间隔；仅在用户开始后采样。
+function benchmarkMotion(previous,current){
+  const rotate=Math.abs(((current.angle-previous.angle+540)%360+360)%360-180);
+  const zoom=Math.abs(current.zoom-previous.zoom),tilt=Math.abs(current.pitch-previous.pitch);
+  const changedView=rotate>.0001 || zoom>.0001 || tilt>.0001 || current.active!==previous.active;
+  // 预览与正式投影交接时，地面锚点会因取整略移；它不属于平移手势。
+  const pan=changedView || previous.preview!==current.preview?0:Math.hypot(current.x-previous.x,current.y-previous.y);
+  return {rotate,zoom,pan,moved:changedView || pan>.01};
+}
 function mountFrameBenchmark(readyMs){
   const panel=document.createElement('details');
   panel.id='frame-benchmark';
   panel.style.cssText='position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:10px;z-index:1400;background:white;padding:8px;border-radius:8px;max-width:min(300px,88vw);font:13px/1.45 system-ui;color:#333';
-  panel.innerHTML='<summary>地图性能测试</summary><div>地图就绪 '+Math.round(readyMs)+' ms</div><select aria-label="测试场景"><option>地图静止</option><option>平移</option><option>旋转</option><option>缩放</option></select> <button type="button">记录 6 秒</button><output style="display:block"></output>';
+  panel.innerHTML='<summary>地图性能测试</summary><div>地图就绪 '+Math.round(readyMs)+' ms</div><select aria-label="测试场景"><option value="still">地图静止</option><option value="pan">平移</option><option value="rotate">旋转</option><option value="zoom">缩放</option></select> <button type="button">记录 6 秒</button><output style="display:block"></output>';
   document.body.appendChild(panel);
   const button=panel.querySelector('button'),result=panel.querySelector('output'),mode=panel.querySelector('select');
   button.onclick=()=>{
-    const gaps=[],fleet=busMarkers.size,zoom=map.getZoom();
-    let frame=0,start,last;
+    const gaps=[],kind=mode.value,label=mode.selectedOptions[0].textContent;
+    const anchor=map.getCenter(),initial=cameraControls.displayedView(anchor),armed=performance.now();
+    let previous=initial,frame=0,start,last,used=0,changes=0,amount=0,fleet=busMarkers.size;
     button.disabled=mode.disabled=true;
-    result.textContent='记录中…';
+    result.textContent=kind==='still'?'请保持地图静止…':'请开始'+label+'，并持续操作 6 秒…';
     function stop(){
       cancelAnimationFrame(frame);button.disabled=mode.disabled=false;
       document.removeEventListener('visibilitychange',hidden);
@@ -5706,13 +5722,35 @@ function mountFrameBenchmark(readyMs){
       if(document.hidden){stop();result.textContent='页面进入后台，请重新记录。';}
     }
     function sample(now){
-      if(last!==undefined)gaps.push(now-last);
-      start??=now;last=now;
-      if(now-start<6000){frame=requestAnimationFrame(sample);return;}
+      const current=cameraControls.displayedView(anchor),motion=benchmarkMotion(previous,current);
+      previous=current;
+      if(kind==='still' && motion.moved){
+        stop();result.textContent='地图视角发生变化，请重新记录静置场景。';return;
+      }
+      const changed=kind!=='still' && motion[kind]>.0001;
+      if(start===undefined && (kind==='still' || changed)){
+        start=kind!=='still' && last!==undefined?last:now;fleet=busMarkers.size;
+        result.textContent='记录中…';
+      }
+      if(start!==undefined){
+        if(last!==undefined && now>start)gaps.push(now-last);
+        if(changed){changes++;amount+=motion[kind];used=gaps.length;}
+      }
+      last=now;
+      if(start===undefined && now-armed>=6000){
+        stop();result.textContent='未检测到'+label+'，请重新记录。';return;
+      }
+      if(start===undefined || now-start<6000){frame=requestAnimationFrame(sample);return;}
       stop();
+      // 保留末次变化到下一帧的渲染耗时，截去其余尾部静置。区间内的长帧照常计入。
+      if(kind!=='still' && changes<2){result.textContent='仅检测到一次变化，请持续'+label+'后重新记录。';return;}
+      if(kind!=='still')gaps.length=Math.min(used+1,gaps.length);
+      if(!gaps.length){result.textContent='采样帧不足，请重新记录。';return;}
+      const duration=gaps.reduce((sum,t)=>sum+t,0);
       gaps.sort((a,b)=>a-b);
       const p95=gaps[Math.ceil(gaps.length*.95)-1];
-      result.textContent=mode.value+' · '+(1000*gaps.length/(now-start)).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+zoom+' · 公交 '+fleet+' 辆';
+      const travel=kind==='still'?'':' · 累计 '+amount.toFixed(1)+({pan:' px',rotate:'°',zoom:' 级'})[kind]+'（'+changes+' 次变化）';
+      result.textContent=label+' · 采样 '+(duration/1000).toFixed(2)+' 秒'+travel+' · '+(1000*gaps.length/duration).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+initial.zoom+' · 附近公交 '+fleet+' 辆';
     }
     document.addEventListener('visibilitychange',hidden);
     frame=requestAnimationFrame(sample);

@@ -137,7 +137,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       try{
         atlas.setAngle(g.angle);atlas.camera.pitch=g.pitch;
         const anchor=map.project(g.geo,map.getZoom());
-        g.view={angle:g.angle,pitch:g.pitch,matrix};
+        g.view={angle:g.angle,pitch:g.pitch,zoom:g.z,matrix};
         for(const [el,layer,ll,basePoint] of anchors){
           const target=layer.options.groundAnchor
             ? matrix.transformPoint(basePoint)
@@ -326,5 +326,12 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       updateVehicleFacing(marker,heading);
     }finally{atlas.setAngle(angle);atlas.camera.pitch=pitch;}
   }
-  sync();return {sync,setLanguage,finish,alignVehicle};
+  // 基准页读正在显示的预览视角；双指或滚轮松开前，Leaflet 仍保留起始视角。
+  function displayedView(anchor){
+    const view=gesture?.view,base=map.latLngToContainerPoint(anchor);
+    const p=view?view.matrix.transformPoint(base):base;
+    return {x:p.x,y:p.y,zoom:view?.zoom??map.getZoom(),angle:view?.angle??atlas.camera.angle,
+      pitch:view?.pitch??atlas.camera.pitch,active:atlas.camera.active,preview:Boolean(view)};
+  }
+  sync();return {sync,setLanguage,finish,alignVehicle,displayedView};
 }
