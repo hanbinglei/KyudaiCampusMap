@@ -3328,7 +3328,9 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntranc
     const spacing=Math.max(2.5,h/Math.max(1,rows)*1.25);
     const band=(y,d,c)=>panel(0,y,length,d,c);
     function bays(y,d,ratio,step=spacing,color=accent) {
-      for(let x=-(start%step);x<length;x+=step) panel(x+step*(1-ratio)/2,y,step*ratio,d,color);
+      ctx.fillStyle=color;
+      const inset=step*(1-ratio)/2,top=y*h,width=step*ratio,height=d*h;
+      for(let x=-(start%step);x<length;x+=step)ctx.fillRect(x+inset,top,width,height);
     }
     function floors(width,depth) {
       for(let n=0;n<rows;n++) bays((n+.17)/rows,depth/rows,width);
@@ -4416,7 +4418,12 @@ const Renderer=L.Canvas.extend({
     ctx.save();ctx.scale(k,k);ctx.translate(-min.x,-min.y);
     ctx.imageSmoothingEnabled=false;
     if(!camera.study)drawBridgeShades(ctx,draw,visible);
-    for(const {layer} of draw)this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true);
+    // 预览画布仅覆盖当前视口，沿用平移重绘的立面边界检测，保留边缘抗锯齿余量。
+    const regions=[{left:min.x,top:min.y,right:max.x,bottom:max.y}];
+    for(const {layer} of draw){
+      const clipped=layer._pxBounds && !visible.contains(layer._pxBounds);
+      this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true,clipped?regions:null);
+    }
     ctx.restore();
   },
   setHoverGroup(group) {
@@ -4535,7 +4542,7 @@ const Renderer=L.Canvas.extend({
     }
     this._drawBuilding(this._ctx,t,layer.options.color);
   },
-  _drawBuilding(ctx,t,color,preview=false) {
+  _drawBuilding(ctx,t,color,preview=false,regions=this._paintRegions) {
     if(t.tree)return CampusWoodland.draw(ctx,t.tree);
     if(t.model)return t.detail.draw(ctx,t.model);
     if(camera.study) {
@@ -4558,7 +4565,7 @@ const Renderer=L.Canvas.extend({
       ctx.save();ctx.clip(t.jointMask.path,'evenodd');
     }
     building(ctx,t,preview && (!t.b.n || t.h<48),t.b.n && !t.b.x && color,
-      texture.complete && texture.naturalWidth ? texture : null,camera.pitch,this._paintRegions);
+      texture.complete && texture.naturalWidth ? texture : null,camera.pitch,regions);
     if(t.jointMask)ctx.restore();
   }
 });
