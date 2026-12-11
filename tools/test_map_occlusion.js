@@ -14,6 +14,21 @@ for(const [start,end] of [['function wallPaintOrder','function wallFace'],['func
   vm.runInContext(source.slice(first,last),context);
 }
 
+test('地图拖动后的 click 跳过建筑拾取，新按下、正常单击和双击仍交给 Leaflet',()=>{
+  const calls=[];
+  const L={Canvas:{prototype:{_onClick(event){calls.push(event.type);}}}};
+  const first=source.indexOf('  _onClick(event){'),end=source.indexOf('  _update(){',first);
+  const renderer=vm.runInNewContext('({'+source.slice(first,end)+'})',{L});
+  let dragged=true;
+  renderer._map={_draggableMoved:()=>dragged};
+  renderer._onClick({type:'click'});
+  assert.deepEqual(calls,[]);
+  renderer._onClick({type:'mousedown'});
+  dragged=false;
+  for(const type of ['mouseup','click','dblclick','contextmenu'])renderer._onClick({type});
+  assert.deepEqual(calls,['mousedown','mouseup','click','dblclick','contextmenu']);
+});
+
 test('屋顶标签复用同一投影的遮挡检测，并随裁切、前楼和相邻文字更新',()=>{
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const point=(x,y)=>({x,y,equals(p){return x===p.x && y===p.y;}});

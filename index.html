@@ -1443,7 +1443,9 @@ function showHalo(layer, feature) {
   }).addTo(map);
 }
 
+let hoverSize=null;
 function clearBuildingHover() {
+  hoverSize=null;
   buildingRenderer.setHoverGroup(null);
   hoverLabel.style.display='none';
 }
@@ -1473,9 +1475,11 @@ function renderBuildings() {
         layer.on('mouseover mousemove',e=>{
           if(CampusAtlas.camera.study || !e.originalEvent)return;
           buildingRenderer.setHoverGroup(group);
-          if(hoverLabel.textContent!==n)hoverLabel.textContent=n;
-          hoverLabel.style.display='block';
-          const {clientX:x,clientY:y}=e.originalEvent,w=hoverLabel.offsetWidth,h=hoverLabel.offsetHeight;
+          if(!hoverSize || hoverSize.name!==n || hoverSize.viewport!==innerWidth){
+            hoverLabel.textContent=n;hoverLabel.style.display='block';
+            hoverSize={name:n,viewport:innerWidth,w:hoverLabel.offsetWidth,h:hoverLabel.offsetHeight};
+          }
+          const {clientX:x,clientY:y}=e.originalEvent,{w,h}=hoverSize;
           hoverLabel.style.left=Math.max(6,x+16+w<=innerWidth-6 ? x+16 : x-w-16)+'px';
           hoverLabel.style.top=Math.max(6,y+18+h<=innerHeight-6 ? y+18 : y-h-14)+'px';
         });
@@ -1497,6 +1501,15 @@ function renderBuildings() {
 const TIER1_IDS = new Set();  // filled after annotations load
 let labelFrame=0;
 const labelFont=document.createElement('canvas').getContext('2d');
+const labelWidths=new Map();
+let measuredFont='';
+document.fonts?.addEventListener('loadingdone',()=>{
+  labelWidths.clear();labelScene=null;hoverSize=null;updateLabels();
+});
+function roofLabelWidth(label){
+  if(!labelWidths.has(label))labelWidths.set(label,Math.ceil(labelFont.measureText(label).width)+3);
+  return labelWidths.get(label);
+}
 function updateLabels() {
   cancelAnimationFrame(labelFrame);
   // 等画布完成投影与排序，再用同一绘制顺序判断文字能否看见。
@@ -1563,18 +1576,22 @@ function placeBuildingLabels() {
   }
   const scene=CampusAtlas.camera.active && buildingRenderer._sceneKey ? buildingRenderer._scene : null;
   if(scene && scene===labelScene && lang===labelLanguage)return;
+  if(lang!==labelLanguage)labelWidths.clear();
   labelScene=scene;labelLanguage=lang;
   if(!labelLayer)labelLayer=L.layerGroup().addTo(map);
-  const keep=new Set(),front=[],used=[];
+  const keep=new Set(),front=[],used=[],changes=[];
   const view=scene?buildingRenderer._bounds.pad(.02):L.bounds(map.containerPointToLayerPoint([0,0]),map.containerPointToLayerPoint(map.getSize())).pad(.12);
-  labelFont.font='11px '+getComputedStyle(map.getContainer()).fontFamily;
+  const font='11px '+getComputedStyle(map.getContainer()).fontFamily;
+  if(font!==measuredFont){
+    measuredFont=font;labelFont.font=font;labelWidths.clear();
+  }
   for(let node=buildingRenderer._drawLast;node;node=node.prev){
     const layer=node.layer,f=layer.feature;
     if(!f || !layer._pxBounds?.intersects(view))continue;
     const t=layer.atlasItem;
     const n=nameOf(f),id=f.properties.id,ann=annotations[id];
     if(n && !offCampus.has(id) && !layer.atlasBuilding.bridge && (z>=17.5 || ann?.tier===1)){
-      const label=n.length>12?n.substring(0,12)+'…':n,width=Math.ceil(labelFont.measureText(label).width)+3;
+      const label=n.length>12?n.substring(0,12)+'…':n,width=roofLabelWidth(label);
       const [lon,lat]=centroidOf(f),ll=L.latLng(lat,lon),ground=map.latLngToLayerPoint(ll);
       let position=ground;
       if(t){
@@ -1589,14 +1606,18 @@ function placeBuildingLabels() {
         keep.add(layer);
         const old=roofLabels.get(layer);
         if(!old || old.label!==label || old.width!==width || old.anchorX!==anchorX || old.anchorY!==anchorY){
-          const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
-            iconSize:[width,14],iconAnchor:[anchorX,anchorY]});
-          const marker=old?old.marker.setIcon(icon):L.marker(ll,{icon,interactive:false}).addTo(labelLayer);
-          roofLabels.set(layer,{marker,label,width,anchorX,anchorY});
+          changes.push({layer,old,ll,id,label,width,anchorX,anchorY});
         }
       }
     }
     if(t)front.push(layer);
+  }
+  // 完成本轮文字测量和遮挡计算后，再集中更新标签 DOM。
+  for(const {layer,old,ll,id,label,width,anchorX,anchorY} of changes){
+    const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
+      iconSize:[width,14],iconAnchor:[anchorX,anchorY]});
+    const marker=old?old.marker.setIcon(icon):L.marker(ll,{icon,interactive:false,keyboard:false}).addTo(labelLayer);
+    roofLabels.set(layer,{marker,label,width,anchorX,anchorY});
   }
   for(const [layer,{marker}] of roofLabels)if(!keep.has(layer)){
     labelLayer.removeLayer(marker);roofLabels.delete(layer);

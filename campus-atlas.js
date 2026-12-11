@@ -791,8 +791,18 @@ function attach(layer,meta) {
           return [q.x,q.y];
         });
       }
-      for(const {pts,width=0} of mesh)for(const [x,y] of pts){
-        bb.extend([x-width,y-width]);bb.extend([x+width,y+width]);
+      for(const face of mesh){
+        const {pts,width=0}=face;
+        let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+        for(const [x,y] of pts){
+          left=Math.min(left,x-width);right=Math.max(right,x+width);
+          top=Math.min(top,y-width);bottom=Math.max(bottom,y+width);
+        }
+        bb.extend([left,top]);bb.extend([right,bottom]);
+        if(!this.gesturePreview){
+          face.hitBounds={left,right,top,bottom};
+          if(width)face.segment=pts.map(p=>L.point(p));
+        }
       }
     }
     if(meta.i===deckId && !camera.study){
@@ -821,9 +831,10 @@ function attach(layer,meta) {
     if(t.jointMask?.columns.get(Math.floor(p.x))?.some(([lo,hi])=>p.y>=lo && p.y<hi))return false;
     if(t.model) return t.detail.hit(t.model,p);
     const mesh=t.bridgeMesh || t.canopy;
-    if(mesh)return mesh.some(({pts,width})=>width
-      ? L.LineUtil.pointToSegmentDistance(p,L.point(pts[0]),L.point(pts[1]))<=width/2
-      : contains(p,pts));
+    if(mesh)return mesh.some(({pts,width,hitBounds:b,segment})=>{
+      if(p.x<b.left || p.x>b.right || p.y<b.top || p.y>b.bottom)return false;
+      return width ? L.LineUtil.pointToSegmentDistance(p,segment[0],segment[1])<=width/2 : contains(p,pts);
+    });
     const surface=t.h;
     const roof=L.point(p.x,p.y+surface);
     if(contains(roof,t.ring) && !t.holes.some(h=>contains(roof,h.ring))) return true;
@@ -1023,6 +1034,11 @@ function sceneProjection(map){
   return [map.getZoom(),origin.x,origin.y,camera.angle,camera.pitch,camera.study,camera.cityReference].join('|');
 }
 const Renderer=L.Canvas.extend({
+  _onClick(event){
+    // 楼体路径随地图拖动。Leaflet 已判为拖动的 click 无需计算屏幕坐标或拾取楼体。
+    if(event.type==='click' && this._map._draggableMoved(this._map))return;
+    L.Canvas.prototype._onClick.call(this,event);
+  },
   _update(){
     // Leaflet 平移结束后会清空整个画布。仅同投影平移可复用重叠区域。
     const canvas=this._container,view=this._bounds;
