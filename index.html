@@ -2596,9 +2596,22 @@ function busPopupContent(b){
     <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
     <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`;
 }
+// 随车卡片和车标使用相同的亚像素投影，卡片尺寸和尖角偏移沿用 Leaflet 的布局。
+const VehiclePopup=L.Popup.extend({
+  _updatePosition(){
+    if(!this._map)return;
+    const p=this._map.project(this._latlng).subtract(this._map.getPixelOrigin());
+    const offset=L.point(this.options.offset);
+    this._containerLeft=offset.x-Math.round(this._containerWidth/2);
+    this._containerBottom=-offset.y;
+    this._container.style.left=this._containerLeft+'px';
+    this._container.style.bottom=this._containerBottom+'px';
+    L.DomUtil.setPosition(this._container,p.add(this._getAnchor()));
+  }
+});
 function openVehiclePopup(marker){
   if(marker._busPopup?.isOpen())return;
-  const popup=L.popup({groundAnchor:true}).setLatLng(marker.getLatLng()).setContent(busPopupContent(marker._bus));
+  const popup=new VehiclePopup({groundAnchor:true}).setLatLng(marker.getLatLng()).setContent(busPopupContent(marker._bus));
   marker._busPopup=popup;
   const follow=e=>popup.setLatLng(e.latlng);
   const close=()=>popup.remove();
@@ -2795,6 +2808,7 @@ const VehicleMarker=L.Marker.extend({
     if(!this._playback)return;
     this._playback.cancel();
     this._playback=null;
+    this._track=null;
     // 交还给 Leaflet 前同步最新逻辑车位，手势从屏幕上正在显示的位置开始。
     this.update();
   },
@@ -2814,11 +2828,18 @@ const VehicleMarker=L.Marker.extend({
   },
   // 固定视角时，预采样下一次刷新前的道路位置，由浏览器合成动画。
   playTrack(bus,start){
-    this.stopPlayback();
     const el=this.getElement();
-    if(!el?.animate || (!bus.sample && !bus.tripStops) || map.getContainer().classList.contains('atlas-gesture'))return;
+    if(!el?.animate || (!bus.sample && !bus.tripStops) || map.getContainer().classList.contains('atlas-gesture')){
+      this.stopPlayback();return;
+    }
+    const track=this._track;
+    if(track && track.end-start>BUS_TICK_MS && start>=track.start && bus.stamp===track.bus.stamp){
+      const expected=vehiclePosition(track.bus,(start-track.start)/1000);
+      if(expected && Math.hypot((expected.lon-bus.lon)*MLON,(expected.lat-bus.lat)*MLAT)<.05)return;
+    }
+    this.stopPlayback();
     const frames=[];
-    const origin=map.getPixelOrigin(),step=100,duration=BUS_TICK_MS+500;
+    const origin=map.getPixelOrigin(),step=100,duration=5*BUS_TICK_MS;
     for(let ms=0;ms<=duration;ms+=step){
       const pos=vehiclePosition(bus,ms/1000);
       if(!pos)break;
@@ -2828,6 +2849,7 @@ const VehicleMarker=L.Marker.extend({
     if(frames.length<2 || frames.every(f=>f.transform===frames[0].transform))return;
     const playback=el.animate(frames,{duration:(frames.length-1)*step,easing:'linear',fill:'forwards'});
     this._playback=playback;
+    this._track={bus,start,end:start+(frames.length-1)*step};
     playback.startTime=start;
     playback.onfinish=()=>{if(this._playback===playback)this.stopPlayback();};
   },

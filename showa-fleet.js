@@ -112,8 +112,8 @@ function showaFleet(feed) {
     const b=a && roadFix(points,cum,fix,a.d,a.d+span*30);
     if(!b || b.d<=a.d)return held;
     // 播放至已收到的定位，到达后等待下一次报告，不外推。
-    return {fix,until:epoch+Math.min(span,30),at(time){
-      const k=Math.max(0,Math.min(1,(time-epoch)/Math.min(span,30)));
+    return {fix,until:epoch+span,at(time){
+      const k=Math.max(0,Math.min(1,(time-epoch)/span));
       if(k===1)return fix;
       const d=a.d+(b.d-a.d)*k;
       const [lon,lat]=pointAt(points,cum,d);

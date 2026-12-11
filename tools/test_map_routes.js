@@ -397,7 +397,7 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   const map={getContainer:()=>({classList:{contains:()=>gesture}}),getPixelOrigin:()=>({}),
     project:([lat,lon])=>({subtract:()=>({x:lon,y:lat})})};
   const marker=vm.runInNewContext(html.slice(html.indexOf('function vehiclePosition('),
-    html.indexOf('let busFrameId='))+'\nVehicleMarker', {L:{Marker:{extend:spec=>spec}},map,BUS_TICK_MS:1000});
+    html.indexOf('let busFrameId='))+'\nVehicleMarker', {L:{Marker:{extend:spec=>spec}},map,BUS_TICK_MS:1000,MLON:92732,MLAT:111320});
   marker.getElement=()=>({animate(keys){frames=keys;return animation;}});
   const at=t=>({lon:Math.min(5,t*10),lat:Math.min(5,Math.max(0,(t-.5)*10))});
   marker.playTrack({sample:at},20);
@@ -405,6 +405,9 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(frames[5].transform,'translate3d(5px,0px,0)');
   assert.equal(frames[10].transform,frames[15].transform);
   const end=frames[10].transform;
+  marker.playTrack({sample:t=>at(t+0.25),...at(0.25)},270);
+  assert.equal(marker._playback,animation);
+  assert.equal(cancelled,0);
   let positionWrites=0;
   Object.assign(marker,{_map:map,_icon:{},_latlng:[2,5],options:{zIndexOffset:500},
     _setPos(){positionWrites++;},_resetZIndex(){}});
@@ -413,13 +416,29 @@ test('固定视角预采样转弯和停站，刷新时接上相同位置，手�
   assert.equal(marker._icon._leaflet_pos.x,5);
   assert.equal(marker._zIndex,502);
   assert.equal(positionWrites,0);
-  marker.playTrack({sample:t=>at(1+t)},1020);
+  marker.playTrack({sample:t=>at(1+t),...at(1),stamp:100},1020);
   assert.equal(marker._playback,null);
   assert.equal(end,'translate3d(5px,5px,0)');
   assert.equal(positionWrites,1);
   gesture=true;marker.playTrack({sample:at},1050);
   assert.equal(marker._playback,null);
   assert.equal(cancelled,1);
+});
+
+test('随车弹窗与车标共用连续投影，并保留弹窗尖角偏移',()=>{
+  const placed=[];
+  const popup=vm.runInNewContext(html.slice(html.indexOf('const VehiclePopup='),html.indexOf('function openVehiclePopup('))+'\nVehiclePopup',{
+    L:{Popup:{extend:spec=>spec},point:p=>p,DomUtil:{setPosition:(_,p)=>placed.push(p)}}
+  });
+  Object.assign(popup,{_map:{project:ll=>({subtract:origin=>({add:anchor=>({
+    x:ll.lng-origin.x+anchor.x,y:ll.lat-origin.y+anchor.y})})}),getPixelOrigin:()=>({x:10,y:20})},
+    _container:{style:{}},_containerWidth:101,options:{offset:{x:0,y:7}},_getAnchor:()=>({x:2,y:3})});
+  for(const lng of [15.1,15.2]){
+    popup._latlng={lat:26.5,lng};popup._updatePosition();
+  }
+  assert.ok(Math.abs(placed[1].x-placed[0].x-.1)<1e-9);
+  assert.equal(placed[0].y,9.5);
+  assert.deepEqual(popup._container.style,{left:'-51px',bottom:'-7px'});
 });
 
 test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保持位置',()=>{
@@ -443,6 +462,21 @@ test('GPS 两次定位间沿弯道播放，重复刷新不倒退，到达后保�
   assert.equal(bus.sample(30).lat,b.lat);
   assert.equal(at(b,1061).sample,undefined);
   assert.equal(at(report(130.02,33.02,1064),1064).sample,undefined);
+});
+
+test('GPS 报告间隔 60 秒时，后半程继续沿道路播放，抵达后原地等待',()=>{
+  const feed={patterns:[[0,[0,1]]],shapes:[[[130,33],[130.002,33]]],
+    trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
+  const model=fleetContext.showaFleet(feed);
+  const fix=(lon,stamp)=>({tripId:'X',date:'20261203',lon,lat:33,stamp});
+  model.combine([],[fix(130,1000)],workday,1000);
+  const latest=fix(130.002,1060);
+  const vehicle=model.combine([],[latest],workday,1060)[0];
+  assert.ok(vehicle.sample(45).lon>vehicle.sample(30).lon);
+  assert.ok(vehicle.sample(45).lon<latest.lon);
+  assert.equal(model.combine([],[],workday,1105)[0].lon,vehicle.sample(45).lon);
+  assert.equal(vehicle.sample(60).lon,latest.lon);
+  assert.equal(model.combine([],[],workday,1121)[0].sample,undefined);
 });
 
 test('昭和 GPS 匹配真实班次，坐标只覆盖一次，过期或无关定位退回计划位置',()=>{
