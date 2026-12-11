@@ -240,6 +240,20 @@ function wallFace(a,b,ga,gb,h,contacts) {
   if(contacts)for(const [x,y,f] of contacts)edge.push(bottom(x,y,a[1]+(b[1]-a[1])*f-h));
   return [...edge,[b[0],Math.max(b[1]-h,gb[1])],[b[0],b[1]-h],[a[0],a[1]-h]];
 }
+// 同一次投影下，鼠标与楼名遮挡检测共用立面多边形。凹口和地形接触点保留原形状。
+function hitsFacade(p,part,height,sign){
+  if(!part.hitFaces){
+    const faces=[],ring=part.ring;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[j],b=ring[i];
+      if((b[0]-a[0])*sign<=0)continue;
+      const points=wallFace(a,b,part.ground[j],part.ground[i],height,part.contacts?.[i]);
+      faces.push({points,bounds:L.bounds(points)});
+    }
+    part.hitFaces=faces;
+  }
+  return part.hitFaces.some(face=>face.bounds.contains(p) && contains(p,face.points));
+}
 function building(ctx,item,fast,catColor,texture,pitch) {
   const b=item.b, ring=item.ring, h=item.h;
   const isLibrary=b.i==='770575330';
@@ -784,16 +798,10 @@ function attach(layer,meta) {
     const surface=t.h;
     const roof=L.point(p.x,p.y+surface);
     if(contains(roof,t.ring) && !t.holes.some(h=>contains(roof,h.ring))) return true;
-    for(let i=0,j=t.ring.length-1;i<t.ring.length;j=i++){
-      const a=t.ring[j],b=t.ring[i];
-      if((b[0]-a[0])*t.sign>0 && contains(p,wallFace(a,b,t.ground[j],t.ground[i],surface,t.contacts?.[i]))) return true;
-    }
+    if(hitsFacade(p,t,surface,t.sign))return true;
     for(const hole of t.holes){
       if(!contains(roof,hole.ring))continue;
-      for(let i=0,j=hole.ring.length-1;i<hole.ring.length;j=i++){
-        const a=hole.ring[j],b=hole.ring[i];
-        if((b[0]-a[0])*hole.wallSign>0 && contains(p,wallFace(a,b,hole.ground[j],hole.ground[i],surface,hole.contacts?.[i])))return true;
-      }
+      if(hitsFacade(p,hole,surface,hole.wallSign))return true;
     }
     return false;
   };

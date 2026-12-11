@@ -14,6 +14,35 @@ for(const [start,end] of [['function wallPaintOrder','function wallFace'],['func
   vm.runInContext(source.slice(first,last),context);
 }
 
+test('屋顶标签复用同一投影的遮挡检测，并随裁切、前楼和相邻文字更新',()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const point=(x,y)=>({x,y,equals(p){return x===p.x && y===p.y;}});
+  const bounds=([x,y],[u,v])=>({min:point(x,y),max:point(u,v),intersects(b){
+    return x<=b.max.x && u>=b.min.x && y<=b.max.y && v>=b.min.y;
+  }});
+  const ctx=vm.createContext({L:{point,bounds},CampusAtlas:{contains:()=>true}});
+  vm.runInContext(html.slice(html.indexOf('const roofLayouts='),html.indexOf('function placeBuildingLabels()')),ctx);
+  const layer={atlasItem:{box:{x0:0,x1:80,y0:10,y1:40},h:10,holes:[]}};
+  const extent=bounds([-20,-20],[100,60]),p=point(40,15);
+  let samples=0;
+  const front={_pxBounds:extent,atlasItem:{jointMask:null},_containsPoint(){
+    samples++;return !this.atlasItem.jointMask;
+  }};
+  const anchor=(layers,occupied=[])=>ctx.visibleRoofAnchor(layer,layers,20,occupied,p);
+  assert.equal(anchor([front]),null);
+  const first=samples;
+  assert.ok(first>0);
+  assert.equal(anchor([front]),null);
+  assert.equal(samples,first);
+  assert.equal(anchor([]).p,p);
+  front.atlasItem.jointMask={};
+  assert.equal(anchor([front]).p,p);
+  assert.ok(samples>first);
+  assert.equal(anchor([front],[extent]),null);
+  front.atlasItem={jointMask:null};
+  assert.equal(anchor([front]),null);
+});
+
 test('西2至4号馆的凹形外墙每旋转五度都从后向前绘制',()=>{
   let overlaps=0;
   for(const id of [10019151271,167423390,10019151272]){

@@ -3527,6 +3527,20 @@ function wallFace(a,b,ga,gb,h,contacts) {
   if(contacts)for(const [x,y,f] of contacts)edge.push(bottom(x,y,a[1]+(b[1]-a[1])*f-h));
   return [...edge,[b[0],Math.max(b[1]-h,gb[1])],[b[0],b[1]-h],[a[0],a[1]-h]];
 }
+// 同一次投影下，鼠标与楼名遮挡检测共用立面多边形。凹口和地形接触点保留原形状。
+function hitsFacade(p,part,height,sign){
+  if(!part.hitFaces){
+    const faces=[],ring=part.ring;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[j],b=ring[i];
+      if((b[0]-a[0])*sign<=0)continue;
+      const points=wallFace(a,b,part.ground[j],part.ground[i],height,part.contacts?.[i]);
+      faces.push({points,bounds:L.bounds(points)});
+    }
+    part.hitFaces=faces;
+  }
+  return part.hitFaces.some(face=>face.bounds.contains(p) && contains(p,face.points));
+}
 function building(ctx,item,fast,catColor,texture,pitch) {
   const b=item.b, ring=item.ring, h=item.h;
   const isLibrary=b.i==='770575330';
@@ -4071,16 +4085,10 @@ function attach(layer,meta) {
     const surface=t.h;
     const roof=L.point(p.x,p.y+surface);
     if(contains(roof,t.ring) && !t.holes.some(h=>contains(roof,h.ring))) return true;
-    for(let i=0,j=t.ring.length-1;i<t.ring.length;j=i++){
-      const a=t.ring[j],b=t.ring[i];
-      if((b[0]-a[0])*t.sign>0 && contains(p,wallFace(a,b,t.ground[j],t.ground[i],surface,t.contacts?.[i]))) return true;
-    }
+    if(hitsFacade(p,t,surface,t.sign))return true;
     for(const hole of t.holes){
       if(!contains(roof,hole.ring))continue;
-      for(let i=0,j=hole.ring.length-1;i<hole.ring.length;j=i++){
-        const a=hole.ring[j],b=hole.ring[i];
-        if((b[0]-a[0])*hole.wallSign>0 && contains(p,wallFace(a,b,hole.ground[j],hole.ground[i],surface,hole.contacts?.[i])))return true;
-      }
+      if(hitsFacade(p,hole,surface,hole.wallSign))return true;
     }
     return false;
   };
@@ -6002,35 +6010,54 @@ function updateLabels() {
   // 等画布完成投影与排序，再用同一绘制顺序判断文字能否看见。
   labelFrame=requestAnimationFrame(()=>{labelFrame=requestAnimationFrame(placeBuildingLabels);});
 }
-function visibleRoofAnchor(layer,front,width,used,preferred) {
-  const t=layer.atlasItem;
-  const box=t.box,top=box.y0-t.h,bottom=box.y1-t.h;
-  const reach=L.bounds([box.x0-width/2,top-8],[box.x1+width/2,bottom+8]);
-  const occluders=front.filter(l=>l._pxBounds.intersects(reach));
+const roofLayouts=new WeakMap();
+function labelBlockedBy(layer,rect,p){
+  for(let x=rect.min.x;x<=rect.max.x;x+=4){
+    if(layer._containsPoint(L.point(x,p.y)) || layer._containsPoint(L.point(x,p.y-5)) ||
+      layer._containsPoint(L.point(x,p.y+5)))return true;
+  }
+  return false;
+}
+function visibleRoofAnchor(layer,front,width,used,preferred){
+  const t=layer.atlasItem,box=t.box;
+  let layout=roofLayouts.get(t);
+  if(!layout || layout.width!==width || !layout.preferred.equals(preferred)){
+    const top=box.y0-t.h,bottom=box.y1-t.h;
+    const reach=L.bounds([box.x0-width/2,top-8],[box.x1+width/2,bottom+8]);
+    const candidates=[{p:preferred}];
+    for(const v of [.5,.32,.68,.18,.82])for(const u of [.5,.33,.67,.17,.83])
+      candidates.push({p:L.point(box.x0+(box.x1-box.x0)*u,top+(bottom-top)*v)});
+    layout={width,preferred,reach,candidates};
+    roofLayouts.set(t,layout);
+  }
+  const occluders=front.filter(l=>l._pxBounds.intersects(layout.reach));
   const onRoof=p=>{
     const q=L.point(p.x,p.y+t.h);
     return CampusAtlas.contains(q,t.ring) && !t.holes.some(hole=>CampusAtlas.contains(q,hole.ring))
       && (!t.model || t.detail.hit(t.model,p));
   };
-  const candidates=[preferred];
-  for(const v of [.5,.32,.68,.18,.82])for(const u of [.5,.33,.67,.17,.83])
-    candidates.push(L.point(box.x0+(box.x1-box.x0)*u,top+(bottom-top)*v));
   let fallback=null;
-  for(const p of candidates){
-    if(!onRoof(p))continue;
-    const rect=L.bounds([p.x-width/2-2,p.y-7],[p.x+width/2+2,p.y+7]);
-    if(used.some(b=>b.intersects(rect)))continue;
-    const near=occluders.filter(l=>l._pxBounds.intersects(rect));
+  for(const candidate of layout.candidates){
+    const p=candidate.p;
+    if(candidate.rect===undefined)candidate.rect=onRoof(p)?L.bounds([p.x-width/2-2,p.y-7],[p.x+width/2+2,p.y+7]):null;
+    const rect=candidate.rect;
+    if(!rect || used.some(b=>b.intersects(rect)))continue;
+    // 前景顺序和其他文字每次重新核对。只复用同一对投影几何的逐点遮挡检测。
     let blocked=false;
-    for(const l of near){
-      for(let x=rect.min.x;x<=rect.max.x && !blocked;x+=4){
-        for(const y of [p.y,p.y-5,p.y+5])if(l._containsPoint(L.point(x,y))){blocked=true;break;}
+    for(const l of occluders){
+      if(!l._pxBounds.intersects(rect))continue;
+      const item=l.atlasItem,cache=candidate.cover??=new WeakMap();
+      let hit=cache.get(item);
+      if(!hit || hit.mask!==item.jointMask){
+        hit={mask:item.jointMask,blocked:labelBlockedBy(l,rect,p)};
+        cache.set(item,hit);
       }
-      if(blocked)break;
+      if(hit.blocked){blocked=true;break;}
     }
     if(blocked)continue;
-    if(onRoof(L.point(rect.min.x,p.y)) && onRoof(L.point(rect.max.x,p.y)))return {p,rect};
-    fallback??={p,rect};
+    if(candidate.fits===undefined)candidate.fits=onRoof(L.point(rect.min.x,p.y)) && onRoof(L.point(rect.max.x,p.y));
+    if(candidate.fits)return candidate;
+    fallback??=candidate;
   }
   return fallback;
 }
