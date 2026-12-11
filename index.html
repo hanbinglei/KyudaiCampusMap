@@ -581,6 +581,7 @@ const I18N = {
     facultyShared: '研究室公共联系点（共用）',
     facultyUnverified: '伊都办公室尚待核实', facultyProfile: '校方档案',
     vending: "自动售货机",
+    directoryStatus: ["正在载入","暂时无法载入","教师联系地点","地点待核实的教师"],
     browseInstead: "没有可靠匹配。你也可以查看这些地点",
     holidaysThrough: "节假日数据截至",
     loading: "正在载入校园地图", language: "语言", emptySearch: "未找到匹配的地点，请试试房号或楼名。",
@@ -626,6 +627,7 @@ const I18N = {
     facultyShared: '研究室の共用受付窓口',
     facultyUnverified: '伊都キャンパスの研究室所在地は未確認です', facultyProfile: '大学の教員プロフィール',
     vending: "自動販売機",
+    directoryStatus: ["読み込み中","読み込めませんでした","教員の連絡先","所在地未確認の教員"],
     browseInstead: "一致する場所が見つかりません。こちらの場所も確認できます",
     holidaysThrough: "祝日データの最終日",
     loading: "キャンパスマップを読み込み中", language: "言語", emptySearch: "該当する場所がありません。部屋番号または建物名で検索してください。",
@@ -671,6 +673,7 @@ const I18N = {
     facultyShared: 'Shared lab contact point',
     facultyUnverified: 'Office location on Ito Campus unverified', facultyProfile: 'University profile',
     vending: "Vending machine",
+    directoryStatus: ["Loading","Could not load","Faculty contact locations","Faculty with unverified locations"],
     browseInstead: "No reliable match. Browse these places",
     holidaysThrough: "Holiday data through",
     loading: "Loading campus map", language: "Language", emptySearch: "No matching place. Try a room number or building name.",
@@ -716,6 +719,7 @@ const I18N = {
     facultyShared: '연구실 공동 연락 창구',
     facultyUnverified: '이토 캠퍼스 연구실 위치 미확인', facultyProfile: '대학 교원 프로필',
     vending: "자동판매기",
+    directoryStatus: ["불러오는 중","불러올 수 없음","교원 연락처","위치 미확인 교원"],
     browseInstead: "일치하는 장소가 없습니다. 다음 장소를 확인해 보세요",
     holidaysThrough: "공휴일 데이터 종료일",
     loading: "캠퍼스 지도 불러오는 중", language: "언어", emptySearch: "일치하는 장소가 없습니다. 호실이나 건물명을 입력하세요.",
@@ -761,6 +765,7 @@ const I18N = {
     facultyShared: 'प्रयोगशाला का साझा संपर्क स्थल',
     facultyUnverified: 'इतो परिसर में कार्यालय के स्थान की पुष्टि नहीं हुई है', facultyProfile: 'विश्वविद्यालय प्रोफ़ाइल',
     vending: "वेंडिंग मशीन",
+    directoryStatus: ["लोड हो रहा है","लोड नहीं हो सका","शिक्षकों के संपर्क स्थान","अपुष्ट स्थान वाले शिक्षक"],
     browseInstead: "कोई विश्वसनीय मिलान नहीं मिला। ये स्थान देखें",
     holidaysThrough: "अवकाश डेटा इस तारीख तक",
     loading: "परिसर का नक्शा लोड हो रहा है", language: "भाषा", emptySearch: "कोई स्थान नहीं मिला। कमरा संख्या या भवन का नाम आज़माएँ।",
@@ -806,6 +811,7 @@ const I18N = {
     facultyShared: 'Punto de contacto compartido del laboratorio',
     facultyUnverified: 'Ubicación del despacho en el campus de Ito sin verificar', facultyProfile: 'Perfil de la universidad',
     vending: "Máquina expendedora",
+    directoryStatus: ["Cargando","No se pudo cargar","Ubicaciones de contacto del profesorado","Docentes con ubicación sin verificar"],
     browseInstead: "Sin coincidencias fiables. Explora estos lugares",
     holidaysThrough: "Festivos registrados hasta",
     loading: "Cargando el mapa del campus", language: "Idioma", emptySearch: "Sin resultados. Prueba con el número de aula o el edificio.",
@@ -851,6 +857,7 @@ const I18N = {
     facultyShared: 'Point de contact commun du laboratoire',
     facultyUnverified: 'Emplacement du bureau sur le campus d’Ito à confirmer', facultyProfile: 'Profil universitaire',
     vending: "Distributeur automatique",
+    directoryStatus: ["Chargement en cours","Chargement impossible","Coordonnées des enseignants","Enseignants dont le lieu reste à confirmer"],
     browseInstead: "Aucun résultat fiable. Découvrez ces lieux",
     holidaysThrough: "Jours fériés connus jusqu’au",
     loading: "Chargement de la carte du campus", language: "Langue", emptySearch: "Aucun résultat. Essayez un numéro de salle ou un bâtiment.",
@@ -1125,35 +1132,11 @@ Promise.all([
 
   // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
   startWalkingNetwork(basemap);
-  const refreshSearch=()=>{
-    if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
-  };
-  const roomsReady=loadData('classrooms').catch(()=>[]).then(rooms=>{
-    classrooms=rooms;
-    placeIndexDirty=true;
-    refreshSearch();
-    const popup=map._popup, count=popup?.getElement()?.querySelector('[data-room-count]');
-    if(count){fillRoomCount(count);popup.update();}
-  });
-  const officesReady=loadData('offices').catch(()=>({})).then(directory=>{
-    offices=directory?.offices || [];
-    elsewhere=directory?.elsewhere || [];
-    placeIndexDirty=true;
-    refreshSearch();
-  });
+  const directoriesReady=loadSearchDirectories();
   loadData('classroom-plans').catch(()=>({})).then(plans=>{
     classroomPlans=plans;
     const popup=map._popup;
     if(popup?.getElement()?.classList.contains('classroom-popup'))popup.update();
-  });
-  const facultyReady=Promise.all([
-    loadData('faculty-offices').catch(()=>[]),
-    loadData('faculty-unlocated').catch(()=>[])
-  ]).then(([located,unlocated])=>{
-    facultyOffices=Array.isArray(located)?located:[];
-    facultyUnlocated=Array.isArray(unlocated)?unlocated:[];
-    indexFaculty();
-    refreshSearch();
   });
   loadBusData();
 
@@ -1206,7 +1189,8 @@ Promise.all([
       const qEl = term && document.getElementById('q');
       if (qEl) {
         qEl.value = term; qEl.dispatchEvent(new Event('input'));
-        if(fp && !qp)Promise.all([roomsReady,officesReady,facultyReady]).then(()=>{
+        if(fp && !qp)directoriesReady.then(()=>{
+          if(searchDirectories.some(d=>d.state!=='ready'))return;
           if(qEl.value!==term || resultsDiv.style.display!=='block')return;
           const hits=searchAll(term);
           const exact=hits.filter(r=>r.exact && r.kind!=='category');
@@ -4236,7 +4220,7 @@ function words(s) { return s ? s.split('|') : []; }
 function names(o) { return [o.name_zh,o.name_ja,o.name_en,o.name]; }
 
 // 教师名单单独索引：同姓候选全部显示，不受普通地点的相似度和 30 条上限影响。
-let facultyIndex = [];
+let facultyIndex = [], facultyIndexDirty=false;
 const unlocatedByFullName = new Map();
 
 // 只对姓名的检索键折叠字形，展示保留校方原文。同键的不同教师仍分别保留。
@@ -4265,6 +4249,7 @@ function facultyFullNames(person) {
 }
 
 function indexFaculty() {
+  facultyIndexDirty=false;
   const byId = new Map(buildings.map(b => [String(b.properties.id), b]));
   facultyIndex = [];
   for (const person of facultyOffices) {
@@ -4286,6 +4271,7 @@ function indexFaculty() {
 
 /** 称谓只用于解析人名。楼名和事务窗口仍用原查询检索。 */
 function findFaculty(query) {
+  if(facultyIndexDirty)indexFaculty();
   const bare = query
     .replace(/^(?:(?:associate\s+|assistant\s+)?prof(?:essor|esseure?|esora?)?|dr[a]?|doctor|docteur)(?:\.\s*|\s+)/iu, '')
     .replace(/^(?:प्रोफेसर|प्रो\.|डॉ\.)\s*/u, '')
@@ -4430,6 +4416,66 @@ function searchAll(input) {
 }
 
 const resultsDiv = $('results');
+const searchDirectories=[
+  {label:()=>T('classroom'),read:signal=>loadData('classrooms',{signal}),apply(data){
+    if(!Array.isArray(data))throw Error('Invalid classrooms');
+    classrooms=data;placeIndexDirty=true;
+    const popup=map._popup,count=popup?.getElement()?.querySelector('[data-room-count]');
+    if(count){fillRoomCount(count);popup.update();}
+  }},
+  {label:()=>T('office'),read:signal=>loadData('offices',{signal}),apply(data){
+    if(!Array.isArray(data?.offices) || !Array.isArray(data.elsewhere))throw Error('Invalid offices');
+    offices=data.offices;elsewhere=data.elsewhere;placeIndexDirty=true;
+  }},
+  {label:()=>T('directoryStatus')[2],read:signal=>loadData('faculty-offices',{signal}),apply(data){
+    if(!Array.isArray(data))throw Error('Invalid faculty offices');
+    facultyOffices=data;facultyIndexDirty=true;
+  }},
+  {label:()=>T('directoryStatus')[3],read:signal=>loadData('faculty-unlocated',{signal}),apply(data){
+    if(!Array.isArray(data))throw Error('Invalid faculty directory');
+    facultyUnlocated=data;facultyIndexDirty=true;
+  }}
+];
+let directoryRefreshFrame=0;
+function refreshDirectoryResults(){
+  if(directoryRefreshFrame || !$('q').value || resultsDiv.style.display!=='block')return;
+  directoryRefreshFrame=requestAnimationFrame(()=>{
+    directoryRefreshFrame=0;
+    if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
+  });
+}
+function loadSearchDirectories(){
+  return Promise.all(searchDirectories.filter(d=>!d.state || d.state==='failed').map(async d=>{
+    d.state='loading';refreshDirectoryResults();
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+      d.apply(await d.read(controller.signal));
+      d.state='ready';
+    }catch(error){
+      d.state='failed';console.warn('[map] directory',d.label(),error);
+    }finally{
+      clearTimeout(timeout);refreshDirectoryResults();
+    }
+  }));
+}
+function showDirectoryStatus(){
+  if(!searchDirectories.some(d=>d.state==='failed' || d.state==='loading'))return;
+  const [loading,missing]=T('directoryStatus');
+  const status=document.createDocumentFragment();
+  for(const [state,message] of [['failed',missing],['loading',loading]]){
+    const group=searchDirectories.filter(d=>d.state===state);
+    if(!group.length)continue;
+    const row=document.createElement('div');row.className='result-header';
+    row.textContent=message+' · '+group.map(d=>d.label()).join(' / ');
+    if(state==='failed'){
+      const retry=document.createElement('button');retry.type='button';retry.textContent=T('retryRoute');
+      retry.onclick=()=>{retry.disabled=true;loadSearchDirectories();};
+      row.append(' ',retry);
+    }
+    status.append(row);
+  }
+  resultsDiv.prepend(status);
+}
 function searchCampusMap(query){
   if(!rankedPlaces)return false;
   if(studyView)leaveHE10();
@@ -4446,13 +4492,18 @@ $('q').addEventListener('input', () => {
     const key = hits[0].obj;
     if (activeCat !== key) setCategory(key);
     showCatResults(key);
+    showDirectoryStatus();
     return;
   }
   if (activeCat) clearCategory();
-  const suggest = hits.length === 0;
+  const incomplete=searchDirectories.some(d=>d.state==='loading' || d.state==='failed');
+  const suggest = hits.length === 0 && !incomplete;
   const rs = suggest ? suggestedPlaces : hits;
   resultsDiv.style.display = 'block';
-  if (!rs.length) { resultsDiv.textContent = T(rankedPlaces ? 'emptySearch' : 'loading'); return; }
+  if (!rs.length) {
+    resultsDiv.textContent=incomplete?'':T(rankedPlaces ? 'emptySearch' : 'loading');
+    showDirectoryStatus();return;
+  }
   const header = suggest ? 'browseInstead' : rs.filter(r=>r.kind==='faculty' || r.kind==='unlocated').length > 1 ? 'facultyPick' : '';
   resultsDiv.innerHTML = (header ? '<div class="result-header">' + T(header) + '</div>' : '') + rs.map((r, i) => {
     // 模糊兜底的结果必须标出来，否则用户会以为这是精确答案然后照着跑一趟
@@ -4506,6 +4557,7 @@ $('q').addEventListener('input', () => {
     return `<div class="result-item" data-i="${i}">
       <div class="r-name">${(POI_ICON[r.obj.type] || '📌')} ${poiName(r.obj)}${fz}</div></div>`;
   }).join('');
+  showDirectoryStatus();
   resultsDiv.querySelectorAll('[data-i]').forEach(el => {
     el.addEventListener('click', () => gotoResult(rs[+el.dataset.i]));
   });

@@ -267,3 +267,29 @@ test('正式未定位全校名录的全名索引保留每条校方档案',()=>{
     ctx.facultyUnlocated=unlocatedFixtures; ctx.indexFaculty();
   }
 });
+
+test('搜索目录重试仅请求失败项，进行中的请求可独立完成',async()=>{
+  const calls=[],responses=new Map();
+  const app=vm.createContext({AbortController,setTimeout,clearTimeout,console:{warn(){}},
+    T:()=>['','','faculty','unlocated'],refreshDirectoryResults(){},map:{},loadData(name){
+      calls.push(name);
+      return new Promise((resolve,reject)=>responses.set(name,{resolve,reject}));
+    }});
+  vm.runInContext('let classrooms=[],offices=[],elsewhere=[],facultyOffices=[],facultyUnlocated=[],facultyIndexDirty=false,placeIndexDirty=false;'+
+    section('const searchDirectories=', 'let directoryRefreshFrame=')+
+    section('function loadSearchDirectories()', 'function showDirectoryStatus()'),app);
+  const first=app.loadSearchDirectories();
+  responses.get('classrooms').reject(Error('offline'));
+  responses.get('offices').resolve({offices:[{id:'ok'}],elsewhere:[]});
+  responses.get('faculty-offices').resolve([{id:'known'}]);
+  await new Promise(resolve=>setImmediate(resolve));
+  const retry=app.loadSearchDirectories();
+  await app.loadSearchDirectories();
+  assert.deepEqual(calls,['classrooms','offices','faculty-offices','faculty-unlocated','classrooms']);
+  responses.get('classrooms').resolve([{code:'2304'}]);await retry;
+  assert.equal(vm.runInContext('classrooms[0].code',app),'2304');
+  assert.equal(vm.runInContext('offices[0].id',app),'ok');
+  assert.equal(vm.runInContext("searchDirectories[3].state",app),'loading');
+  responses.get('faculty-unlocated').resolve([]);await first;
+  assert.equal(vm.runInContext("searchDirectories.every(d=>d.state==='ready')",app),true);
+});
