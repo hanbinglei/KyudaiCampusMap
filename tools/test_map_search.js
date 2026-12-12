@@ -47,6 +47,17 @@ vm.runInContext([
   "let lang='zh'; const T=k=>I18N[lang][k]; buildPlaceSearch();"
 ].join('\n'),ctx);
 
+test('教室卡片为楼顶留空间，旋转后不越过顶部栏，紧凑屏不产生负偏移',()=>{
+  const lift=vm.runInNewContext(section('function roomLift(', 'const RoomPopup=')+';roomLift');
+  assert.equal(lift(86.7,400),86);
+  assert.equal(lift(270,480),140);
+  assert.equal(lift(125,82),41);
+  assert.equal(lift(125,400,24),24);
+  assert.equal(lift(125,400,-8),0);
+  assert.equal(lift(-25,240),0);
+  assert.equal(lift(92,-4),0);
+});
+
 const cases = [
   ['2304','room','2304'], ['２３Ｏ４','room','2304'], ['西二３０５教室','room','305'], ['salle 2304','room','2304'],
   ['कक्षा 2304','room','2304'], ['강의실2304','room','2304'], ['A101','room','A-101'],

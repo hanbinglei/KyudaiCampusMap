@@ -93,6 +93,8 @@
   }
   #chips button.active { background: #8b1f41; color: #fff; }
 
+  .classroom-popup summary { cursor:pointer; padding-right:12px; }
+  .classroom-popup summary::marker { color:#00685f; }
   .room-plan { margin: 6px 0; padding: 5px 7px; background: #f6f5f1; border-radius: 5px; }
   .room-plan svg { display: block; width: 100%; }
   .room-axis { display: flex; justify-content: space-between; color: #555; }
@@ -4429,7 +4431,7 @@ const Renderer=L.Canvas.extend({
     }
     for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
-      const preview={_map:map,options:layer.options,gesturePreview:k};
+      const preview={_map:map,options:layer.options,gesturePreview:k,roomHost:layer===this._roomLayer};
       layer.projectBuilding.call(preview);
       if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
     }
@@ -4441,9 +4443,17 @@ const Renderer=L.Canvas.extend({
     const regions=[{left:min.x,top:min.y,right:max.x,bottom:max.y}];
     for(const {layer} of draw){
       const clipped=layer._pxBounds && !visible.contains(layer._pxBounds);
-      this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true,clipped?regions:null);
+      if(layer.roomHost && !camera.study)this._drawTinted(ctx,layer,visible,true,true);
+      else this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true,clipped?regions:null);
     }
     ctx.restore();
+  },
+  setRoomLayer(layer) {
+    if(layer===this._roomLayer)return;
+    for(const item of [this._roomLayer,layer]){
+      if(item?._map && item._pxBounds)this._requestRedraw(item);
+    }
+    this._roomLayer=layer;
   },
   setHoverGroup(group) {
     if(this._hoverGroup===group)return;
@@ -4454,9 +4464,10 @@ const Renderer=L.Canvas.extend({
   },
   _fillStroke(ctx,layer) {
     L.Canvas.prototype._fillStroke.call(this,ctx,layer);
-    if(!camera.active && this._hoverGroup?.includes(layer)){
-      ctx.save();ctx.fillStyle='rgba(255,178,58,.5)';ctx.fill('evenodd');
-      ctx.strokeStyle='#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    const room=layer===this._roomLayer;
+    if(!camera.active && (room || this._hoverGroup?.includes(layer))){
+      ctx.save();ctx.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.5)';ctx.fill('evenodd');
+      ctx.strokeStyle=room?'#00685f':'#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
     }
   },
   _draw() {
@@ -4541,25 +4552,30 @@ const Renderer=L.Canvas.extend({
     if(!camera.active && layer.atlasBuilding?.bridge)return;
     if(!camera.active||!t) return L.Canvas.prototype._updatePoly.call(this,layer,closed);
     if(!this._drawing || !this._bounds.intersects(layer._pxBounds)) return;
-    if(!camera.study && this._hoverGroup?.includes(layer)){
-      // 只给本栋绘制出来的像素着色，透明中庭、挑檐空隙及后续前景的遮挡都保留。
-      const bb=layer._pxBounds,view=this._bounds;
-      const x=Math.max(view.min.x,Math.floor(bb.min.x)-2),y=Math.max(view.min.y,Math.floor(bb.min.y)-2);
-      const w=Math.min(view.max.x,Math.ceil(bb.max.x)+2)-x,h=Math.min(view.max.y,Math.ceil(bb.max.y)+2)-y;
-      if(w<=0 || h<=0)return;
-      const scale=this._ctx.getTransform().a,canvas=this._tintCanvas??=document.createElement('canvas');
-      const pw=Math.ceil(w*scale),ph=Math.ceil(h*scale);
-      if(canvas.width!==pw)canvas.width=pw;
-      if(canvas.height!==ph)canvas.height=ph;
-      const buf=canvas.getContext('2d');
-      buf.setTransform(scale,0,0,scale,-x*scale,-y*scale);buf.clearRect(x,y,w,h);
-      this._drawBuilding(buf,t,layer.options.color);
-      buf.save();buf.globalCompositeOperation='source-atop';buf.fillStyle='rgba(255,178,58,.46)';
-      buf.fillRect(x,y,w,h);buf.restore();
-      this._ctx.drawImage(canvas,x,y,pw/scale,ph/scale);
-      return;
+    const room=layer===this._roomLayer;
+    if(!camera.study && (room || this._hoverGroup?.includes(layer))){
+      return this._drawTinted(this._ctx,layer,this._bounds,room,false);
     }
     this._drawBuilding(this._ctx,t,layer.options.color);
+  },
+  _drawTinted(ctx,layer,view,room,preview) {
+    // 只给本栋绘制出来的像素着色，透明中庭、挑檐空隙及后续前景的遮挡都保留。
+    const bb=layer._pxBounds;
+    const x=Math.max(view.min.x,Math.floor(bb.min.x)-2),y=Math.max(view.min.y,Math.floor(bb.min.y)-2);
+    const w=Math.min(view.max.x,Math.ceil(bb.max.x)+2)-x,h=Math.min(view.max.y,Math.ceil(bb.max.y)+2)-y;
+    if(w<=0 || h<=0)return;
+    const scale=ctx.getTransform().a,canvas=this._tintCanvas??=document.createElement('canvas');
+    const pw=Math.ceil(w*scale),ph=Math.ceil(h*scale);
+    // 旋转时包围盒逐帧变化，按块扩容并只拷贝本次使用的范围。
+    if(canvas.width<pw || canvas.width>pw*2+128)canvas.width=Math.ceil(pw/128)*128;
+    if(canvas.height<ph || canvas.height>ph*2+128)canvas.height=Math.ceil(ph/128)*128;
+    const buf=canvas.getContext('2d');
+    buf.setTransform(scale,0,0,scale,-x*scale,-y*scale);buf.clearRect(x,y,pw/scale+1,ph/scale+1);
+    this._drawBuilding(buf,layer.atlasItem,layer.options.color,preview,null);
+    buf.save();buf.globalCompositeOperation='source-atop';
+    buf.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.46)';
+    buf.fillRect(x,y,w,h);buf.restore();
+    ctx.drawImage(canvas,0,0,pw,ph,x,y,pw/scale,ph/scale);
   },
   _drawBuilding(ctx,t,color,preview=false,regions=this._paintRegions) {
     if(t.tree)return CampusWoodland.draw(ctx,t.tree);
@@ -6258,7 +6274,7 @@ CampusAtlas.texture.addEventListener('load',()=>{
 });
 
 // 选中柔光晕：类别色粗描边低透明度，替代刺眼的红圈
-const buildingLevels=new Map();
+const mainBuildingLayers=new Map();
 let selectedHalo = null;
 function clearHalo() {
   if (selectedHalo) { map.removeLayer(selectedHalo); selectedHalo = null; }
@@ -6285,6 +6301,7 @@ window.addEventListener('blur',clearBuildingHover);
 function renderBuildings() {
   clearBuildingHover();
   if (buildingLayer) map.removeLayer(buildingLayer);
+  mainBuildingLayers.clear();
   const hoverGroups=new Map();
   const west=buildings.find(f=>String(f.properties.id)==='10012235450');
   const split=west && CampusAtlas.westFootprints(west);
@@ -6297,7 +6314,7 @@ function renderBuildings() {
       const id = feature.properties.id;
       const n = nameOf(feature);
       CampusAtlas.attach(layer,{i:String(id),n,bridge:feature===bridge,mainRings:feature===west ? mainRings : null,cat:(annotations[id]||{}).cat,x:offCampus.has(id)});
-      if(feature!==bridge)buildingLevels.set(String(id),layer.atlasLevels);
+      if(feature!==bridge)mainBuildingLayers.set(String(id),layer);
       if(n && !offCampus.has(id)){
         if(!hoverGroups.has(id))hoverGroups.set(id,[]);
         const group=hoverGroups.get(id);
@@ -6322,6 +6339,7 @@ function renderBuildings() {
       });
     }
   }).addTo(map);
+  buildingRenderer.setRoomLayer(mainBuildingLayers.get(map._popup?.options.roomId));
   // 给建筑画布挂投影样式（渲染器容器在首次 addTo 后才存在）
   if (buildingRenderer._container) buildingRenderer._container.classList.add('bldg-canvas');
   updateLabels();
@@ -6782,7 +6800,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   const pt = lonlat || [latlng.lng, latlng.lat];
   const ann = annotations[osmId] || {};
   const survey = !facility && CampusFacades[osmId];
-  const site=buildingLevels.get(String(osmId));
+  const site=mainBuildingLayers.get(String(osmId))?.atlasLevels;
   const sourceLabel = ({zh:'建筑外观资料',ja:'建物外観の資料',en:'Exterior reference',ko:'건물 외관 자료',hi:'भवन के बाहरी दृश्य का स्रोत',es:'Referencia de la fachada',fr:'Source sur la façade'})[lang] || 'Exterior reference';
   const surveyHtml = survey ? `<details class="indoor-list"><summary>${sourceLabel}</summary><div class="indoor-body">
     <p lang="zh">${busEsc(survey.note)}</p>
@@ -9704,6 +9722,48 @@ function roomPlan(room) {
   return sketch + (url ? `<a class="room-plan-link" href="${url}" target="_blank" rel="noopener noreferrer">${T('officialPlan')} ↗</a>` : '');
 }
 
+// 弹窗只改变屏幕偏移，保留原始导航坐标。小屏要同时留出看楼和操作卡片的空间。
+function roomLift(roofDistance,freeHeight,headroom=Infinity){
+  return Math.floor(Math.max(0,Math.min(roofDistance,freeHeight/2,headroom,140)));
+}
+const RoomPopup=L.Popup.extend({
+  update(){
+    // 首次打开或内容改变时允许 Leaflet 平移。旋转、缩放后只调整卡片，不抢走手势焦点。
+    this.fitting=true;
+    try{L.Popup.prototype.update.call(this);}finally{this.fitting=false;}
+  },
+  _updatePosition(){
+    const bounds=mainBuildingLayers.get(this.options.roomId)?._pxBounds;
+    if(bounds && this._map){
+      const distance=this._map.latLngToLayerPoint(this.getLatLng()).y-bounds.min.y;
+      const height=this._container.offsetHeight;
+      const headroom=this.fitting ? Infinity : this._map.latLngToContainerPoint(this.getLatLng()).y
+        -this.options.autoPanPaddingTopLeft[1]-height-14;
+      const lift=roomLift(distance,this.options.maxHeight+62-height,headroom);
+      this.options.offset=[0,7-lift];
+    }
+    L.Popup.prototype._updatePosition.call(this);
+  },
+  revealBuilding(){
+    const map=this._map,bounds=mainBuildingLayers.get(this.options.roomId)?._pxBounds;
+    if(!bounds || map._panAnim?._inProgress)return;
+    // 短屏展开楼层图时地图曾向下让位。收起后只平移被底部控件挡住的部分。
+    const bottom=map.getSize().y-this.options.autoPanPaddingBottomRight[1];
+    const free=this.getElement().getBoundingClientRect().top-map.getContainer().getBoundingClientRect().top
+      -this.options.autoPanPaddingTopLeft[1];
+    const dy=Math.floor(Math.min(free,map.layerPointToContainerPoint(bounds.max).y-bottom));
+    if(dy>0)map.panBy([0,dy],{animate:false});
+  },
+  onAdd(map){
+    L.Popup.prototype.onAdd.call(this,map);
+    buildingRenderer.setRoomLayer(mainBuildingLayers.get(this.options.roomId));
+  },
+  onRemove(map){
+    buildingRenderer.setRoomLayer(null);
+    L.Popup.prototype.onRemove.call(this,map);
+  }
+});
+
 function openRoom(room,source={}) {
   cameraControls.finish();
   const building = buildings.find(f => f.properties.id === room.building);
@@ -9711,13 +9771,26 @@ function openRoom(room,source={}) {
   if (!point) return;
   const ll=source.anchor || [point[1],point[0]];
   if(!source.anchor)map.setView(ll,18,{animate:false});
-  const popup=L.popup({minWidth:220,className:'classroom-popup',...roomPopupArea()}).setLatLng(ll);
+  const roomId=building && !room.source?.endsWith('/west34.html') ? String(room.building) : null;
+  const popup=new RoomPopup({roomId,minWidth:220,className:'classroom-popup',...roomPopupArea()}).setLatLng(ll);
+  let expanded=true;
   popup.setContent(()=>{
     const content=document.createElement('div');
-    content.innerHTML=`<b class="popup-name">${T('classroom')} · ${busEsc(room.code)}${roomExtraName(room)}</b>
-    <div>${roomBuilding(room, building)} · ${roomFloor(room)}</div>
-    ${roomPlan(room)}<div class="popup-sub">${T('buildingEnd')}</div>
-    ${routeButtons(point[0], point[1], classrooms.indexOf(room))}`;
+    const plan=roomPlan(room);
+    const actions=`<div class="popup-sub">${T('buildingEnd')}</div>
+      ${routeButtons(point[0], point[1], classrooms.indexOf(room))}`;
+    content.innerHTML=`<details ${expanded?'open':''}><summary><b class="popup-name">${T('classroom')} · ${busEsc(room.code)}${roomExtraName(room)}</b> · <span style="white-space:nowrap">${roomFloor(room)}</span>
+    <br>${roomBuilding(room, building)}</summary>
+    ${popup.options.maxHeight<360 ? actions+plan : plan+actions}</details>`;
+    const panel=content.querySelector('details');
+    panel.ontoggle=()=>{
+      if(!panel.isConnected || panel.open===expanded)return;
+      expanded=panel.open;
+      const focused=panel.contains(document.activeElement);
+      popup.update();
+      if(!expanded)popup.revealBuilding();
+      if(focused)popup.getElement().querySelector('summary').focus({preventScroll:true});
+    };
     if(source.back){
       const back=document.createElement('button');
       back.type='button';back.className='room-back';

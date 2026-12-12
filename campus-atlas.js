@@ -1121,7 +1121,7 @@ const Renderer=L.Canvas.extend({
     }
     for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
-      const preview={_map:map,options:layer.options,gesturePreview:k};
+      const preview={_map:map,options:layer.options,gesturePreview:k,roomHost:layer===this._roomLayer};
       layer.projectBuilding.call(preview);
       if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
     }
@@ -1133,9 +1133,17 @@ const Renderer=L.Canvas.extend({
     const regions=[{left:min.x,top:min.y,right:max.x,bottom:max.y}];
     for(const {layer} of draw){
       const clipped=layer._pxBounds && !visible.contains(layer._pxBounds);
-      this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true,clipped?regions:null);
+      if(layer.roomHost && !camera.study)this._drawTinted(ctx,layer,visible,true,true);
+      else this._drawBuilding(ctx,layer.atlasItem,layer.options?.color,true,clipped?regions:null);
     }
     ctx.restore();
+  },
+  setRoomLayer(layer) {
+    if(layer===this._roomLayer)return;
+    for(const item of [this._roomLayer,layer]){
+      if(item?._map && item._pxBounds)this._requestRedraw(item);
+    }
+    this._roomLayer=layer;
   },
   setHoverGroup(group) {
     if(this._hoverGroup===group)return;
@@ -1146,9 +1154,10 @@ const Renderer=L.Canvas.extend({
   },
   _fillStroke(ctx,layer) {
     L.Canvas.prototype._fillStroke.call(this,ctx,layer);
-    if(!camera.active && this._hoverGroup?.includes(layer)){
-      ctx.save();ctx.fillStyle='rgba(255,178,58,.5)';ctx.fill('evenodd');
-      ctx.strokeStyle='#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    const room=layer===this._roomLayer;
+    if(!camera.active && (room || this._hoverGroup?.includes(layer))){
+      ctx.save();ctx.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.5)';ctx.fill('evenodd');
+      ctx.strokeStyle=room?'#00685f':'#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
     }
   },
   _draw() {
@@ -1233,25 +1242,30 @@ const Renderer=L.Canvas.extend({
     if(!camera.active && layer.atlasBuilding?.bridge)return;
     if(!camera.active||!t) return L.Canvas.prototype._updatePoly.call(this,layer,closed);
     if(!this._drawing || !this._bounds.intersects(layer._pxBounds)) return;
-    if(!camera.study && this._hoverGroup?.includes(layer)){
-      // 只给本栋绘制出来的像素着色，透明中庭、挑檐空隙及后续前景的遮挡都保留。
-      const bb=layer._pxBounds,view=this._bounds;
-      const x=Math.max(view.min.x,Math.floor(bb.min.x)-2),y=Math.max(view.min.y,Math.floor(bb.min.y)-2);
-      const w=Math.min(view.max.x,Math.ceil(bb.max.x)+2)-x,h=Math.min(view.max.y,Math.ceil(bb.max.y)+2)-y;
-      if(w<=0 || h<=0)return;
-      const scale=this._ctx.getTransform().a,canvas=this._tintCanvas??=document.createElement('canvas');
-      const pw=Math.ceil(w*scale),ph=Math.ceil(h*scale);
-      if(canvas.width!==pw)canvas.width=pw;
-      if(canvas.height!==ph)canvas.height=ph;
-      const buf=canvas.getContext('2d');
-      buf.setTransform(scale,0,0,scale,-x*scale,-y*scale);buf.clearRect(x,y,w,h);
-      this._drawBuilding(buf,t,layer.options.color);
-      buf.save();buf.globalCompositeOperation='source-atop';buf.fillStyle='rgba(255,178,58,.46)';
-      buf.fillRect(x,y,w,h);buf.restore();
-      this._ctx.drawImage(canvas,x,y,pw/scale,ph/scale);
-      return;
+    const room=layer===this._roomLayer;
+    if(!camera.study && (room || this._hoverGroup?.includes(layer))){
+      return this._drawTinted(this._ctx,layer,this._bounds,room,false);
     }
     this._drawBuilding(this._ctx,t,layer.options.color);
+  },
+  _drawTinted(ctx,layer,view,room,preview) {
+    // 只给本栋绘制出来的像素着色，透明中庭、挑檐空隙及后续前景的遮挡都保留。
+    const bb=layer._pxBounds;
+    const x=Math.max(view.min.x,Math.floor(bb.min.x)-2),y=Math.max(view.min.y,Math.floor(bb.min.y)-2);
+    const w=Math.min(view.max.x,Math.ceil(bb.max.x)+2)-x,h=Math.min(view.max.y,Math.ceil(bb.max.y)+2)-y;
+    if(w<=0 || h<=0)return;
+    const scale=ctx.getTransform().a,canvas=this._tintCanvas??=document.createElement('canvas');
+    const pw=Math.ceil(w*scale),ph=Math.ceil(h*scale);
+    // 旋转时包围盒逐帧变化，按块扩容并只拷贝本次使用的范围。
+    if(canvas.width<pw || canvas.width>pw*2+128)canvas.width=Math.ceil(pw/128)*128;
+    if(canvas.height<ph || canvas.height>ph*2+128)canvas.height=Math.ceil(ph/128)*128;
+    const buf=canvas.getContext('2d');
+    buf.setTransform(scale,0,0,scale,-x*scale,-y*scale);buf.clearRect(x,y,pw/scale+1,ph/scale+1);
+    this._drawBuilding(buf,layer.atlasItem,layer.options.color,preview,null);
+    buf.save();buf.globalCompositeOperation='source-atop';
+    buf.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.46)';
+    buf.fillRect(x,y,w,h);buf.restore();
+    ctx.drawImage(canvas,0,0,pw,ph,x,y,pw/scale,ph/scale);
   },
   _drawBuilding(ctx,t,color,preview=false,regions=this._paintRegions) {
     if(t.tree)return CampusWoodland.draw(ctx,t.tree);
