@@ -132,6 +132,7 @@
      于是一动全体跳位，看着就是「车飘出道路」（2026-08-17 用户反馈）。
      内部的 .bus-ring / .bus-dot 用不着它 —— absolute 本身就是包含块。 */
   .bus-marker { transition: opacity 1s linear; }
+  .bus-replay::after { content:'回放';position:absolute;left:100%;top:0;white-space:nowrap;background:#fff;color:#54324a;border-radius:3px;padding:0 3px;font:11px/16px system-ui; }
   .aimo-marker { transition: transform 1s linear, opacity 1s linear; }
   .bus-frozen .aimo-marker, .bus-frozen .aimo-ring { transition: none !important; }
   /* aimo 的徽章刻意和昭和バス【形状不同】，不是只换个颜色：
@@ -5757,7 +5758,8 @@ Promise.all([
   window.removeEventListener('error',showMapScriptError,true);
   const loading=document.getElementById('dataload');
   loading.classList.add('gone');
-  if(new URLSearchParams(location.search).has('benchmark'))mountFrameBenchmark(performance.now());
+  const benchmark=new URLSearchParams(location.search);
+  if(benchmark.has('benchmark'))mountFrameBenchmark(performance.now(),benchmark.get('benchmark')==='bus');
   setTimeout(()=>loading.remove(),320);
 
   // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
@@ -5854,8 +5856,8 @@ function benchmarkMotion(previous,current){
   return {rotate,zoom,pan,moved:changedView || pan>.01};
 }
 // 静置测试跟踪一辆可见的行驶车辆，直接读取车标在页面上的位置。
-function benchmarkVehicleMotion(){
-  let marker,last,viewport,samples=0,repeated=0,largest=0;
+function benchmarkVehicleMotion(marker){
+  let last,viewport,samples=0,repeated=0,largest=0,largestError=0;
   const visible=rect=>{
     viewport??=map.getContainer().getBoundingClientRect();
     return rect.right>viewport.left && rect.left<viewport.right && rect.bottom>viewport.top && rect.top<viewport.bottom;
@@ -5876,34 +5878,72 @@ function benchmarkVehicleMotion(){
       if(!pos){last=null;return;}
       const expected=map.project([pos.lat,pos.lon]),rect=el.getBoundingClientRect();
       if(!visible(rect)){last=null;return;}
-      if(last && expected.distanceTo(last.expected)>.025){
-        const step=Math.hypot(rect.x-last.x,rect.y-last.y);
-        samples++;if(step<.005)repeated++;
-        largest=Math.max(largest,step);
+      if(last){
+        const dx=rect.x-last.x,dy=rect.y-last.y;
+        largestError=Math.max(largestError,Math.hypot(dx-(expected.x-last.expected.x),dy-(expected.y-last.expected.y)));
+        if(expected.distanceTo(last.expected)>.025){
+          const step=Math.hypot(dx,dy);
+          samples++;if(step<.005)repeated++;
+          largest=Math.max(largest,step);
+        }
       }
       last={expected,x:rect.x,y:rect.y};
     },
     result(){
-      return samples?' · 行驶采样 '+samples+' 次，车标位置重复 '+repeated+' 次，最大相邻位移 '+largest.toFixed(2)+' px':' · 未采到可见车辆的行驶位移';
+      return samples?' · 行驶采样 '+samples+' 次，车标位置重复 '+repeated+' 次，最大相邻位移 '+largest.toFixed(2)+' px，最大单帧位移偏差 '+largestError.toFixed(2)+' px':' · 未采到可见车辆的行驶位移';
     }
   };
 }
-function mountFrameBenchmark(readyMs){
+// 仅性能测试使用这段 GTFS 班次。回放有独立标记，不修改设备时间、定位报告或班次列表。
+const replayMarkerId='benchmark-showa';
+let readReplayBus=null;
+function startBenchmarkReplay(){
+  const run=officialShowa.vehicles([{iso:'2026-12-08',shift:0}],7*60+17+5/60)
+    .find(b=>b.tripId==='3_平日_07時03分_系統32430');
+  if(!run || !run.sample(6))return null;
+  if(studyView)leaveHE10();
+  map.setView([run.lat,run.lon],18,{animate:false});
+  const start=performance.now();
+  readReplayBus=clock=>{
+    const elapsed=(clock-start)/1000;
+    const sample=t=>run.sample(elapsed+t),position=sample(0);
+    return position && {...run,...position,id:replayMarkerId,sample};
+  };
+  busRender();
+  return busMarkers.get(replayMarkerId);
+}
+function stopBenchmarkReplay(){
+  readReplayBus=null;
+  const m=busMarkers.get(replayMarkerId);
+  if(m){busLayer.removeLayer(m);busMarkers.delete(replayMarkerId);}
+}
+function mountFrameBenchmark(readyMs,replayEntry=false){
   const panel=document.createElement('details');
   panel.id='frame-benchmark';
   panel.style.cssText='position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:10px;z-index:1400;background:white;padding:8px;border-radius:8px;max-width:min(300px,88vw);font:13px/1.45 system-ui;color:#333';
-  panel.innerHTML='<summary>地图性能测试</summary><div>地图就绪 '+Math.round(readyMs)+' ms</div><select aria-label="测试场景"><option value="still">地图静止</option><option value="pan">平移</option><option value="rotate">旋转</option><option value="zoom">缩放</option></select> <button type="button">记录 6 秒</button><output style="display:block"></output>';
+  panel.innerHTML='<summary>地图性能测试</summary><div>地图就绪 '+Math.round(readyMs)+' ms</div><select aria-label="测试场景"><option value="still">地图静止</option><option value="replay">公交班次回放</option><option value="pan">平移</option><option value="rotate">旋转</option><option value="zoom">缩放</option></select> <button type="button">记录 6 秒</button><output style="display:block"></output>';
   document.body.appendChild(panel);
   const button=panel.querySelector('button'),result=panel.querySelector('output'),mode=panel.querySelector('select');
+  if(replayEntry){panel.open=true;mode.value='replay';}
   button.onclick=()=>{
-    const gaps=[],kind=mode.value,label=mode.selectedOptions[0].textContent;
-    const busMotion=kind==='still'?benchmarkVehicleMotion():null;
+    const gaps=[],kind=mode.value,replay=kind==='replay',stationary=replay || kind==='still';
+    const label=replay?'12 月 8 日 07:17:05 JST 班次回放':mode.selectedOptions[0].textContent;
+    let target;
+    if(replay){
+      if(!officialShowa || !busRoutes){
+        result.textContent=busDataBusy?'正在载入班次，请稍后开始。':'缺少公交班次资料，请点 🚌 重试。';return;
+      }
+      target=startBenchmarkReplay();
+      if(!target){stopBenchmarkReplay();result.textContent='本版班次资料中找不到该回放片段。';return;}
+    }
+    const busMotion=stationary?benchmarkVehicleMotion(target):null;
     const anchor=map.getCenter(),initial=cameraControls.displayedView(anchor),armed=performance.now();
     let previous=initial,frame=0,start,last,used=0,changes=0,amount=0,fleet=busMarkers.size;
     button.disabled=mode.disabled=true;
-    result.textContent=kind==='still'?'请保持地图静止…':'请开始'+label+'，并持续操作 6 秒…';
+    result.textContent=stationary?'请保持地图静止…':'请开始'+label+'，并持续操作 6 秒…';
     function stop(){
       cancelAnimationFrame(frame);button.disabled=mode.disabled=false;
+      if(replay)stopBenchmarkReplay();
       document.removeEventListener('visibilitychange',hidden);
     }
     function hidden(){
@@ -5912,14 +5952,14 @@ function mountFrameBenchmark(readyMs){
     function sample(now){
       const current=cameraControls.displayedView(anchor),motion=benchmarkMotion(previous,current);
       previous=current;
-      if(kind==='still' && motion.moved){
+      if(stationary && motion.moved){
         stop();result.textContent='地图视角发生变化，请重新记录静置场景。';return;
       }
       busMotion?.sample(now);
-      const changed=kind!=='still' && motion[kind]>.0001;
-      if(start===undefined && (kind==='still' || changed)){
-        start=kind!=='still' && last!==undefined?last:now;fleet=busMarkers.size;
-        result.textContent='记录中…';
+      const changed=!stationary && motion[kind]>.0001;
+      if(start===undefined && (stationary || changed)){
+        start=!stationary && last!==undefined?last:now;fleet=busMarkers.size-(replay?1:0);
+        result.textContent=replay?label+'，请保持地图静止…':'记录中…';
       }
       if(start!==undefined){
         if(last!==undefined && now>start)gaps.push(now-last);
@@ -5932,13 +5972,13 @@ function mountFrameBenchmark(readyMs){
       if(start===undefined || now-start<6000){frame=requestAnimationFrame(sample);return;}
       stop();
       // 保留末次变化到下一帧的渲染耗时，截去其余尾部静置。区间内的长帧照常计入。
-      if(kind!=='still' && changes<2){result.textContent='仅检测到一次变化，请持续'+label+'后重新记录。';return;}
-      if(kind!=='still')gaps.length=Math.min(used+1,gaps.length);
+      if(!stationary && changes<2){result.textContent='仅检测到一次变化，请持续'+label+'后重新记录。';return;}
+      if(!stationary)gaps.length=Math.min(used+1,gaps.length);
       if(!gaps.length){result.textContent='采样帧不足，请重新记录。';return;}
       const duration=gaps.reduce((sum,t)=>sum+t,0);
       gaps.sort((a,b)=>a-b);
       const p95=gaps[Math.ceil(gaps.length*.95)-1];
-      const travel=kind==='still'?'':' · 累计 '+amount.toFixed(1)+({pan:' px',rotate:'°',zoom:' 级'})[kind]+'（'+changes+' 次变化）';
+      const travel=stationary?'':' · 累计 '+amount.toFixed(1)+({pan:' px',rotate:'°',zoom:' 级'})[kind]+'（'+changes+' 次变化）';
       result.textContent=label+' · 采样 '+(duration/1000).toFixed(2)+' 秒'+travel+' · '+(1000*gaps.length/duration).toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms · 超过 50 ms '+gaps.filter(d=>d>50).length+' 帧 · 起始缩放 '+initial.zoom+' · 附近公交 '+fleet+' 辆'+(busMotion?.result()||'');
     }
     document.addEventListener('visibilitychange',hidden);
@@ -7854,6 +7894,11 @@ function busRender() {
     }
     offscreenBusPoints.push(point);return false;
   }):[];
+  busNote(list.length>0,list.some(b=>b.stamp),list.some(b=>!b.stamp));
+  if(readReplayBus && okZoom){
+    const replay=readReplayBus(clock);
+    if(replay)list.push(replay);
+  }
   if (!busLayer) busLayer = L.layerGroup().addTo(map);
   const alive = new Set();
 
@@ -7872,8 +7917,9 @@ function busRender() {
       }
       m.setLatLng([b.lat, b.lon]);
     } else {
-      m = new VehicleMarker([b.lat, b.lon], { groundAnchor: true, keyboard: false, zIndexOffset: 500, icon: L.divIcon({
-        className: 'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
+      const replay=id===replayMarkerId;
+      m = new VehicleMarker([b.lat, b.lon], { groundAnchor: true, interactive: !replay, keyboard: false, zIndexOffset: 500, icon: L.divIcon({
+        className: replay?'bus-marker bus-replay':'bus-marker', iconSize: [30, 30], iconAnchor: [15, 15],
         html: b.line.operator==='昭和バス' ? SHOWA_ICON : '<div class="bus-ring"><i></i></div><div class="bus-dot">🚌</div>' }) });
       m.on('click',()=>openVehiclePopup(m));
       m.addTo(busLayer);
@@ -7895,7 +7941,6 @@ function busRender() {
   }
 
   if(list.some(b=>b.sample||b.tripStops))requestBusFrame();
-  busNote(list.length > 0, list.some(b=>b.stamp),list.some(b=>!b.stamp));
 }
 
 /** 有车在屏幕上时的角标。plan-bus.md §2.4：这条是必须的，

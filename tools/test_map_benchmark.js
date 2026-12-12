@@ -37,11 +37,11 @@ test('静置测试对照预计车位与屏幕车标，剔除停站和视口外�
   const meter=vm.runInNewContext(code+';benchmarkVehicleMotion()',{
     busMarkers:new Map([['trip',marker]]),vehiclePosition:(_,t)=>({lat:0,lon:lon+t}),
     map:{getContainer:()=>({getBoundingClientRect:()=>({left:0,top:0,right:100,bottom:100})}),
-      project:([,n])=>({n,distanceTo:p=>Math.abs(n-p.n)})}
+      project:([,x])=>({x,y:0,distanceTo:p=>Math.abs(x-p.x)})}
   });
   meter.sample(0);lon=1;meter.sample(16);x=12;lon=2;meter.sample(32);
   meter.sample(48);x=200;lon=3;meter.sample(64);
-  assert.match(meter.result(),/行驶采样 2 次，车标位置重复 1 次，最大相邻位移 2.00 px/);
+  assert.match(meter.result(),/行驶采样 2 次，车标位置重复 1 次，最大相邻位移 2.00 px，最大单帧位移偏差 1.02 px/);
 });
 
 test('3D 滚轮以指针位移累计，正反半级对称吸附并遵守缩放边界',()=>{
@@ -95,4 +95,23 @@ test('预览切换到正式投影时的像素偏移不作为平移',()=>{
   run.frame(20);run.frame(50,{preview:true,x:2});run.frame(80,{preview:false,x:0});
   run.frame(6000);
   assert.match(run.output.textContent,/未检测到平移/);
+});
+
+test('回放沿正式 GTFS 班次跨过秒更新，重播复位，结束只移除回放车',()=>{
+  const feed=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/showa-trips.json'),'utf8'));
+  let now=0,removed=0;
+  const live={},markers=new Map([['live',live]]);
+  const ctx=vm.createContext({feed,performance:{now:()=>now},studyView:null,busMarkers:markers,
+    roadHeading:()=>0,map:{setView(){}},busLayer:{removeLayer:m=>{assert.notEqual(m,live);removed++;}},
+    busRender(){const b=vm.runInContext('readReplayBus(performance.now())',ctx);markers.set(b.id,b);}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../showa-fleet.js'),'utf8')+
+    ';const officialShowa=showaFleet(feed);'+code,ctx);
+  const first=ctx.startBenchmarkReplay();assert.equal(first.tripId,'3_平日_07時03分_系統32430');
+  now=1250;const next=vm.runInContext('readReplayBus(performance.now())',ctx);
+  assert.equal(next.lon,first.sample(1.25).lon);assert.equal(next.sample(.5).lat,first.sample(1.75).lat);
+  assert.notEqual(next.lon,first.lon);
+  ctx.stopBenchmarkReplay();assert.deepEqual([...markers.values()],[live]);
+  assert.equal(vm.runInContext('readReplayBus',ctx),null);
+  now=8000;const repeat=ctx.startBenchmarkReplay();assert.equal(repeat.lon,first.lon);assert.equal(repeat.lat,first.lat);
+  ctx.stopBenchmarkReplay();assert.equal(removed,2);
 });
