@@ -21,6 +21,33 @@ function showaMotionTimes(times,distances){
   }
   return result;
 }
+// 仅平滑时刻表推算。无停站间隔时两侧速度连续，有停站间隔时到发速度为零。
+function showaMotionLegs(times,distances){
+  const legs=[];
+  for(let i=1;i<distances.length;i++){
+    const start=times[2*i-1],duration=times[2*i]-start,length=distances[i]-distances[i-1];
+    legs.push({start,duration,length,mean:duration>0?length/duration:0});
+  }
+  for(let i=0;i<legs.length;i++){
+    const leg=legs[i],before=legs[i-1],after=legs[i+1];
+    leg.entry=before && times[2*i]===leg.start?Math.min(before.mean,leg.mean):0;
+    leg.exit=after && times[2*i+2]===after.start?Math.min(after.mean,leg.mean):0;
+    leg.ramp=Math.min(2,leg.duration/4);
+    // 两端梯形和中段矩形的面积之和等于区间里程。
+    leg.cruise=leg.duration>0?(leg.length-leg.ramp*(leg.entry+leg.exit)/2)/(leg.duration-leg.ramp):0;
+  }
+  return legs;
+}
+function showaLegDistance(leg,time){
+  const t=time-leg.start;
+  if(t<=0)return 0;
+  if(t>=leg.duration)return leg.length;
+  const {ramp,entry,exit,cruise}=leg;
+  if(t<ramp)return t*(entry+(cruise-entry)*t/(2*ramp));
+  const remaining=leg.duration-t;
+  if(remaining<ramp)return leg.length-remaining*(exit+(cruise-exit)*remaining/(2*ramp));
+  return ramp*(entry+cruise)/2+(t-ramp)*cruise;
+}
 function showaFleet(feed) {
   const motion=new WeakMap();
   const lengths=new Map(), days=new Map();
@@ -64,18 +91,17 @@ function showaFleet(feed) {
         const cum=shapeLengths(shape);
         if(!motion.has(times)){
           const distances=places.map(p=>distanceAt(cum,p));
-          motion.set(times,{distances,timeline:showaMotionTimes(times,distances)});
+          const timeline=showaMotionTimes(times,distances);
+          motion.set(times,{distances,timeline,legs:showaMotionLegs(timeline,distances)});
         }
-        const {distances,timeline}=motion.get(times);
+        const {distances,timeline,legs}=motion.get(times);
         // 每秒筛选班次，动画帧只对可见车辆按线路里程采样。跨站与停站共用同一时间轴。
         const sample=elapsed=>{
           const time=now+elapsed;
           if(time>=times.at(-1))return null;
           let i=1;
           while(i<places.length-1 && time>=timeline[i*2+1])i++;
-          const start=distances[i-1],end=distances[i];
-          const from=timeline[i*2-1],to=timeline[i*2];
-          const d=start+(end-start)*Math.min(1,Math.max(0,time-from)/Math.max(.001,to-from));
+          const d=distances[i-1]+showaLegDistance(legs[i-1],time);
           const [lon,lat]=pointAt(points,cum,d);
           const a=pointAt(points,cum,Math.max(0,d-6)),b=pointAt(points,cum,Math.min(cum.at(-1),d+6));
           return {lon,lat,heading:roadHeading(a,b)};

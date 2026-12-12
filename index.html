@@ -3733,6 +3733,7 @@ function mixedWalkwayRoute(from,to,outside){
       lls:[latLng(from),...(start.leg?.lls||[]),...walk.lls,...(end.leg?.lls||[]),latLng(to)],
       ground:legs.map(s=>s.leg.lls),groundLinks:legs.flatMap(s=>s.links),
       stairs:legs.flatMap(s=>s.leg.stairs||[]),
+      fromStreet:Boolean(start.leg),toStreet:Boolean(end.leg),
       entry:start.entrance||walk.entry,exit:end.entrance||walk.exit};
   }
   return best;
@@ -4092,7 +4093,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
       const floor=singleFloor(place);
       return floor?{building:Number(place.building),floor}:null;
     };
-    let previous=floorStop(fromPlace||r.entry);
+    let previous=floorStop(r.fromStreet?r.entry:(fromPlace||r.entry));
     const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'})[lang];
     function transfer(next){
       if(!previous?.floor || !next?.floor || previous.building!==next.building || previous.floor===next.floor)return '';
@@ -4137,7 +4138,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
       guides.push('<details><summary>'+entryLabel+' · '+busEsc(name)+'</summary>'+busEsc(approach[lang]||approach.en)
         +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>');
     });
-    const arrival=transfer(floorStop(toPlace||r.exit));
+    const arrival=transfer(floorStop(r.toStreet?r.exit:(toPlace||r.exit)));
     if(arrival)steps.push(arrival);
     if(r.entry)steps.unshift(busEsc(facName(r.entry)));
     if(r.exit)steps.push(busEsc(facName(r.exit)));

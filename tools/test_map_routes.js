@@ -374,6 +374,11 @@ test('连续桥跨、教室和正门按行进顺序换层，未知桥端保留�
   assert.match(changes(card(a,c,null,room)).join(),/3F → 4F$/);
   const door=ctx.places.find(p=>p.id==='center1-main-entrance');
   assert.match(changes(card([door.lon,door.lat],c)).join(),/1F → 3F$/);
+  const near=ctx.nearestEdgePoint(door.lon,door.lat),street=[near.lon,near.lat];
+  const outdoorPlace={type:'bus_stop'};
+  assert.equal(ctx.routeBetween(street,c,'bridge').entry.id,door.id);
+  assert.match(changes(card(street,c,outdoorPlace)).join(),/1F → 3F$/);
+  assert.match(changes(card(c,street,null,outdoorPlace)).join(),/3F → 1F$/);
   assert.deepEqual(changes(card(b,c,{building:166556363,floor:'1'})),[]);
 });
 
@@ -465,6 +470,26 @@ test('同刻多站按里程连续行驶，保留停站、首发和末到时间',
   const timeline=fleetContext.showaMotionTimes(original,[0,1,3,4,6,8]);
   assert.deepEqual(Array.from(timeline),[0,0,20,20,60,65,76,76,98,98,120,120]);
   assert.equal(original[2],0);
+});
+
+test('昭和班次过站速度连续，停车前后渐变，短区间按时到达',()=>{
+  const {showaMotionLegs,showaLegDistance:at}=fleetContext;
+  const legs=showaMotionLegs([0,0,20,20,30,35,36,36],[0,200,220,224]);
+  const speed=(leg,t,dt)=>(at(leg,t+dt)-at(leg,t))/dt,dt=.001;
+  assert.ok(Math.abs(speed(legs[0],20-dt,dt)-speed(legs[1],20,dt))<.01);
+  assert.ok(speed(legs[0],0,dt)<.01);
+  assert.ok(speed(legs[1],30-dt,dt)<.01);
+  assert.equal(at(legs[1],34),20);
+  assert.ok(speed(legs[2],35,dt)<.02);
+  for(const leg of legs){
+    let last=0;
+    for(let i=0;i<=200;i++){
+      const d=at(leg,leg.start+leg.duration*i/200);
+      assert.ok(d>=last && d<=leg.length);
+      last=d;
+    }
+    assert.equal(last,leg.length);
+  }
 });
 
 test('全量昭和班次相邻异地站有正行驶时间，原表不变',()=>{
