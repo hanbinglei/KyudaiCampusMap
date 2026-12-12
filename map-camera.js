@@ -1,4 +1,15 @@
-// 手势中的底图按地面切平面变换，可见楼体逐帧按新朝向重画。松手后用正式地形投影校准全部图层。
+// 转动时按新朝向绘制楼体，纯缩放时复用同一张预览，松手后校准全部图层。
+const zoomRebaseScale=.85;
+function zoomPreviewFrame(cached,screen,size,k){
+  // 双指移动时锚点也会漂移，四边都还在缓存内才可复用。
+  if(cached && screen.x<=k*cached.screen.x && size.x-screen.x<=k*(cached.size.x-cached.screen.x) &&
+      screen.y<=k*cached.screen.y && size.y-screen.y<=k*(cached.size.y-cached.screen.y))return cached;
+  if(k>=1)return {screen,size};
+  // 按锚点两侧分别留出缩到下次底图切换时所需的余量。
+  const left=screen.divideBy(zoomRebaseScale).ceil();
+  const right=size.subtract(screen).divideBy(zoomRebaseScale).ceil();
+  return {screen:left,size:left.add(right)};
+}
 function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   const root=map.getContainer(),pane=map.getPane('mapPane');
   const stage=document.createElement('div');stage.className='atlas-stage';
@@ -87,7 +98,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
     // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
     // 默认画布两侧各有 10% 余量，缩到 1/1.2 之前直接切到下一级缓存。
-    const shrinking=k<.85;
+    const shrinking=k<zoomRebaseScale;
     if(Math.abs(turn)>.64 || k>2.2 || shrinking || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
       commit(g,false,shrinking ? Math.floor(g.z) : Math.round(g.z));
       k=2**(g.z-map.getZoom());turn=0;
@@ -114,27 +125,19 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         const q=inverse.transformPoint(pt);return renderer._bounds.contains(L.point(q.x-offset.x,q.y-offset.y));
       });
       root.classList.toggle('atlas-scale-preview',Boolean(covers));
+      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch'||g.kind==='settle');
+      if(!zoomOnly)g.zoomImage=null;
+      const bitmap=zoomOnly && !covers ? zoomPreviewFrame(g.zoomImage,g.screen,size,k) : null;
+      const reuse=bitmap && bitmap===g.zoomImage;
+      const drawSize=bitmap?.size || size,drawAnchor=bitmap?.screen || g.screen;
       if(!covers){
         if(!canvas.isConnected)renderer._container.before(canvas);
-        if(canvas.width!==size.x)canvas.width=size.x;
-        if(canvas.height!==size.y)canvas.height=size.y;
-      }
-
-      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch'||g.kind==='settle');
-      const cached=zoomOnly && g.zoomImage;
-      // 双指间距变化时中心也会漂移，只要放大后的缓存仍覆盖视口就平移复用。
-      const reuse=cached && k>=1 &&
-        g.screen.x<=k*cached.screen.x && size.x-g.screen.x<=k*(size.x-cached.screen.x) &&
-        g.screen.y<=k*cached.screen.y && size.y-g.screen.y<=k*(size.y-cached.screen.y);
-      if(!zoomOnly)g.zoomImage=null;
-      if(!covers){
+        if(canvas.width!==drawSize.x)canvas.width=drawSize.x;
+        if(canvas.height!==drawSize.y)canvas.height=drawSize.y;
         const transform=new DOMMatrix().translate(-offset.x,-offset.y).multiply(inverse);
-        if(zoomOnly && k>=1){
-          const anchor=reuse ? cached.screen : g.screen;
-          transform.translateSelf(g.screen.x,g.screen.y).scaleSelf(k).translateSelf(-anchor.x,-anchor.y);
-        }
+        if(bitmap)transform.translateSelf(g.screen.x,g.screen.y).scaleSelf(k).translateSelf(-drawAnchor.x,-drawAnchor.y);
         canvas.style.transform=transform.toString();
-        if(!reuse)ctx.clearRect(0,0,size.x,size.y);
+        if(!reuse)ctx.clearRect(0,0,drawSize.x,drawSize.y);
       }
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
@@ -149,9 +152,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
         if(!covers && !reuse){
-          const cacheZoom=zoomOnly && k>=1;
-          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g);
-          g.zoomImage=cacheZoom ? {screen:g.screen} : null;
+          renderer.drawGesture(ctx,g.geo,drawAnchor,bitmap ? 1 : k,drawSize,g);
+          g.zoomImage=bitmap;
         }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }

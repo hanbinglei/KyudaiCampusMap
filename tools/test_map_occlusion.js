@@ -14,6 +14,29 @@ for(const [start,end] of [['function wallPaintOrder','function wallFace'],['func
   vm.runInContext(source.slice(first,last),context);
 }
 
+test('相邻面只转换一次共用顶点，切换俯仰、缩放和透视后像素及命中不串帧',()=>{
+  const script=fs.readFileSync(path.join(root,'pixel-building.js'),'utf8');
+  const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};
+  const make=vm.runInNewContext(script+';pixelBuilding',{document:{createElement:()=>({getContext:()=>ctx})}});
+  const a=[0,0,0],b=[8,0,0],c=[8,6,0],d=[0,6,0],e=[8,6,4],f=[0,6,4];
+  const faces=[{points:[a,b,c,d],colour:0xa85533},{points:[d,c,e,f],colour:0x348059}];
+  let converted=0;
+  const model=make({faces,toMap:(x,y)=>{converted++;return [x,y];},pivot:[4,3]});
+  assert.equal(converted,7); // 六个顶点和一个旋转中心
+  const base=model.sprite(23,.65,false),snapshot=base.pixels.slice();
+  const pos=snapshot.findIndex((value,i)=>i%4===3 && value===255)>>2;
+  assert.ok(pos>=0);
+  const point={x:pos%base.canvas.width,y:Math.floor(pos/base.canvas.width)};
+  for(const args of [[185,.5,true],[135,.8,false,1.15,2],[340,.25,true]]){
+    const image=model.sprite(...args);
+    assert.ok(image.pixels.some((value,i)=>i%4===3 && value===255));
+    assert.ok(model.hit({img:base,x:0,y:0,scale:1},point));
+    assert.deepEqual(base.pixels,snapshot);
+  }
+  assert.deepEqual(model.sprite(23,.65,false).pixels,snapshot);
+  assert.equal(converted,7);
+});
+
 test('底图仅复用裁切结果仍有效的路径，线宽边缘和重新投影必须更新',()=>{
   let writes=0,updates=0;
   const svg={extend:spec=>spec,prototype:{

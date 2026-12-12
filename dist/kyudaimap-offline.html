@@ -1175,11 +1175,19 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
   // 顶点的东、南坐标不随相机变化，模型建好后只转换一次。
-  function localPoint([x,y,z]){
-    const [east,south]=toMap(x,y);
-    return [east,south,z];
+  // 同一块构件的相邻面共用顶点。各视角只重投影一次，屏幕坐标留作下次计算。
+  const vertices=[],index=new Map();
+  function vertex(point){
+    let v=index.get(point);
+    if(!v){
+      const [east,south]=toMap(point[0],point[1]);
+      v={east,south,height:point[2],screen:[0,0,0]};
+      vertices.push(v);index.set(point,v);
+    }
+    return v.screen;
   }
-  const geometry=faces.map(f=>({points:f.points.map(localPoint),colour:f.colour}));
+  const geometry=faces.map(f=>({p:f.points.map(vertex),colour:f.colour}));
+  index.clear();
   const [pivotEast,pivotSouth]=toMap(...pivot);
   let cached;
   function sprite(angle,pitch,near,verticalScale=1,sampling=density) {
@@ -1187,8 +1195,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     const turn=angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn),up=Math.sqrt(1-pitch*pitch);
     const pivotX=pivotEast*c-pivotSouth*s,pivotY=pivotEast*s+pivotSouth*c;
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
-    function project([east,south,z]) {
-      z*=verticalScale;
+    for(let i=0;i<vertices.length;i++){
+      const {east,south,height,screen}=vertices[i],z=height*verticalScale;
       const across=east*c-south*s,toward=east*s+south*c,dist=(toward-pivotY)*up+z*pitch;
       // 近景用透视投影；降低观察点即可看到檐底。地图总览仍与地理底图共用正交投影。
       const k=near?distance/(distance-dist):1;
@@ -1196,9 +1204,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       const y=(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling;
       left=Math.min(left,x);right=Math.max(right,x);
       top=Math.min(top,y);bottom=Math.max(bottom,y);
-      return [x,y,near?k:dist];
+      screen[0]=x;screen[1]=y;screen[2]=near?k:dist;
     }
-    const projected=geometry.map(f=>({p:f.points.map(project),colour:f.colour}));
     const minX=Math.floor(left)-1,minY=Math.floor(top)-1;
     const width=Math.ceil(right)-minX+2,height=Math.ceil(bottom)-minY+2;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -1219,8 +1226,9 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
         if(mid[1]>last[1]){const p=mid;mid=last;last=p;}
         if(top[1]>mid[1]){const p=top;top=mid;mid=p;}
       }
+      const ax=a[0],ay=a[1],az=a[2],dz1=b[2]-az,dz2=c[2]-az;
       for(let y=y0;y<y1;y++){
-        const row=y+.5,vy=row-a[1];
+        const row=y+.5,vy=row-ay,rowIndex=(y-minY)*width-minX;
         let left=x0,right=x1;
         if(clip && row>top[1] && row<last[1]){
           const p=row<mid[1]?top:mid,q=row<mid[1]?mid:last;
@@ -1230,16 +1238,16 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
           right=Math.min(right,Math.ceil(Math.max(s,t))+1);
         }
         for(let x=left;x<right;x++){
-          const vx=x+.5-a[0],u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
+          const vx=x+.5-ax,u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
           if(u<0 || v<0 || u+v>1.00001)continue;
-          const pos=(y-minY)*width+x-minX,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+          const pos=rowIndex+x,z=az+u*dz1+v*dz2;
           if(z<zbuf[pos]-.00001)continue;
           zbuf[pos]=z;const i=pos*4;
           pixels.data[i]=color>>16;pixels.data[i+1]=(color>>8)&255;pixels.data[i+2]=color&255;pixels.data[i+3]=255;
         }
       }
     }
-    for(const {p,colour} of projected){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
+    for(const {p,colour} of geometry){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
     ctx.putImageData(pixels,0,0);
     cached={canvas,pixels:pixels.data,minX,minY,density:sampling,angle,pitch,near,verticalScale};return cached;
   }
@@ -2907,12 +2915,13 @@ const CampusWoodland=(()=>{
         if(!tile)continue;
         for(const t of tile){
           if(t.lod>=limit)continue;
-          const root=atlas.project14(t.root,t.ground).multiplyBy(k).subtract(origin);
+          const root=atlas.project14(t.root,t.ground);
+          const px=root.x*k-origin.x,py=root.y*k-origin.y;
           const r=t.size*unit,w=4.4*r+1,h=(8*t.ratio+4.4)*r+1;
-          if(root.x+w<view.min.x || root.x-w>view.max.x || root.y+w<view.min.y || root.y-h>view.max.y)continue;
+          if(px+w<view.min.x || px-w>view.max.x || py+w<view.min.y || py-h>view.max.y)continue;
           const img=sprite(t.variant,t.ratio,preview),scale=r/img.density;
-          const tree={img,scale,x:root.x+img.minX*scale,y:root.y+img.minY*scale};
-          const depth=root.y+(t.ground-ItoTerrain.datum)*lift;
+          const tree={img,scale,x:px+img.minX*scale,y:py+img.minY*scale};
+          const depth=py+(t.ground-ItoTerrain.datum)*lift;
           result.push({layer:{atlasItem:{depth,tree}}});
         }
       }
@@ -4061,12 +4070,13 @@ function attach(layer,meta) {
   // 旋转后视野的地面包围盒在斜向会很大。先用楼体包围圆和高程范围排除屏幕外对象。
   const center=layer.atlasFootBounds.getCenter();
   const radius=center.distanceTo(layer.atlasFootBounds.max);
+  const cx=center.x-origin14.x,cy=center.y-origin14.y;
   const modelMargin=meta.i===Gym.id || meta.i===HE10.id || pavilion || parts ? 5 : 1;
   layer.inView=function(view,scale,origin){
-    const point=project14(center,ItoTerrain.datum);
-    const x=point.x*scale-origin.x,y=point.y*scale-origin.y;
+    const x=(origin14.x+cx*cos-cy*sin)*scale-origin.x;
     const width=(radius+modelMargin)*scale;
     if(x+width<view.min.x || x-width>view.max.x)return false;
+    const y=(origin14.y+(cx*sin+cy*cos)*camera.pitch)*scale-origin.y;
     const lift=terrainLift()*scale;
     const top=Math.max(roof,this.atlasLevels.high)-ItoTerrain.datum;
     const base=Math.min(floor,this.atlasLevels.low)-ItoTerrain.datum;
@@ -4108,23 +4118,26 @@ function attach(layer,meta) {
     const ox=origin14.x*scale-origin.x,oy=origin14.y*scale-origin.y-(floor-ItoTerrain.datum)*lift;
     const snap=meta.x && !this.gesturePreview;
     const box={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
-    const grounds=[];
+    // 单次手势中每栋楼只分配一次投影坐标。正式图层的命中轮廓与手势缓冲区分开。
+    const {rings,grounds}=this.gesturePreview ? (this.coords??={rings:[],grounds:[]}) : {rings:[],grounds:[]};
     let low=Infinity,high=-Infinity;
-    const rings=footprint.map((r,k)=>{
-      const ground=grounds[k]=[];
-      return r.map((p,i)=>{
+    for(let k=0;k<footprint.length;k++){
+      const r=footprint[k],ground=grounds[k]??=[],points=rings[k]??=[];
+      for(let i=0;i<r.length;i++){
+        const p=r[i];
         const u=p.x-origin14.x,v=p.y-origin14.y;
         const x=ox+(u*cos-v*sin)*scale,y=oy+(u*sin+v*cos)*camera.pitch*scale;
         const gy=y+(floor-siteHeights[k][i])*lift;
-        ground.push(snap ? [Math.round(x),Math.round(gy)] : [x,gy]);
+        const g=ground[i]??=[0,0],q=points[i]??=[0,0];
+        g[0]=snap ? Math.round(x) : x;g[1]=snap ? Math.round(gy) : gy;
+        q[0]=x;q[1]=y;
         low=Math.min(low,gy);high=Math.max(high,gy);
         if(k===0){
           box.x0=Math.min(box.x0,x);box.x1=Math.max(box.x1,x);
           box.y0=Math.min(box.y0,y);box.y1=Math.max(box.y1,y);
         }
-        return [x,y];
-      });
-    });
+      }
+    }
     const h=(roof-floor)*scale*Math.sqrt(1-camera.pitch**2)/ItoTerrain.metres;
     const bb=this._pxBounds=L.bounds([snap?Math.floor(box.x0):box.x0,Math.min(box.y0-h-2,Math.floor(low))],
       [snap?Math.ceil(box.x1):box.x1,Math.max(box.y1+2,Math.ceil(high))]);
@@ -4453,11 +4466,19 @@ const Renderer=L.Canvas.extend({
       gesture.nearBounds=extent.pad(.45);
       gesture.nearLayers=gesture.layers.filter(layer=>gesture.nearBounds.intersects(layer.atlasFootBounds));
     }
+    const previews=gesture.previews??=new Map();
     for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
-      const preview={_map:map,options:layer.options,gesturePreview:k,roomHost:layer===this._roomLayer};
+      let entry=previews.get(layer);
+      if(!entry){
+        entry={layer:{_map:map,options:layer.options}};
+        previews.set(layer,entry);
+      }
+      const preview=entry.layer;
+      preview.gesturePreview=k;
+      preview.roomHost=layer===this._roomLayer;
       layer.projectBuilding.call(preview);
-      if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
+      if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push(entry);
     }
     orderBuildings(draw,visible);
     ctx.save();ctx.scale(k,k);ctx.translate(-min.x,-min.y);
@@ -4842,7 +4863,18 @@ function showaFleet(feed) {
 
 </script>
 <script>
-// 手势中的底图按地面切平面变换，可见楼体逐帧按新朝向重画。松手后用正式地形投影校准全部图层。
+// 转动时按新朝向绘制楼体，纯缩放时复用同一张预览，松手后校准全部图层。
+const zoomRebaseScale=.85;
+function zoomPreviewFrame(cached,screen,size,k){
+  // 双指移动时锚点也会漂移，四边都还在缓存内才可复用。
+  if(cached && screen.x<=k*cached.screen.x && size.x-screen.x<=k*(cached.size.x-cached.screen.x) &&
+      screen.y<=k*cached.screen.y && size.y-screen.y<=k*(cached.size.y-cached.screen.y))return cached;
+  if(k>=1)return {screen,size};
+  // 按锚点两侧分别留出缩到下次底图切换时所需的余量。
+  const left=screen.divideBy(zoomRebaseScale).ceil();
+  const right=size.subtract(screen).divideBy(zoomRebaseScale).ceil();
+  return {screen:left,size:left.add(right)};
+}
 function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   const root=map.getContainer(),pane=map.getPane('mapPane');
   const stage=document.createElement('div');stage.className='atlas-stage';
@@ -4931,7 +4963,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
     // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
     // 默认画布两侧各有 10% 余量，缩到 1/1.2 之前直接切到下一级缓存。
-    const shrinking=k<.85;
+    const shrinking=k<zoomRebaseScale;
     if(Math.abs(turn)>.64 || k>2.2 || shrinking || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
       commit(g,false,shrinking ? Math.floor(g.z) : Math.round(g.z));
       k=2**(g.z-map.getZoom());turn=0;
@@ -4958,27 +4990,19 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         const q=inverse.transformPoint(pt);return renderer._bounds.contains(L.point(q.x-offset.x,q.y-offset.y));
       });
       root.classList.toggle('atlas-scale-preview',Boolean(covers));
+      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch'||g.kind==='settle');
+      if(!zoomOnly)g.zoomImage=null;
+      const bitmap=zoomOnly && !covers ? zoomPreviewFrame(g.zoomImage,g.screen,size,k) : null;
+      const reuse=bitmap && bitmap===g.zoomImage;
+      const drawSize=bitmap?.size || size,drawAnchor=bitmap?.screen || g.screen;
       if(!covers){
         if(!canvas.isConnected)renderer._container.before(canvas);
-        if(canvas.width!==size.x)canvas.width=size.x;
-        if(canvas.height!==size.y)canvas.height=size.y;
-      }
-
-      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch'||g.kind==='settle');
-      const cached=zoomOnly && g.zoomImage;
-      // 双指间距变化时中心也会漂移，只要放大后的缓存仍覆盖视口就平移复用。
-      const reuse=cached && k>=1 &&
-        g.screen.x<=k*cached.screen.x && size.x-g.screen.x<=k*(size.x-cached.screen.x) &&
-        g.screen.y<=k*cached.screen.y && size.y-g.screen.y<=k*(size.y-cached.screen.y);
-      if(!zoomOnly)g.zoomImage=null;
-      if(!covers){
+        if(canvas.width!==drawSize.x)canvas.width=drawSize.x;
+        if(canvas.height!==drawSize.y)canvas.height=drawSize.y;
         const transform=new DOMMatrix().translate(-offset.x,-offset.y).multiply(inverse);
-        if(zoomOnly && k>=1){
-          const anchor=reuse ? cached.screen : g.screen;
-          transform.translateSelf(g.screen.x,g.screen.y).scaleSelf(k).translateSelf(-anchor.x,-anchor.y);
-        }
+        if(bitmap)transform.translateSelf(g.screen.x,g.screen.y).scaleSelf(k).translateSelf(-drawAnchor.x,-drawAnchor.y);
         canvas.style.transform=transform.toString();
-        if(!reuse)ctx.clearRect(0,0,size.x,size.y);
+        if(!reuse)ctx.clearRect(0,0,drawSize.x,drawSize.y);
       }
       const old=atlas.camera.angle,oldPitch=atlas.camera.pitch;
       try{
@@ -4993,9 +5017,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
           if(Number.isFinite(layer._roadHeading))updateVehicleFacing(layer,layer._roadHeading);
         }
         if(!covers && !reuse){
-          const cacheZoom=zoomOnly && k>=1;
-          renderer.drawGesture(ctx,g.geo,g.screen,cacheZoom ? 1 : k,size,g);
-          g.zoomImage=cacheZoom ? {screen:g.screen} : null;
+          renderer.drawGesture(ctx,g.geo,drawAnchor,bitmap ? 1 : k,drawSize,g);
+          g.zoomImage=bitmap;
         }
       }finally{atlas.setAngle(old);atlas.camera.pitch=oldPitch;}
     }
@@ -9315,18 +9338,23 @@ const separateBlock=new RegExp('(?:^|[\\s,·・/])'+roomBlock.source+'(?=$|[\\s,
 const leadingBlock=new RegExp('^'+roomBlock.source);
 function roomScope(query){
   const input=query.normalize('NFKC').toLowerCase().trim()
-    .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層))\s*\)/g,' $1 ');
+    .replace(/[:_]/g,' ')
+    .replace(/\b([wec])[-‐‑ー](\d)(?=[\s,·・/-])/g,'$1$2')
+    .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)|[a-z]?-?\d{3,4}(?:号?室)?)\s*\)/g,' $1 ');
   const prefix=input.match(separateBlock) || input.match(leadingBlock);
   if(!prefix)return null;
   const before=input.slice(0,prefix.index).replace(/[\s,·・/]+$/,'');
   const after=input.slice(prefix.index+prefix[0].length).replace(/^[\s,·・/-]+/,'');
-  const rest=(before+' '+after).trim();
+  const rest=(before+' '+after).trim().replace(/^の\s*(?=[a-z]?\d)/,'');
   if(!rest)return null;
   const zone=/^(w|ウ|西)/.test(prefix[1])?'w':/^(e|イ|东|東)/.test(prefix[1])?'e':'c';
   const digit=n=>Number(n)||'〇一二三四五六七八九'.indexOf(n);
   const block=zone+digit(prefix[2]);
-  let tail=rest.replace(/[\s,]+/g,'');
-  let level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-·・/]?/);
+  // 将 A棟、A区等写法限定为房号前缀，不能丢掉字母后跨区推荐。
+  const wingLabel=/^([a-z])\s*(?:棟|栋|区|區|座|wing)[\s,·・/-]*/;
+  const wing=rest.match(wingLabel);
+  let tail=rest.slice(wing?.[0].length || 0).replace(/[\s,]+/g,'');
+  let level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-‐‑ー·・/]?/);
   if(level){
     tail=tail.slice(level[0].length);
   }else{
@@ -9334,12 +9362,20 @@ function roomScope(query){
     level=rest.match(/[-·・/,\s]+(\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)$/);
     if(level)tail=tail.slice(0,-level[0].replace(/[\s,]+/g,'').length);
   }
+  const afterLevel=!wing && tail.match(wingLabel);
+  if(afterLevel)tail=tail.slice(afterLevel[0].length);
+  const letter=(wing || afterLevel)?.[1];
   // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
   tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室)(?=[a-z]?[- ]?\d)/,'')
     .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室)$/,'$1');
+  if(letter){
+    if(!roomsByBlock.get(block)?.some(row=>row.wing.startsWith(letter)) ||
+       !/^[-‐‑ー]?[\doil]{0,3}$/.test(tail.startsWith(letter)?tail.slice(1):tail))return {block,invalid:true};
+    if(!tail.startsWith(letter))tail=letter+tail;
+  }
   const number=PlaceSearch.normalize(tail);
   const wingOnly=/^[a-z]$/.test(number) && roomsByBlock.get(block)?.some(row=>row.wing.startsWith(number));
-  if(!level && !wingOnly && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
+  if(!level && !letter && !wingOnly && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
   return {block,floor:level?String(digit(level[1])):'',number};
 }
 function findClassrooms(query){
@@ -9352,6 +9388,7 @@ function findClassrooms(query){
   }
   const scope=roomScope(query);
   if(!scope)return null;
+  if(scope.invalid)return [];
   const {block,floor,number}=scope;
   const rows=roomsByBlock.get(block)||[];
   const candidates=rows.filter(row=>!floor || row.room.floor===floor);

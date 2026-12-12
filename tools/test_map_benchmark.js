@@ -44,6 +44,30 @@ test('静置测试对照预计车位与屏幕车标，剔除停站和视口外�
   assert.match(meter.result(),/行驶采样 2 次，车标位置重复 1 次，最大相邻位移 2.00 px，最大单帧位移偏差 1.02 px/);
 });
 
+test('缩小预览覆盖偏心锚点四边，移动出缓存后才重绘',()=>{
+  const camera=fs.readFileSync(path.join(__dirname,'../map-camera.js'),'utf8');
+  const frame=vm.runInNewContext(camera.slice(0,camera.indexOf('function installMapCamera('))+';zoomPreviewFrame');
+  const point=(x,y)=>({x,y,divideBy:k=>point(x/k,y/k),ceil:()=>point(Math.ceil(x),Math.ceil(y)),
+    add:p=>point(x+p.x,y+p.y),subtract:p=>point(x-p.x,y-p.y)});
+  for(const size of [point(1200,800),point(393,852)]){
+    const p=point(size.x*.83,size.y*.21);
+    const normal=frame(null,p,size,1.2);
+    assert.equal(normal.size,size);
+    const padded=frame(normal,p,size,.99);
+    assert.notEqual(normal,padded);
+    for(const k of [.98,.92,.85,1,1.4]){
+      assert.equal(frame(padded,p,size,k),padded);
+      for(const axis of ['x','y']){
+        const start=p[axis]-k*padded.screen[axis];
+        assert.ok(start<=0 && start+k*padded.size[axis]>=size[axis]-1e-8);
+      }
+    }
+    assert.equal(frame(padded,p.add(point(3,4)),size,.95),padded);
+    assert.notEqual(frame(padded,p.add(point(20,20)),size,.85),padded);
+    assert.notEqual(frame(padded,p,size.add(point(0,200)),.9),padded);
+  }
+});
+
 test('3D 滚轮以指针位移累计，正反半级对称吸附并遵守缩放边界',()=>{
   const camera=fs.readFileSync(path.join(__dirname,'../map-camera.js'),'utf8');
   const wheel=camera.slice(camera.indexOf('  function wheelFrame('),camera.indexOf("  root.addEventListener('pointerdown'",camera.indexOf('  function wheelFrame(')));

@@ -727,12 +727,13 @@ function attach(layer,meta) {
   // 旋转后视野的地面包围盒在斜向会很大。先用楼体包围圆和高程范围排除屏幕外对象。
   const center=layer.atlasFootBounds.getCenter();
   const radius=center.distanceTo(layer.atlasFootBounds.max);
+  const cx=center.x-origin14.x,cy=center.y-origin14.y;
   const modelMargin=meta.i===Gym.id || meta.i===HE10.id || pavilion || parts ? 5 : 1;
   layer.inView=function(view,scale,origin){
-    const point=project14(center,ItoTerrain.datum);
-    const x=point.x*scale-origin.x,y=point.y*scale-origin.y;
+    const x=(origin14.x+cx*cos-cy*sin)*scale-origin.x;
     const width=(radius+modelMargin)*scale;
     if(x+width<view.min.x || x-width>view.max.x)return false;
+    const y=(origin14.y+(cx*sin+cy*cos)*camera.pitch)*scale-origin.y;
     const lift=terrainLift()*scale;
     const top=Math.max(roof,this.atlasLevels.high)-ItoTerrain.datum;
     const base=Math.min(floor,this.atlasLevels.low)-ItoTerrain.datum;
@@ -774,23 +775,26 @@ function attach(layer,meta) {
     const ox=origin14.x*scale-origin.x,oy=origin14.y*scale-origin.y-(floor-ItoTerrain.datum)*lift;
     const snap=meta.x && !this.gesturePreview;
     const box={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
-    const grounds=[];
+    // 单次手势中每栋楼只分配一次投影坐标。正式图层的命中轮廓与手势缓冲区分开。
+    const {rings,grounds}=this.gesturePreview ? (this.coords??={rings:[],grounds:[]}) : {rings:[],grounds:[]};
     let low=Infinity,high=-Infinity;
-    const rings=footprint.map((r,k)=>{
-      const ground=grounds[k]=[];
-      return r.map((p,i)=>{
+    for(let k=0;k<footprint.length;k++){
+      const r=footprint[k],ground=grounds[k]??=[],points=rings[k]??=[];
+      for(let i=0;i<r.length;i++){
+        const p=r[i];
         const u=p.x-origin14.x,v=p.y-origin14.y;
         const x=ox+(u*cos-v*sin)*scale,y=oy+(u*sin+v*cos)*camera.pitch*scale;
         const gy=y+(floor-siteHeights[k][i])*lift;
-        ground.push(snap ? [Math.round(x),Math.round(gy)] : [x,gy]);
+        const g=ground[i]??=[0,0],q=points[i]??=[0,0];
+        g[0]=snap ? Math.round(x) : x;g[1]=snap ? Math.round(gy) : gy;
+        q[0]=x;q[1]=y;
         low=Math.min(low,gy);high=Math.max(high,gy);
         if(k===0){
           box.x0=Math.min(box.x0,x);box.x1=Math.max(box.x1,x);
           box.y0=Math.min(box.y0,y);box.y1=Math.max(box.y1,y);
         }
-        return [x,y];
-      });
-    });
+      }
+    }
     const h=(roof-floor)*scale*Math.sqrt(1-camera.pitch**2)/ItoTerrain.metres;
     const bb=this._pxBounds=L.bounds([snap?Math.floor(box.x0):box.x0,Math.min(box.y0-h-2,Math.floor(low))],
       [snap?Math.ceil(box.x1):box.x1,Math.max(box.y1+2,Math.ceil(high))]);
@@ -1119,11 +1123,19 @@ const Renderer=L.Canvas.extend({
       gesture.nearBounds=extent.pad(.45);
       gesture.nearLayers=gesture.layers.filter(layer=>gesture.nearBounds.intersects(layer.atlasFootBounds));
     }
+    const previews=gesture.previews??=new Map();
     for(const layer of gesture.nearLayers){
       if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
-      const preview={_map:map,options:layer.options,gesturePreview:k,roomHost:layer===this._roomLayer};
+      let entry=previews.get(layer);
+      if(!entry){
+        entry={layer:{_map:map,options:layer.options}};
+        previews.set(layer,entry);
+      }
+      const preview=entry.layer;
+      preview.gesturePreview=k;
+      preview.roomHost=layer===this._roomLayer;
       layer.projectBuilding.call(preview);
-      if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push({layer:preview});
+      if(preview.atlasItem && visible.intersects(preview._pxBounds))draw.push(entry);
     }
     orderBuildings(draw,visible);
     ctx.save();ctx.scale(k,k);ctx.translate(-min.x,-min.y);

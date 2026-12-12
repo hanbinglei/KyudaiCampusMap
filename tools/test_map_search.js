@@ -84,6 +84,32 @@ test('房号、楼层、楼栋换序及号室简写仍限定同一栋，楼层�
   }
 });
 
+test('分区词按同楼的字母房号筛选，显式分区冲突时不推荐其他楼或字母',()=>{
+  for(const q of ['E1 A区101','イースト1号館 A棟 101号室','E1 A棟 1階 101','East 1 1F A wing 101',
+    'Ｅ１：Ａ棟１０１（１Ｆ）','E1 A座 A-101','E1 A栋教室101','E1 (A-101)']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,1,q);
+    assert.equal(hits[0].obj.code,'A-101',q);
+    assert.ok(hits[0].exact,q);
+  }
+  for(const q of ['W-2 305','W2：305','W2 ３Ｆー３０５','ウエスト2号館の305号室','W2（305）','W2_305']){
+    assert.deepEqual(Array.from(ctx.searchAll(q),hit=>hit.obj.code),['305'],q);
+  }
+  for(const q of ['E2 A棟101','E1 A棟B-101','E1 D区103','W2 A区305','E1 A区101 2F','W-2 5F 305']){
+    assert.equal(ctx.searchAll(q).length,0,q);
+  }
+  assert.deepEqual(Array.from(ctx.alternateRoomFloors(ctx.roomScope('E1 A区101 2F')),r=>r.obj.code),['A-101']);
+  for(const room of ctx.classrooms){
+    const match=room.code.match(/^(?:W1-)?([A-Z])-(\d{3})$/);
+    if(!match)continue;
+    const block=ctx.shortCodes(ctx.annotations[room.building].name_ja).find(c=>/^[ewc][1-9]$/.test(c));
+    const q=block+' '+match[1]+'棟 '+match[2];
+    const hits=ctx.searchAll(q);
+    assert.ok(hits.some(r=>r.exact && r.obj===room),q);
+    assert.ok(hits.every(r=>r.obj.code===room.code && r.obj.building===room.building),q);
+  }
+});
+
 test('教室移出可用地图区域或缩到全校时收起，正常视角和像素舍入不触发',()=>{
   const outside=vm.runInNewContext(section('function roomOutOfView(', 'const RoomPopup=')+';roomOutOfView');
   const check=(change={},zoom=18,minZoom=13)=>outside(

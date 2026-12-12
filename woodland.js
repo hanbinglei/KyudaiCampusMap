@@ -71,12 +71,13 @@ const CampusWoodland=(()=>{
         if(!tile)continue;
         for(const t of tile){
           if(t.lod>=limit)continue;
-          const root=atlas.project14(t.root,t.ground).multiplyBy(k).subtract(origin);
+          const root=atlas.project14(t.root,t.ground);
+          const px=root.x*k-origin.x,py=root.y*k-origin.y;
           const r=t.size*unit,w=4.4*r+1,h=(8*t.ratio+4.4)*r+1;
-          if(root.x+w<view.min.x || root.x-w>view.max.x || root.y+w<view.min.y || root.y-h>view.max.y)continue;
+          if(px+w<view.min.x || px-w>view.max.x || py+w<view.min.y || py-h>view.max.y)continue;
           const img=sprite(t.variant,t.ratio,preview),scale=r/img.density;
-          const tree={img,scale,x:root.x+img.minX*scale,y:root.y+img.minY*scale};
-          const depth=root.y+(t.ground-ItoTerrain.datum)*lift;
+          const tree={img,scale,x:px+img.minX*scale,y:py+img.minY*scale};
+          const depth=py+(t.ground-ItoTerrain.datum)*lift;
           result.push({layer:{atlasItem:{depth,tree}}});
         }
       }

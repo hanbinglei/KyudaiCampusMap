@@ -4562,18 +4562,23 @@ const separateBlock=new RegExp('(?:^|[\\s,·・/])'+roomBlock.source+'(?=$|[\\s,
 const leadingBlock=new RegExp('^'+roomBlock.source);
 function roomScope(query){
   const input=query.normalize('NFKC').toLowerCase().trim()
-    .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層))\s*\)/g,' $1 ');
+    .replace(/[:_]/g,' ')
+    .replace(/\b([wec])[-‐‑ー](\d)(?=[\s,·・/-])/g,'$1$2')
+    .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)|[a-z]?-?\d{3,4}(?:号?室)?)\s*\)/g,' $1 ');
   const prefix=input.match(separateBlock) || input.match(leadingBlock);
   if(!prefix)return null;
   const before=input.slice(0,prefix.index).replace(/[\s,·・/]+$/,'');
   const after=input.slice(prefix.index+prefix[0].length).replace(/^[\s,·・/-]+/,'');
-  const rest=(before+' '+after).trim();
+  const rest=(before+' '+after).trim().replace(/^の\s*(?=[a-z]?\d)/,'');
   if(!rest)return null;
   const zone=/^(w|ウ|西)/.test(prefix[1])?'w':/^(e|イ|东|東)/.test(prefix[1])?'e':'c';
   const digit=n=>Number(n)||'〇一二三四五六七八九'.indexOf(n);
   const block=zone+digit(prefix[2]);
-  let tail=rest.replace(/[\s,]+/g,'');
-  let level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-·・/]?/);
+  // 将 A棟、A区等写法限定为房号前缀，不能丢掉字母后跨区推荐。
+  const wingLabel=/^([a-z])\s*(?:棟|栋|区|區|座|wing)[\s,·・/-]*/;
+  const wing=rest.match(wingLabel);
+  let tail=rest.slice(wing?.[0].length || 0).replace(/[\s,]+/g,'');
+  let level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-‐‑ー·・/]?/);
   if(level){
     tail=tail.slice(level[0].length);
   }else{
@@ -4581,12 +4586,20 @@ function roomScope(query){
     level=rest.match(/[-·・/,\s]+(\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)$/);
     if(level)tail=tail.slice(0,-level[0].replace(/[\s,]+/g,'').length);
   }
+  const afterLevel=!wing && tail.match(wingLabel);
+  if(afterLevel)tail=tail.slice(afterLevel[0].length);
+  const letter=(wing || afterLevel)?.[1];
   // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
   tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室)(?=[a-z]?[- ]?\d)/,'')
     .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室)$/,'$1');
+  if(letter){
+    if(!roomsByBlock.get(block)?.some(row=>row.wing.startsWith(letter)) ||
+       !/^[-‐‑ー]?[\doil]{0,3}$/.test(tail.startsWith(letter)?tail.slice(1):tail))return {block,invalid:true};
+    if(!tail.startsWith(letter))tail=letter+tail;
+  }
   const number=PlaceSearch.normalize(tail);
   const wingOnly=/^[a-z]$/.test(number) && roomsByBlock.get(block)?.some(row=>row.wing.startsWith(number));
-  if(!level && !wingOnly && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
+  if(!level && !letter && !wingOnly && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
   return {block,floor:level?String(digit(level[1])):'',number};
 }
 function findClassrooms(query){
@@ -4599,6 +4612,7 @@ function findClassrooms(query){
   }
   const scope=roomScope(query);
   if(!scope)return null;
+  if(scope.invalid)return [];
   const {block,floor,number}=scope;
   const rows=roomsByBlock.get(block)||[];
   const candidates=rows.filter(row=>!floor || row.room.floor===floor);

@@ -2,11 +2,19 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
   // 顶点的东、南坐标不随相机变化，模型建好后只转换一次。
-  function localPoint([x,y,z]){
-    const [east,south]=toMap(x,y);
-    return [east,south,z];
+  // 同一块构件的相邻面共用顶点。各视角只重投影一次，屏幕坐标留作下次计算。
+  const vertices=[],index=new Map();
+  function vertex(point){
+    let v=index.get(point);
+    if(!v){
+      const [east,south]=toMap(point[0],point[1]);
+      v={east,south,height:point[2],screen:[0,0,0]};
+      vertices.push(v);index.set(point,v);
+    }
+    return v.screen;
   }
-  const geometry=faces.map(f=>({points:f.points.map(localPoint),colour:f.colour}));
+  const geometry=faces.map(f=>({p:f.points.map(vertex),colour:f.colour}));
+  index.clear();
   const [pivotEast,pivotSouth]=toMap(...pivot);
   let cached;
   function sprite(angle,pitch,near,verticalScale=1,sampling=density) {
@@ -14,8 +22,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     const turn=angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn),up=Math.sqrt(1-pitch*pitch);
     const pivotX=pivotEast*c-pivotSouth*s,pivotY=pivotEast*s+pivotSouth*c;
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
-    function project([east,south,z]) {
-      z*=verticalScale;
+    for(let i=0;i<vertices.length;i++){
+      const {east,south,height,screen}=vertices[i],z=height*verticalScale;
       const across=east*c-south*s,toward=east*s+south*c,dist=(toward-pivotY)*up+z*pitch;
       // 近景用透视投影；降低观察点即可看到檐底。地图总览仍与地理底图共用正交投影。
       const k=near?distance/(distance-dist):1;
@@ -23,9 +31,8 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       const y=(pivotY*pitch+((toward-pivotY)*pitch-z*up)*k)*sampling;
       left=Math.min(left,x);right=Math.max(right,x);
       top=Math.min(top,y);bottom=Math.max(bottom,y);
-      return [x,y,near?k:dist];
+      screen[0]=x;screen[1]=y;screen[2]=near?k:dist;
     }
-    const projected=geometry.map(f=>({p:f.points.map(project),colour:f.colour}));
     const minX=Math.floor(left)-1,minY=Math.floor(top)-1;
     const width=Math.ceil(right)-minX+2,height=Math.ceil(bottom)-minY+2;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -46,8 +53,9 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
         if(mid[1]>last[1]){const p=mid;mid=last;last=p;}
         if(top[1]>mid[1]){const p=top;top=mid;mid=p;}
       }
+      const ax=a[0],ay=a[1],az=a[2],dz1=b[2]-az,dz2=c[2]-az;
       for(let y=y0;y<y1;y++){
-        const row=y+.5,vy=row-a[1];
+        const row=y+.5,vy=row-ay,rowIndex=(y-minY)*width-minX;
         let left=x0,right=x1;
         if(clip && row>top[1] && row<last[1]){
           const p=row<mid[1]?top:mid,q=row<mid[1]?mid:last;
@@ -57,16 +65,16 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
           right=Math.min(right,Math.ceil(Math.max(s,t))+1);
         }
         for(let x=left;x<right;x++){
-          const vx=x+.5-a[0],u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
+          const vx=x+.5-ax,u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
           if(u<0 || v<0 || u+v>1.00001)continue;
-          const pos=(y-minY)*width+x-minX,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+          const pos=rowIndex+x,z=az+u*dz1+v*dz2;
           if(z<zbuf[pos]-.00001)continue;
           zbuf[pos]=z;const i=pos*4;
           pixels.data[i]=color>>16;pixels.data[i+1]=(color>>8)&255;pixels.data[i+2]=color&255;pixels.data[i+3]=255;
         }
       }
     }
-    for(const {p,colour} of projected){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
+    for(const {p,colour} of geometry){triangle(p[0],p[1],p[2],colour);if(p.length===4)triangle(p[0],p[2],p[3],colour);}
     ctx.putImageData(pixels,0,0);
     cached={canvas,pixels:pixels.data,minX,minY,density:sampling,angle,pitch,near,verticalScale};return cached;
   }
