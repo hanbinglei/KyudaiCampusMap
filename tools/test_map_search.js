@@ -88,6 +88,34 @@ test('教室和办公室分批载入后可分别检索',()=>{
     ctx.buildPlaceSearch();
   }
 });
+test('楼栋和楼层限制教室范围，房号相同也不跨楼推荐',()=>{
+  for(const q of ['W2 3F 305','西二三楼305教室','ウエスト２号館３階３０５','West 2 Room 305']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,1,q);
+    assert.equal(hits[0].obj.building,10019151271,q);
+    assert.equal(hits[0].obj.code,'305',q);
+    assert.ok(hits[0].exact,q);
+  }
+  assert.equal(ctx.searchAll('2304').length,1);
+  assert.equal(ctx.searchAll('305').length,2);
+  assert.equal(ctx.searchAll('W2-2304').length,0);
+  assert.equal(ctx.searchAll('W2 5F 305').length,0);
+  assert.equal(ctx.searchAll('W4 311')[0].obj.code,'311講義室');
+  assert.equal(ctx.searchAll('E1 1F A101')[0].obj.code,'A-101');
+  assert.equal(ctx.searchAll('W1 2F B210')[0].obj.code,'W1-B-210');
+  assert.equal(ctx.searchAll('W2-3O5')[0].fuzzy,true);
+});
+
+test('按楼层列出全部教室，不推断缺失楼层或截断长列表',()=>{
+  for(const [q,building,floor] of [['C2 3F',165694554,'3'],['センター2号館3階',165694554,'3'],['W2 5F',10019151271,'5']]){
+    const hits=ctx.searchAll(q),rooms=ctx.classrooms.filter(r=>r.building===building && r.floor===floor);
+    assert.ok(rooms.length);
+    assert.equal(hits.length,rooms.length);
+    assert.ok(hits.every(r=>rooms.includes(r.obj) && !r.exact && !r.fuzzy));
+  }
+  assert.equal(ctx.searchAll('W2 2F 209').length,0);
+});
+
 test('教室逐条按房号检索；同号必须保留所在楼',()=>{
   const cache=new Map();
   for(const room of ctx.classrooms) {
@@ -95,6 +123,15 @@ test('教室逐条按房号检索；同号必须保留所在楼',()=>{
     assert.ok(cache.get(room.code).some(r=>r.exact && r.obj===room),room.name_ja);
   }
 });
+test('按楼栋短码和已知楼层检索，保留完整官方教室名',()=>{
+  for(const room of ctx.classrooms){
+    const block=ctx.shortCodes(ctx.annotations[room.building].name_ja).find(c=>/^[ewc][1-9]$/.test(c));
+    if(!block || !room.floor)continue;
+    const query=block+' '+room.floor+'F '+room.code;
+    assert.ok(ctx.searchAll(query).some(r=>r.obj===room && r.exact),query);
+  }
+});
+
 test('办公室逐条按正式名称检索并检查建筑引用',()=>{
   const ids=new Set(ctx.buildings.map(f=>f.properties.id));
   for(const o of offices) {

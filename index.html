@@ -106,6 +106,7 @@
   }
   .result-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
   .result-item:hover { background: #faf5f7; }
+  #results .key-selected { background:#f6e9ee; box-shadow:inset 3px 0 #8b1f41; }
   .result-item .r-name { font-size: 14px; color: #222; }
   .result-item .r-sub { font-size: 11px; color: #999; margin-top: 2px; }
   .result-item .r-tag {
@@ -267,6 +268,12 @@
   .indoor-list summary { cursor: pointer; color: #8b1f41; padding: 7px 0; font-weight: 600; }
   .indoor-list button { display: block; text-align: left; width: 100%; margin: 4px 0; padding: 9px; border: 1px solid #e6dedf; border-radius: 7px; background: #faf6f7; color: #5a2637; cursor: pointer; }
   .indoor-list button:active { background: #eadde1; transform: translateY(1px); }
+  .room-directory { width:min(256px,65vw); }
+  .room-directory .room-levels,.room-directory .room-numbers { display:flex; flex-wrap:wrap; gap:5px; }
+  .room-directory .room-numbers { margin-top:8px; max-height:min(24vh,175px); overflow:auto; overscroll-behavior:contain; }
+  .room-directory button { margin:0; width:auto; min-width:42px; padding:8px; text-align:center; font-size:13px; }
+  .room-numbers button { background:white; border-color:#dedbd5; color:#352e30; }
+  .room-levels button[aria-pressed="true"] { background:#8b1f41; border-color:#8b1f41; color:white; }
   .indoor-sources a { display: block; padding: 6px 0; color: #8b1f41; overflow-wrap: anywhere; }
   .popup-sub { color: #888; font-size: 11.5px; margin: 2px 0 6px; }
   .popup-btns button {
@@ -417,7 +424,7 @@ window.addEventListener('error',showMapScriptError,true);
 <div id="topbar">
   <div id="searchbox">
     <span>🔍</span>
-    <input id="q" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
+    <input id="q" enterkeyhint="search" aria-controls="results" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
     <select id="langswitch"></select>
   </div>
   <div id="chips"></div>
@@ -1961,9 +1968,42 @@ function routeButtons(lon, lat, placeRef = -1) {
   </div>`;
 }
 function fillRoomCount(node) {
-  const total=classrooms.filter(c=>c.building===Number(node.dataset.roomCount)).length;
-  node.hidden=!total;
-  node.textContent=total ? `🚪 ${total} ${T('classroom')}` : '';
+  const id=Number(node.dataset.roomCount);
+  const rooms=classrooms.filter(r=>r.building===id ||
+    (id===167423390 && r.source?.endsWith('/west34.html')));
+  node.hidden=!rooms.length;
+  if(!rooms.length)return;
+  const shared=rooms.some(r=>r.source?.endsWith('/west34.html'));
+  node.querySelector('summary').textContent=(shared?'West 3 / West 4 · ':'')+T('classroom')+' · '+rooms.length;
+  // 大楼可能收录近两百间教室。展开后只创建当前楼层的按钮。
+  node.ontoggle=()=>{
+    if(!node.isConnected)return;
+    if(!node.open || node.querySelector('.room-directory')){map._popup?.update();return;}
+    const levels=[...new Set(rooms.map(r=>r.floor))].sort((a,b)=>(Number(a)||Infinity)-(Number(b)||Infinity));
+    const body=document.createElement('div'),tabs=document.createElement('div'),list=document.createElement('div');
+    body.className='room-directory';
+    tabs.className='room-levels';
+    list.className='room-numbers';
+    function show(floor){
+      for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.floor===floor));
+      const group=rooms.filter(r=>r.floor===floor).sort(compareRoomCodes);
+      list.replaceChildren(...group.map(room=>{
+        const button=document.createElement('button');
+        button.type='button';button.textContent=room.code;
+        button.onclick=()=>gotoResult({kind:'room',obj:room});
+        return button;
+      }));
+      list.scrollTop=0;
+    }
+    for(const floor of levels){
+      const tab=document.createElement('button');
+      tab.type='button';tab.dataset.floor=floor;tab.textContent=roomFloor({floor});
+      tab.onclick=()=>{show(floor);map._popup?.update();};
+      tabs.append(tab);
+    }
+    body.append(tabs,list);node.append(body);show(levels[0]);
+    map._popup?.update();
+  };
 }
 
 function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) {
@@ -1992,7 +2032,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
     : (ann.name_ja || ann.name_zh);
 
   // 教室列表
-  const roomHtml = osmId ? `<div hidden data-room-count="${Number(osmId)}" style="margin:4px 0;font-size:12px;color:#666"></div>` : '';
+  const roomHtml = osmId ? `<details class="indoor-list" hidden data-room-count="${Number(osmId)}"><summary></summary></details>` : '';
 
   /* 最近的 AED —— 只在【已经在找 AED】时才出现。
      这张图的日常用途是找食堂、便利店、厕所、巴士，每点一栋楼都跳一行急救信息
@@ -2061,7 +2101,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   const count=content.querySelector('[data-room-count]');
   if(count)fillRoomCount(count);
   const popup = L.popup({maxWidth:290}).setLatLng(latlng).setContent(content).openOn(map);
-  popup.getElement().querySelectorAll('details.indoor-list').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
+  popup.getElement().querySelectorAll('details.indoor-list:not([data-room-count])').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
     button.addEventListener('click', () => {
       const f = facilities.find(f => f.id === button.dataset.indoorId);
@@ -4426,7 +4466,59 @@ function findFaculty(query) {
 }
 
 /** 建索引时保留原始对象，结果点击继续走与地图标记相同的定位入口。 */
+// 房号和楼层采用目录中的明确记录。West 3、4 合列的条目仍保留两个楼名。
+const roomOrder=new Intl.Collator('ja',{numeric:true});
+const compareRoomCodes=(a,b)=>roomOrder.compare(a.code,b.code);
+const roomsByNumber=new Map(),roomsByBlock=new Map();
+function indexClassroom(room,labels){
+  const blocks=new Set(shortCodes(labels.join(' ')).filter(s=>/^[wec]\d$/.test(s)));
+  const numbers=new Set([room.code,...(room.aliases||[])].map(PlaceSearch.normalize));
+  for(const number of numbers){
+    if(!roomsByNumber.has(number))roomsByNumber.set(number,[]);
+    roomsByNumber.get(number).push(room);
+  }
+  for(const block of blocks){
+    if(!roomsByBlock.has(block))roomsByBlock.set(block,[]);
+    const code=PlaceSearch.normalize(room.code);
+    if(code.startsWith(block))numbers.add(code.slice(block.length));
+    roomsByBlock.get(block).push({room,numbers});
+  }
+}
+function roomScope(query){
+  const text=query.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const prefix=text.match(/^(west(?:zone)?|ウエスト|西区?|w|east(?:zone)?|イースト|[东東]区?|e|center(?:zone)?|センター|中心区?|中央区?|c)([1-9一二三四五六七八九])(?:号[館馆棟楼])?[-·・/]?(.+)$/);
+  if(!prefix)return null;
+  const zone=/^(w|ウ|西)/.test(prefix[1])?'w':/^(e|イ|东|東)/.test(prefix[1])?'e':'c';
+  const digit=n=>Number(n)||'〇一二三四五六七八九'.indexOf(n);
+  const block=zone+digit(prefix[2]);
+  let tail=prefix[3];
+  const level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-·・/]?/);
+  if(level)tail=tail.slice(level[0].length);
+  // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
+  tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室)(?=[a-z]?[- ]?\d)/,'')
+    .replace(/(\d)(?:教室|講義室|讲义室)$/,'$1');
+  if(!level && !/^[a-z]?[-‐‑ー]?\d[\doil-]{1,6}$/i.test(tail))return null;
+  return {block,floor:level?String(digit(level[1])):'',number:PlaceSearch.normalize(tail)};
+}
+function findClassrooms(query){
+  const hit=room=>({kind:'room',obj:room,score:132,exact:true,fuzzy:false});
+  const code=PlaceSearch.normalize(query);
+  if(/^[a-z]?\d{3,5}$/.test(code) && roomsByNumber.has(code))return roomsByNumber.get(code).map(hit);
+  const scope=roomScope(query);
+  if(!scope)return null;
+  const {block,floor,number}=scope;
+  const rows=roomsByBlock.get(block)||[];
+  const candidates=rows.filter(row=>!floor || row.room.floor===floor);
+  if(!number)return candidates.map(row=>({kind:'room',obj:row.room,exact:false,fuzzy:false,score:106}))
+    .sort((a,b)=>compareRoomCodes(a.obj,b.obj));
+  const matches=candidates.filter(row=>row.numbers.has(number));
+  if(matches.length)return matches.map(row=>hit(row.room));
+  const corrected=number.replace(/o/g,'0').replace(/[il]/g,'1');
+  if(corrected===number)return [];
+  return candidates.filter(row=>row.numbers.has(corrected)).map(row=>({...hit(row.room),exact:false,fuzzy:true}));
+}
 function buildPlaceSearch(refreshFaculty=true) {
+  roomsByNumber.clear();roomsByBlock.clear();
   if(refreshFaculty)indexFaculty();
   placeIndexDirty=false;
   const records=[];
@@ -4435,6 +4527,7 @@ function buildPlaceSearch(refreshFaculty=true) {
     const a=annotations[r.building] || {};
     const labels=names(a).filter(Boolean);
     if(r.source?.endsWith('/west34.html')) labels.push('West 3','ウエスト3号館');
+    indexClassroom(r,labels);
     const prefixes=labels.concat(shortCodes(labels.join(' ')),Object.values(I18N).map(d=>d.classroom),'room','講義室');
     const exact=prefixes.flatMap(label=>[label+r.code,r.code+label]);
     add('room',r,[r.code,...names(r)],r.aliases,labels,[r.code,...exact]);
@@ -4518,10 +4611,14 @@ function searchAll(input) {
     .replace(/^(?:(?:where (?:is|are|can i find)|how (?:do i|to) get to|how can i find|take me to|directions to|find|nearest)(?: the)?\s+|(?:où (?:est|se trouve)|d[oó]nde (?:est[aá]|hay))\s+(?:(?:la|le|el|los|las)\s+)?|(?:请问|学校里|校园里|校内哪里|哪里能|哪里可以|哪儿能|我想去|我想找|我想|请带我去|怎么去|附近的|最近的))+/iu,'')
     .replace(/(?:在哪里|在哪儿|在哪[里裡]?|怎么走|はどこ(?:ですか)?|へ行きたい|은 어디(?:에요)?|는 어디(?:에요)?|어디예요|어디|कहाँ है)[?？。!\s]*$/u,'').trim();
   let query=stripped || input;
+  const rooms=findClassrooms(query);
+  if(rooms)return rooms;
   if (/\d/.test(query)) {
     const unwrapped=query.replace(/\b(?:classroom|room|salle|aula)\s+(?=[a-z]?[- ]?[\d０-９])/giu, '').replace(/^(?:教室|讲义室|講義室|classroom|room|salle|aula|강의실|कक्षा)\s*|\s*(?:教室|讲义室|講義室|강의실)$/giu,'').trim() || query;
     if(unwrapped!==query) {
       // 第1講義室 等正式房号自带后缀，先保留完整写法。
+      const direct=findClassrooms(unwrapped);
+      if(direct?.length)return direct;
       const literal=rankedPlaces(query);
       if(literal[0]?.exact) return literal;
       query=unwrapped;
@@ -4611,7 +4708,31 @@ function searchCampusMap(query){
   $('q').dispatchEvent(new Event('input'));
   return true;
 }
+let selectedResult=null;
+$('q').addEventListener('keydown',e=>{
+  if(e.isComposing || e.keyCode===229 || resultsDiv.style.display!=='block')return;
+  if(e.key==='Escape'){
+    e.preventDefault();clearCategory();return;
+  }
+  if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
+  const rows=[...resultsDiv.querySelectorAll('[data-i]')];
+  if(!rows.length)return;
+  e.preventDefault();
+  if(e.key==='Enter'){
+    if(selectedResult && rows.includes(selectedResult))selectedResult.click();
+    else if(rows.length===1 && rows[0].hasAttribute('data-room-exact'))rows[0].click();
+    return;
+  }
+  const current=rows.indexOf(selectedResult);
+  const next=e.key==='ArrowDown'?(current+1)%rows.length:current<=0?rows.length-1:current-1;
+  selectedResult?.classList.remove('key-selected');
+  selectedResult=rows[next];
+  selectedResult.classList.add('key-selected');
+  selectedResult.scrollIntoView({block:'nearest'});
+});
 $('q').addEventListener('input', () => {
+  selectedResult=null;
+  resultsDiv.scrollTop=0;
   const raw = $('q').value.trim();
   if (!raw) { clearCategory(); return; }
   const hits = searchAll(raw);
@@ -4624,7 +4745,7 @@ $('q').addEventListener('input', () => {
   }
   if (activeCat) clearCategory();
   const incomplete=searchDirectories.some(d=>d.state==='loading' || d.state==='failed');
-  const suggest = hits.length === 0 && !incomplete;
+  const suggest = hits.length === 0 && !incomplete && !roomScope(raw);
   const rs = suggest ? suggestedPlaces : hits;
   resultsDiv.style.display = 'block';
   if (!rs.length) {
@@ -4665,7 +4786,7 @@ $('q').addEventListener('input', () => {
     }
     if (r.kind === 'room') {
       const b = buildings.find(f => f.properties.id === r.obj.building);
-      return `<div class="result-item" data-i="${i}">
+      return `<div class="result-item" data-i="${i}"${r.exact?' data-room-exact':''}>
         <div class="r-name"><span class="r-tag">${T('classroom')}</span>${busEsc(r.obj.code)}${roomExtraName(r.obj)}${fz}</div>
         <div class="r-sub">${roomBuilding(r.obj, b)} · ${roomFloor(r.obj)}</div></div>`;
     }
@@ -4786,6 +4907,7 @@ function roomPlan(room) {
 }
 
 function openRoom(room) {
+  cameraControls.finish();
   const building = buildings.find(f => f.properties.id === room.building);
   const point = building ? centroidOf(building) : room.latlon;
   if (!point) return;

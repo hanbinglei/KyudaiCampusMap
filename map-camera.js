@@ -40,6 +40,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     compass.hidden=!atlas.camera.active;
     if(compass.hidden)hint.hidden=true;
   }
+  map.on('popupopen',()=>{hint.hidden=true;});
   function point(e){
     const r=gesture?.rect || root.getBoundingClientRect();return L.point(e.clientX-r.left,e.clientY-r.top);
   }
@@ -117,7 +118,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
         if(canvas.height!==size.y)canvas.height=size.y;
       }
 
-      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch');
+      const zoomOnly=flat && (g.kind==='wheel'||g.kind==='touch'||g.kind==='settle');
       const cached=zoomOnly && g.zoomImage;
       // 双指间距变化时中心也会漂移，只要放大后的缓存仍覆盖视口就平移复用。
       const reuse=cached && k>=1 &&
@@ -187,6 +188,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   root.addEventListener('wheel',e=>{
     if(!enabled() || !map.scrollWheelZoom.enabled() || e.target.closest('.leaflet-popup,.leaflet-control'))return;
     useEvent(e);
+    if(gesture?.kind==='settle')finish();
     if(gesture && gesture.kind!=='wheel')return;
     // 像素模式沿用事件位移，避免高分屏把单次滚动缩小到吸附阈值以内。
     const pixels=e.deltaMode===0 && Number.isFinite(e.deltaY) ? -e.deltaY : L.DomEvent.getWheelDelta(e);
@@ -198,12 +200,22 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       begin('wheel',point(e));
       Object.assign(gesture,{targetZoom:gesture.z,lastFrame:now-16,moved:true});
       frame=requestAnimationFrame(wheelFrame);
+    }else if(gesture.view){
+      // 在上一帧画面里反查新指针下的地面点。滚轮连续输入时也能换焦点。
+      const cursor=point(e);
+      if(cursor.distanceTo(gesture.screen)>2){
+        const base=gesture.view.matrix.inverse().transformPoint(cursor);
+        gesture.baseScreen=L.point(base.x,base.y);
+        gesture.geo=map.containerPointToLatLng(gesture.baseScreen);
+        gesture.screen=cursor;
+        gesture.zoomImage=null;
+      }
     }
     gesture.targetZoom=clamp(gesture.targetZoom+change,map.getMinZoom(),map.getMaxZoom());
     gesture.lastWheel=now;
   },{capture:true,passive:false});
   root.addEventListener('pointerdown',()=>{
-    if(gesture?.kind==='wheel')finish();
+    if(gesture?.kind==='wheel' || gesture?.kind==='settle')finish();
   },true);
   function mouseStart(e){
     if(!enabled() || gesture || !((e.button===2)||(e.button===0&&e.ctrlKey)))return;
@@ -236,6 +248,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   const capture={capture:true,passive:false};
   root.addEventListener('touchstart',e=>{
     if(!enabled() || e.target.closest('.leaflet-popup,.leaflet-control'))return;
+    if(gesture?.kind==='settle')finish();
     if(touchDrain){useEvent(e);return;}
     if(gesture?.kind==='touch'){useEvent(e);return;}
     if(e.touches.length!==2 || gesture)return;
@@ -249,8 +262,14 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     useEvent(e);if(e.touches.length!==2)return;
     const v=pair(e.touches),shift=v.mid.subtract(g.start),ratio=v.length/g.length;
     g.twist+=delta(v.angle-g.last);g.last=v.angle;
+    const zoomDelta=Math.log2(ratio);
+    // 先上下滑再拉开双指时保留刚才的俯仰，从当前位置接着缩放或旋转。
+    if(g.mode==='tilt' && (Math.abs(zoomDelta)>.12 || Math.abs(g.twist)>8)){
+      g.mode='orbit';
+      g.panOrigin=v.mid;
+    }
     if(!g.mode){
-      if(Math.abs(g.twist)>4 || Math.abs(Math.log2(ratio))>.065)g.mode='orbit';
+      if(Math.abs(g.twist)>4 || Math.abs(zoomDelta)>.065)g.mode='orbit';
       else if(Math.abs(shift.y)>10 && Math.abs(shift.y)>Math.abs(shift.x)*1.5)g.mode='tilt';
       else if(Math.abs(shift.x)>10)g.mode='orbit';else return;
     }
@@ -258,16 +277,40 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       g.pitch=Math.sin(clamp(Math.asin(g.startPitch)/rad+shift.y*.24,25,76)*rad);
     }else{
       // 缩放时忽略手指的小幅角度抖动。一旦开始转动就持续跟随到手势结束。
-      if(Math.abs(g.twist)>2)g.rotating=true;
+      if(Math.abs(g.twist)>4)g.rotating=true;
       g.angle=g.startAngle+(g.rotating ? g.twist : 0);
-      g.z=clamp(g.startZoom+Math.log2(ratio),map.getMinZoom(),map.getMaxZoom());g.screen=v.mid;
+      g.z=clamp(g.startZoom+zoomDelta,map.getMinZoom(),map.getMaxZoom());
+      g.screen=g.panOrigin ? g.start.add(v.mid.subtract(g.panOrigin)) : v.mid;
     }
     schedule();
   },capture);
   function touchEnd(e){
     if(gesture?.kind!=='touch' && !touchDrain)return;
     useEvent(e);if(e.touches.length>=2 && e.type!=='touchcancel')return;
-    touchDrain=e.touches.length>0;finish();
+    touchDrain=e.touches.length>0;
+    const g=gesture;
+    if(g?.kind!=='touch')return;
+    const target=Math.round(g.z);
+    if(e.type==='touchcancel' || !g.moved || Math.abs(target-g.z)<.01 ||
+       matchMedia('(prefers-reduced-motion: reduce)').matches){
+      finish();return;
+    }
+    // 沿手指松开时的锚点平滑落到清晰的整数档，下一次按下可直接接管。
+    cancelAnimationFrame(frame);
+    g.kind='settle';
+    const from=g.z;
+    let elapsed=0,last=performance.now();
+    function settle(now){
+      if(gesture!==g)return;
+      elapsed+=clamp(now-last,0,32);
+      last=now;
+      const t=Math.min(1,elapsed/160);
+      g.z=from+(target-from)*t*t*(3-2*t);
+      if(t===1){finish();return;}
+      paint();
+      frame=requestAnimationFrame(settle);
+    }
+    frame=requestAnimationFrame(settle);
   }
   root.addEventListener('touchend',touchEnd,capture);
   root.addEventListener('touchcancel',touchEnd,capture);
