@@ -84,6 +84,18 @@ test('房号、楼层、楼栋换序及号室简写仍限定同一栋，楼层�
   }
 });
 
+test('教室移出可用地图区域或缩到全校时收起，正常视角和像素舍入不触发',()=>{
+  const outside=vm.runInNewContext(section('function roomOutOfView(', 'const RoomPopup=')+';roomOutOfView');
+  const check=(change={},zoom=18,minZoom=13)=>outside(
+    {left:36,right:337,top:104.5,bottom:481,...change},{x:375,y:740},105,100,zoom,minZoom);
+  assert.equal(check(),false);
+  assert.equal(check({},17),false);
+  assert.equal(check({},13),true);
+  assert.equal(check({},16,16),true);
+  assert.equal(check({},18,18),false);
+  for(const change of [{left:-41},{right:504},{top:65},{bottom:690}])assert.equal(check(change),true);
+});
+
 const cases = [
   ['2304','room','2304'], ['２３Ｏ４','room','2304'], ['西二３０５教室','room','305'], ['salle 2304','room','2304'],
   ['कक्षा 2304','room','2304'], ['강의실2304','room','2304'], ['A101','room','A-101'],

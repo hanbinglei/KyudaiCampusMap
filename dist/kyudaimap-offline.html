@@ -93,6 +93,18 @@
   }
   #chips button.active { background: #8b1f41; color: #fff; }
 
+  .classroom-popup.room-away { visibility:hidden !important; pointer-events:none; }
+  .room-return {
+    display:flex; width:fit-content; max-width:100%; margin:7px auto 0; border-radius:18px;
+    background:#fff; box-shadow:0 2px 10px #0002; overflow:hidden;
+  }
+  .room-return[hidden] { display:none; }
+  .room-return button {
+    background:none; color:#00685f; font:600 13px system-ui; border:0; min-height:38px;
+    cursor:pointer; padding:6px 12px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  }
+  .room-return button:last-child { flex:none; border-left:1px solid #dde8e6; font-size:17px; }
+  .room-return button:focus-visible { outline-offset:-3px; }
   .classroom-popup summary { cursor:pointer; padding-right:12px; }
   .classroom-popup summary::marker { color:#00685f; }
   .room-plan { margin: 6px 0; padding: 5px 7px; background: #f6f5f1; border-radius: 5px; }
@@ -4896,6 +4908,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       updateLabels();
     }
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
+    // 部分缩放已在预览中到达目标层级，松手时未必还有 moveend。
+    if(final)map.fire('atlasgestureend');
     indicator(g.angle,g.pitch);
     g.baseAngle=g.angle;g.basePitch=g.pitch;g.baseScreen=map.latLngToContainerPoint(g.geo);
   }
@@ -6339,7 +6353,8 @@ function renderBuildings() {
       });
     }
   }).addTo(map);
-  buildingRenderer.setRoomLayer(mainBuildingLayers.get(map._popup?.options.roomId));
+  // Leaflet 关闭弹窗后仍可能保留引用。切换语言时只恢复仍然打开的教室。
+  buildingRenderer.setRoomLayer(map._popup?.isOpen() ? mainBuildingLayers.get(map._popup.options.roomId) : null);
   // 给建筑画布挂投影样式（渲染器容器在首次 addTo 后才存在）
   if (buildingRenderer._container) buildingRenderer._container.classList.add('bldg-canvas');
   updateLabels();
@@ -9773,11 +9788,55 @@ function roomPlan(room) {
 function roomLift(roofDistance,freeHeight,headroom=Infinity){
   return Math.floor(Math.max(0,Math.min(roofDistance,freeHeight/2,headroom,140)));
 }
+// 保留少量边距误差。平移后标题、关闭按钮或路线按钮被遮住时，把找回教室的入口留在地图上方。
+function roomOutOfView(box,size,top,bottom,zoom,minZoom){
+  return (zoom<18 && zoom<=Math.max(15,minZoom)) ||
+    box.left<0 || box.right>size.x || box.top<top-6 || box.bottom>size.y-bottom+6;
+}
 const RoomPopup=L.Popup.extend({
   update(){
     // 首次打开或内容改变时允许 Leaflet 平移。旋转、缩放后只调整卡片，不抢走手势焦点。
     this.fitting=true;
     try{L.Popup.prototype.update.call(this);}finally{this.fitting=false;}
+    if(this.returnBar)this.updateReturnBar();
+  },
+  updateReturnBar(){
+    const {room}=this.options;
+    const [show,clear]=this.returnBar.children;
+    const name=roomBuilding(room,this.options.roomBuilding);
+    const short=name.replace(/\s*[（(][^()（）]*[）)]\s*$/,'') || name;
+    show.innerHTML='<span aria-hidden="true">↩ </span>'+T('showRoom')+' · '+busEsc(room.code)+' · '+short;
+    show.title=show.textContent+' · '+roomFloor(room);
+    clear.title=T('clear');
+    clear.setAttribute('aria-label',T('clear')+' · '+room.code);
+  },
+  setAway(away){
+    // 隐藏时保留原卡片、列表回退位置和楼栋高亮。切换语言或补齐楼层图不能把地图拉回去。
+    this.returnBar.hidden=!away;
+    this.options.autoPan=!away;
+    this._container.inert=away;
+    this._container.classList.toggle('room-away',away);
+  },
+  checkRoomView(){
+    if(!this.returnBar.hidden || this.checkFrame || buildingRenderer.previewing)return;
+    this.checkFrame=requestAnimationFrame(()=>{
+      this.checkFrame=0;
+      const map=this._map;
+      if(!map || map._panAnim?._inProgress || buildingRenderer.previewing)return;
+      const el=this.getElement().getBoundingClientRect(),root=map.getContainer().getBoundingClientRect();
+      const box={top:el.top-root.top,bottom:el.bottom-root.top,left:el.left-root.left,right:el.right-root.left};
+      if(roomOutOfView(box,map.getSize(),this.options.autoPanPaddingTopLeft[1],
+        this.options.autoPanPaddingBottomRight[1],map.getZoom(),map.getMinZoom()))this.setAway(true);
+    });
+  },
+  returnToRoom(){
+    cameraControls.finish();
+    hideSearch();
+    $('q').blur();
+    this._map.setView(this.getLatLng(),18,{animate:false});
+    this.setAway(false);
+    this.update();
+    this._container.querySelector('summary')?.focus({preventScroll:true});
   },
   _updatePosition(){
     const bounds=mainBuildingLayers.get(this.options.roomId)?._pxBounds;
@@ -9802,10 +9861,24 @@ const RoomPopup=L.Popup.extend({
     if(dy>0)map.panBy([0,dy],{animate:false});
   },
   onAdd(map){
+    this.options.autoPan=true;
+    const bar=this.returnBar=document.createElement('div');
+    bar.className='room-return';bar.hidden=true;
+    bar.innerHTML='<button type="button"></button><button type="button">×</button>';
+    bar.firstElementChild.onclick=()=>this.returnToRoom();
+    bar.lastElementChild.onclick=()=>this.close();
+    $('topbar').append(bar);
     L.Popup.prototype.onAdd.call(this,map);
+    this.setAway(false);
     buildingRenderer.setRoomLayer(mainBuildingLayers.get(this.options.roomId));
+    map.on('moveend atlasgestureend',this.checkRoomView,this);
   },
   onRemove(map){
+    map.off('moveend atlasgestureend',this.checkRoomView,this);
+    cancelAnimationFrame(this.checkFrame);
+    this.checkFrame=0;
+    this.returnBar.remove();
+    this.returnBar=null;
     buildingRenderer.setRoomLayer(null);
     L.Popup.prototype.onRemove.call(this,map);
   }
@@ -9819,7 +9892,7 @@ function openRoom(room,source={}) {
   const ll=source.anchor || [point[1],point[0]];
   if(!source.anchor)map.setView(ll,18,{animate:false});
   const roomId=building && !room.source?.endsWith('/west34.html') ? String(room.building) : null;
-  const popup=new RoomPopup({roomId,minWidth:220,className:'classroom-popup',...roomPopupArea()}).setLatLng(ll);
+  const popup=new RoomPopup({roomId,room,roomBuilding:building,minWidth:220,className:'classroom-popup',...roomPopupArea()}).setLatLng(ll);
   let expanded=true;
   popup.setContent(()=>{
     const content=document.createElement('div');

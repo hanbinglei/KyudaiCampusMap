@@ -76,6 +76,8 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
       updateLabels();
     }
     if(final && map.options.maxBounds)map.panInsideBounds(map.options.maxBounds,{animate:false});
+    // 部分缩放已在预览中到达目标层级，松手时未必还有 moveend。
+    if(final)map.fire('atlasgestureend');
     indicator(g.angle,g.pitch);
     g.baseAngle=g.angle;g.basePitch=g.pitch;g.baseScreen=map.latLngToContainerPoint(g.geo);
   }
