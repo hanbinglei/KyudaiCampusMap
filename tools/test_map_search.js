@@ -106,6 +106,25 @@ test('楼栋和楼层限制教室范围，房号相同也不跨楼推荐',()=>{
   assert.equal(ctx.searchAll('W2-3O5')[0].fuzzy,true);
 });
 
+test('同楼逐字补全房号，房号在前和日文号室后缀均保留楼栋约束',()=>{
+  for(const [q,id,prefix] of [['W2 3',10019151271,'3'],['W2 3F 30',10019151271,'30'],
+    ['C2 230',165694554,'230'],['E1 A1',770575334,'A-1']]){
+    const hits=ctx.searchAll(q);
+    assert.ok(hits.length,q);
+    assert.ok(hits.every(r=>r.kind==='room' && r.obj.building===id && !r.exact &&
+      !r.fuzzy && r.obj.code.startsWith(prefix)),q);
+  }
+  for(const q of ['Ｗ２ ３０５号室','西二305号教室','W2 305 3F','ウエスト2号館305号室 3階']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,1,q);
+    assert.equal(hits[0].obj.building,10019151271,q);
+    assert.equal(hits[0].obj.code,'305',q);
+    assert.ok(hits[0].exact,q);
+  }
+  assert.equal(ctx.searchAll('W2 305 5F').length,0);
+  assert.equal(ctx.searchAll('2304号室')[0].exact,true);
+});
+
 test('按楼层列出全部教室，不推断缺失楼层或截断长列表',()=>{
   for(const [q,building,floor] of [['C2 3F',165694554,'3'],['センター2号館3階',165694554,'3'],['W2 5F',10019151271,'5']]){
     const hits=ctx.searchAll(q),rooms=ctx.classrooms.filter(r=>r.building===building && r.floor===floor);

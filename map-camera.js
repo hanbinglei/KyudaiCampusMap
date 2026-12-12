@@ -9,7 +9,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const delta=a=>((a+180)%360+360)%360-180;
   const enabled=()=>atlas.camera.active && !atlas.camera.study;
-  let gesture=null,frame=0,blockClick=0,touchDrain=false,restoreDrag=false,hintTimer=0;
+  let gesture=null,frame=0,blockClick=0,restoreDrag=false,hintTimer=0;
   // 保留 Leaflet 管理的锚点、图标边距和弹窗尖角，仅给屏幕图层补偿相机变换。
   const overlays=new Map(), screenPanes=['markerPane','shadowPane','tooltipPane','popupPane'].map(n=>map.getPane(n));
   function track(layer){
@@ -228,7 +228,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     g.pitch=Math.sin(clamp(Math.asin(g.startPitch)/rad+dy*.22,25,76)*rad);
     schedule();
   }
-  root.addEventListener('pointerdown',()=>{if(!gesture&&!touchDrain)blockClick=0;},true);
+  root.addEventListener('pointerdown',()=>{if(!gesture)blockClick=0;},true);
   root.addEventListener('mousedown',mouseStart,true);
   root.addEventListener('contextmenu',e=>{if(enabled() && !e.target.closest('.leaflet-popup,.leaflet-control'))useEvent(e);},true);
   window.addEventListener('mousemove',e=>{
@@ -245,21 +245,46 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     const a=point(touches[0]),b=point(touches[1]),v=b.subtract(a);
     return {mid:a.add(b).divideBy(2),length:Math.max(1,a.distanceTo(b)),angle:Math.atan2(v.y,v.x)/rad};
   }
+  function startPair(g,v){
+    Object.assign(g,{last:v.angle,twist:0,length:v.length,mode:null,rotating:false,
+      start:v.mid,startAngle:g.angle,startPitch:g.pitch,startZoom:g.z,panOrigin:null,single:null});
+  }
+  function resumePair(g,touches){
+    // 以新双指中点下的地面为锚。先画完上一帧，避免漏掉单指最后一段位移。
+    if(frame){cancelAnimationFrame(frame);paint();}
+    const v=pair(touches);
+    const base=g.view ? g.view.matrix.inverse().transformPoint(v.mid) : v.mid;
+    g.baseScreen=L.point(base.x,base.y);
+    g.geo=map.containerPointToLatLng(g.baseScreen);
+    g.screen=v.mid;
+    g.zoomImage=null;
+    startPair(g,v);
+  }
   const capture={capture:true,passive:false};
   root.addEventListener('touchstart',e=>{
-    if(!enabled() || e.target.closest('.leaflet-popup,.leaflet-control'))return;
+    if(!enabled())return;
     if(gesture?.kind==='settle')finish();
-    if(touchDrain){useEvent(e);return;}
-    if(gesture?.kind==='touch'){useEvent(e);return;}
-    if(e.touches.length!==2 || gesture)return;
+    if(gesture?.kind==='touch'){
+      useEvent(e);
+      if(e.touches.length===2)resumePair(gesture,e.touches);
+      return;
+    }
+    if(e.touches.length!==2 || gesture || e.target.closest('.leaflet-popup,.leaflet-control'))return;
     useEvent(e);restoreDrag=map.dragging.enabled();map.dragging.disable();
     const v=pair(e.touches);begin('touch',v.mid);
-    Object.assign(gesture,{last:v.angle,twist:0,length:v.length,mode:null});
+    startPair(gesture,v);
   },capture);
   root.addEventListener('touchmove',e=>{
-    if(touchDrain){useEvent(e);return;}
     const g=gesture;if(g?.kind!=='touch')return;
-    useEvent(e);if(e.touches.length!==2)return;
+    useEvent(e);
+    if(g.single && e.touches.length===1){
+      const move=point(e.touches[0]).subtract(g.single.finger);
+      if(!g.single.moving && move.distanceTo([0,0])<3)return;
+      g.single.moving=true;
+      g.screen=g.single.screen.add(move);
+      schedule();return;
+    }
+    if(e.touches.length!==2)return;
     const v=pair(e.touches),shift=v.mid.subtract(g.start),ratio=v.length/g.length;
     g.twist+=delta(v.angle-g.last);g.last=v.angle;
     const zoomDelta=Math.log2(ratio);
@@ -285,11 +310,15 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     schedule();
   },capture);
   function touchEnd(e){
-    if(gesture?.kind!=='touch' && !touchDrain)return;
-    useEvent(e);if(e.touches.length>=2 && e.type!=='touchcancel')return;
-    touchDrain=e.touches.length>0;
     const g=gesture;
     if(g?.kind!=='touch')return;
+    useEvent(e);
+    if(e.type!=='touchcancel' && e.touches.length){
+      // 仍有指尖贴着地图，沿用当前投影。全部松开后再吸附到整数缩放档。
+      if(e.touches.length===1)g.single={finger:point(e.touches[0]),screen:g.screen};
+      else if(e.touches.length===2)resumePair(g,e.touches);
+      return;
+    }
     const target=Math.round(g.z);
     if(e.type==='touchcancel' || !g.moved || Math.abs(target-g.z)<.01 ||
        matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -314,7 +343,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
   }
   root.addEventListener('touchend',touchEnd,capture);
   root.addEventListener('touchcancel',touchEnd,capture);
-  window.addEventListener('blur',()=>{touchDrain=false;finish();});
+  window.addEventListener('blur',finish);
   map.on('resize',finish);
 
   function step(angle,pitch){
