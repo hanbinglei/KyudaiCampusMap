@@ -96,6 +96,58 @@ test('教室移出可用地图区域或缩到全校时收起，正常视角和�
   for(const change of [{left:-41},{right:504},{top:65},{bottom:690}])assert.equal(check(change),true);
 });
 
+test('有楼栋限定时可省略房号字母，按已知楼层列全候选但不自动跳转',()=>{
+  const codes=q=>Array.from(ctx.searchAll(q),hit=>hit.obj.code);
+  assert.deepEqual(codes('E1 101'),['A-101','B-101']);
+  assert.deepEqual(codes('101 East 1 1F'),['A-101','B-101']);
+  assert.deepEqual(codes('E2 103'),['D-103','E-103']);
+  assert.deepEqual(codes('W1 2F 210'),['W1-B-210']);
+  assert.deepEqual(codes('W1 6F 516'),['C-516']);
+  assert.deepEqual(codes('E1 2F 101'),[]);
+  assert.deepEqual(codes('E1 1F 212'),[]);
+  assert.deepEqual(codes('E1 2F 212'),['A-212','C-212']);
+  assert.deepEqual(codes('E1 A'),codes('E1 A-'));
+  assert.ok(codes('E1 A').length>0 && codes('E1 A').every(code=>code.startsWith('A-')));
+  for(const room of ctx.classrooms){
+    const match=room.code.match(/^(?:W1-)?[A-Z]-(\d{3})$/);
+    if(!match)continue;
+    const block=ctx.shortCodes(ctx.annotations[room.building].name_ja).find(c=>/^[ewc][1-9]$/.test(c));
+    for(const n of [1,2,3]){
+      const query=block+' '+room.floor+'F '+match[1].slice(0,n);
+      const hits=ctx.searchAll(query);
+      assert.ok(hits.some(r=>r.obj===room),query);
+      assert.ok(hits.every(r=>r.kind==='room' && r.obj.building===room.building && r.obj.floor===room.floor &&
+        !r.exact && !r.fuzzy),query);
+    }
+  }
+});
+
+test('不把分隔开的楼栋和部分房号拼成其他楼的精确教室号',()=>{
+  for(const q of ['E1 01','Ｅ１－０２','C2 10','C2 10室','C2 11','C5 01'])assert.equal(ctx.searchAll(q).length,0,q);
+  for(const q of ['C-210','C210','E-101','E101']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,1,q);
+    assert.ok(hits[0].exact,q);
+  }
+});
+
+test('楼层冲突需另行选择，仅提供同楼已录入的完整房号，缺失楼层保持未知',()=>{
+  const options=q=>Array.from(ctx.alternateRoomFloors(ctx.roomScope(ctx.placeQuery(q))));
+  for(const [q,expected] of [
+    ['W2 5F 305',['W2 3F 305']],['E1 2F 101',['E1 1F A-101','E1 1F B-101']],
+    ['W1 5F C516',['W1 6F C-516']],['W2 2F 209',['W2 209']],
+    ['请问C2 2F 2304在哪里',['C2 3F 2304']],['W2 5F 2304',[]],['W2 4F 30',[]],['W2 4F',[]]
+  ]){
+    assert.equal(ctx.searchAll(q).length,0,q);
+    const items=options(q);
+    assert.deepEqual(items.map(x=>x.alternate),expected,q);
+    for(const item of items){
+      assert.equal(item.exact,false);
+      assert.ok(ctx.searchAll(item.alternate).some(hit=>hit.obj===item.obj && hit.exact),q);
+    }
+  }
+});
+
 const cases = [
   ['2304','room','2304'], ['２３Ｏ４','room','2304'], ['西二３０５教室','room','305'], ['salle 2304','room','2304'],
   ['कक्षा 2304','room','2304'], ['강의실2304','room','2304'], ['A101','room','A-101'],
