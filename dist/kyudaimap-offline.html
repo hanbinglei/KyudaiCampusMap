@@ -536,7 +536,7 @@ const PlaceSearch = (() => {
 <div id="topbar">
   <div id="searchbox">
     <span>🔍</span>
-    <input id="q" enterkeyhint="search" aria-controls="results" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
+    <input id="q" type="search" enterkeyhint="search" aria-controls="results" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
     <select id="langswitch"></select>
   </div>
   <div id="chips"></div>
@@ -9125,7 +9125,7 @@ function shortCodes(hay) {
     const side={w:'西',e:'东',c:'中心'}[zone];
     const numeral='〇一二三四五六七八九'[Number(n)];
     for (const number of [n,numeral]) codes.push(side+number,side+number+'号馆',side+'区'+number+'号馆');
-    codes.push(zone + n, m[1] + n,
+    codes.push(zone + n, zone+n+'号馆', zone+n+'号楼', zone+n+'号棟', m[1] + n,
                `${zone === 'w' ? 'west' : zone === 'c' ? 'center' : 'east'}${n}号馆`,
                `${zone === 'w' ? 'ウエスト' : zone === 'c' ? 'センター' : 'イースト'}${n}号館`);
   }
@@ -9274,32 +9274,40 @@ function indexClassroom(room,labels){
     roomsByBlock.get(block).push({room,numbers});
   }
 }
+// 先找独立楼栋词，再尝试连写。这样 C210 E1 的 C210 仍是房号。
+const roomBlock=/(west(?:\s*zone)?|ウエスト|西区?|w|east(?:\s*zone)?|イースト|[东東]区?|e|center(?:\s*zone)?|センター|中心区?|中央区?|c)\s*([1-9一二三四五六七八九])(?:\s*[号號][館馆棟楼樓])?/;
+const separateBlock=new RegExp('(?:^|[\\s,·・/])'+roomBlock.source+'(?=$|[\\s,·・/])');
+const leadingBlock=new RegExp('^'+roomBlock.source);
 function roomScope(query){
-  const input=query.normalize('NFKC').toLowerCase().trim();
-  const text=input.replace(/\s+/g,'');
-  const prefix=text.match(/^(west(?:zone)?|ウエスト|西区?|w|east(?:zone)?|イースト|[东東]区?|e|center(?:zone)?|センター|中心区?|中央区?|c)([1-9一二三四五六七八九])(?:号[館馆棟楼])?[-·・/]?(.+)$/);
+  const input=query.normalize('NFKC').toLowerCase().trim()
+    .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層))\s*\)/g,' $1 ');
+  const prefix=input.match(separateBlock) || input.match(leadingBlock);
   if(!prefix)return null;
+  const before=input.slice(0,prefix.index).replace(/[\s,·・/]+$/,'');
+  const after=input.slice(prefix.index+prefix[0].length).replace(/^[\s,·・/-]+/,'');
+  const rest=(before+' '+after).trim();
+  if(!rest)return null;
   const zone=/^(w|ウ|西)/.test(prefix[1])?'w':/^(e|イ|东|東)/.test(prefix[1])?'e':'c';
   const digit=n=>Number(n)||'〇一二三四五六七八九'.indexOf(n);
   const block=zone+digit(prefix[2]);
-  let tail=prefix[3];
+  let tail=rest.replace(/[\s,]+/g,'');
   let level=tail.match(/^(\d{1,2}|[一二三四五六七八九])(?:f|階|楼|樓|层|層)[-·・/]?/);
   if(level){
     tail=tail.slice(level[0].length);
   }else{
     // 房号在前时要求楼层单独成词，避免把房号末位当作层数。
-    level=input.match(/[-·・/\s]+(\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)$/);
-    if(level)tail=tail.slice(0,-level[0].replace(/\s+/g,'').length);
+    level=rest.match(/[-·・/,\s]+(\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)$/);
+    if(level)tail=tail.slice(0,-level[0].replace(/[\s,]+/g,'').length);
   }
   // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
   tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室)(?=[a-z]?[- ]?\d)/,'')
-    .replace(/(\d)(?:[号號]室|[号號]?教室|講義室|讲义室)$/,'$1');
-  if(!level && !/^[a-z]?[-‐‑ー]?\d[\doil-]{0,6}$/i.test(tail))return null;
+    .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室)$/,'$1');
+  if(!level && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
   return {block,floor:level?String(digit(level[1])):'',number:PlaceSearch.normalize(tail)};
 }
 function findClassrooms(query){
   const hit=room=>({kind:'room',obj:room,score:132,exact:true,fuzzy:false});
-  const code=PlaceSearch.normalize(query.replace(/(\d)(?:[号號]室|[号號]教室)$/,'$1'));
+  const code=PlaceSearch.normalize(query.replace(/(\d)\s*(?:[号號]?(?:教)?室|[号號])$/,'$1'));
   if(/^[a-z]?\d{3,5}$/.test(code) && roomsByNumber.has(code))return roomsByNumber.get(code).map(hit);
   const scope=roomScope(query);
   if(!scope)return null;
@@ -9510,7 +9518,31 @@ function searchCampusMap(query){
   $('q').dispatchEvent(new Event('input'));
   return true;
 }
-let selectedResult=null;
+let selectedResult=null,searchPosition=null;
+function rememberSearch(row=selectedResult){
+  if(resultsDiv.style.display!=='block' || activeCat || !resultsDiv.dataset.query)return;
+  searchPosition={query:resultsDiv.dataset.query,scroll:resultsDiv.scrollTop,room:row?.dataset.roomIndex};
+}
+function hideSearch(){
+  rememberSearch();
+  resultsDiv.style.display='none';
+}
+function resumeSearch(){
+  if(resultsDiv.style.display!=='block' && $('q').value.trim()){
+    $('q').dispatchEvent(new Event('input'));
+  }
+}
+// 在地图上开始手势时让出列表和软键盘，不拦截地图事件，也不清掉已选的设施图层。
+function useMapArea(e){
+  if(e.target.closest('.leaflet-popup,.leaflet-control'))return;
+  if(resultsDiv.style.display==='block')hideSearch();
+  if(document.activeElement===$('q'))$('q').blur();
+}
+for(const type of ['pointerdown','wheel']){
+  map.getContainer().addEventListener(type,useMapArea,{capture:true,passive:true});
+}
+$('q').addEventListener('focus',resumeSearch);
+$('q').addEventListener('click',resumeSearch);
 function selectSearchResult(row){
   selectedResult?.classList.remove('key-selected');
   selectedResult=row;
@@ -9519,9 +9551,15 @@ function selectSearchResult(row){
   row.scrollIntoView({block:'nearest'});
 }
 $('q').addEventListener('keydown',e=>{
-  if(e.isComposing || e.keyCode===229 || resultsDiv.style.display!=='block')return;
+  if(e.isComposing || e.keyCode===229)return;
+  if(resultsDiv.style.display!=='block'){
+    if(['Enter','ArrowDown','ArrowUp'].includes(e.key) && $('q').value.trim()){
+      e.preventDefault();resumeSearch();
+    }
+    return;
+  }
   if(e.key==='Escape'){
-    e.preventDefault();clearCategory();return;
+    e.preventDefault();hideSearch();clearCategory();return;
   }
   if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
   const rows=[...resultsDiv.querySelectorAll('[data-i]')];
@@ -9537,9 +9575,13 @@ $('q').addEventListener('keydown',e=>{
   selectSearchResult(rows[next]);
 });
 $('q').addEventListener('input', () => {
+  rememberSearch();
+  const raw = $('q').value.trim();
+  const saved=searchPosition?.query===raw ? searchPosition : null;
+  searchPosition=null;
+  resultsDiv.dataset.query=raw;
   selectedResult=null;
   resultsDiv.scrollTop=0;
-  const raw = $('q').value.trim();
   if (!raw) { clearCategory(); return; }
   const hits = searchAll(raw);
   if (hits[0]?.kind === 'category' && hits[0].exact && !hits.some(r=>r.kind==='faculty')) {
@@ -9612,8 +9654,13 @@ $('q').addEventListener('input', () => {
       <div class="r-name">${(POI_ICON[r.obj.type] || '📌')} ${poiName(r.obj)}${fz}</div></div>`;
   }).join('');
   showDirectoryStatus();
+  if(saved){
+    resultsDiv.scrollTop=saved.scroll;
+    if(saved.room!=null)selectSearchResult(resultsDiv.querySelector('[data-room-index="'+saved.room+'"]'));
+  }
   resultsDiv.querySelectorAll('[data-i]').forEach(el => {
     el.addEventListener('click',()=>{
+      rememberSearch(el);
       const result=rs[+el.dataset.i];
       if(result.kind!=='room' || rs.length===1 || suggest){gotoResult(result);return;}
       const scroll=resultsDiv.scrollTop;

@@ -58,6 +58,32 @@ test('教室卡片为楼顶留空间，旋转后不越过顶部栏，紧凑屏�
   assert.equal(lift(92,-4),0);
 });
 
+test('房号、楼层、楼栋换序及号室简写仍限定同一栋，楼层冲突不跨楼',()=>{
+  for(const q of ['305 W2','305室, W2','W2 305室','W2 305号','西2号楼305室','305 W2 3F','305 3F W2',
+    '3F W2 305','305室 ウエスト2号館 3階','W2 305 (3F)','Room 305 West 2','Ｗ２ ３階 ３０５室']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,1,q);
+    assert.equal(hits[0].obj.building,10019151271,q);
+    assert.equal(hits[0].obj.code,'305',q);
+    assert.ok(hits[0].exact,q);
+  }
+  for(const q of ['305 W1','W2 305A','305 W2 5F','5F W2 305','W2 305室 (5F)','2304 西二']){
+    assert.equal(ctx.searchAll(q).length,0,q);
+  }
+  for(const q of ['305室','305号','３０５号教室']){
+    const hits=ctx.searchAll(q);
+    assert.equal(hits.length,2,q);
+    assert.ok(hits.every(r=>r.obj.code==='305' && r.exact),q);
+  }
+  assert.equal(ctx.searchAll('C210 E1')[0].obj.code,'C-210');
+  assert.equal(ctx.searchAll('W2-3O5室')[0].fuzzy,true);
+  for(const query of ['ウエスト2号館','W2号館','W2号楼']){
+    const [hit]=ctx.searchAll(query);
+    assert.equal(hit.kind,'building',query);
+    assert.equal(hit.obj.properties.id,10019151271,query);
+  }
+});
+
 const cases = [
   ['2304','room','2304'], ['２３Ｏ４','room','2304'], ['西二３０５教室','room','305'], ['salle 2304','room','2304'],
   ['कक्षा 2304','room','2304'], ['강의실2304','room','2304'], ['A101','room','A-101'],
@@ -157,8 +183,13 @@ test('按楼栋短码和已知楼层检索，保留完整官方教室名',()=>{
   for(const room of ctx.classrooms){
     const block=ctx.shortCodes(ctx.annotations[room.building].name_ja).find(c=>/^[ewc][1-9]$/.test(c));
     if(!block || !room.floor)continue;
-    const query=block+' '+room.floor+'F '+room.code;
-    assert.ok(ctx.searchAll(query).some(r=>r.obj===room && r.exact),query);
+    const level=room.floor+'F';
+    const code=room.code;
+    for(const terms of [[block,level,code],[block,code,level],[level,block,code],
+      [level,code,block],[code,block,level],[code,level,block]]){
+      const query=terms.join(' ');
+      assert.ok(ctx.searchAll(query).some(r=>r.obj===room && r.exact),query);
+    }
   }
 });
 
@@ -264,10 +295,46 @@ test('来源别名、假名和新旧汉字含简体可匹配，错字只标为�
   }
 });
 
+test('地图手势收起搜索，重新聚焦保留房号和滚动位置，换词则重置',()=>{
+  const listeners={},gesture={};
+  const input={value:'305室',addEventListener:(type,fn)=>{listeners[type]=fn;},
+    dispatchEvent:e=>listeners[e.type](e),blur(){doc.activeElement=null;}};
+  const doc={activeElement:input};
+  const rows=[0,1].map(i=>({dataset:{i:String(i),roomIndex:String(i)},classList:{add(){},remove(){}},
+    addEventListener(){},scrollIntoView(){}}));
+  const results={style:{},dataset:{},querySelectorAll:()=>rows,
+    querySelector:sel=>rows.find(r=>sel==='[data-room-index="'+r.dataset.roomIndex+'"]')};
+  const map={getContainer:()=>({addEventListener:(type,fn)=>{gesture[type]=fn;}})};
+  const rooms=ctx.classrooms.filter(r=>r.code==='305');
+  const app=vm.createContext({map,document:doc,$:()=>input,resultsDiv:results,Event,
+    classrooms:rooms,buildings:ctx.buildings,activeCat:null,searchDirectories:[],
+    searchAll:()=>rooms.map(obj=>({obj,kind:'room',exact:true})),
+    T:s=>s,busEsc:String,roomExtraName:()=>'',roomBuilding:()=>'',roomFloor:()=>'',showDirectoryStatus(){}});
+  vm.runInContext(section('let selectedResult=null','const CAMPUS_TEXT'),app);
+  listeners.input();
+  listeners.keydown({key:'ArrowUp',preventDefault(){}});
+  results.scrollTop=175;
+  for(const type of ['pointerdown','wheel']){
+    doc.activeElement=input;
+    gesture[type]({target:{closest:()=>true}});
+    assert.equal(results.style.display,'block');
+    gesture[type]({target:{closest:()=>false}});
+    assert.equal(doc.activeElement,null);
+    assert.equal(results.style.display,'none');
+    results.scrollTop=0;
+    listeners.focus();
+    assert.equal(results.scrollTop,175);
+    assert.equal(vm.runInContext('selectedResult',app),rows[1]);
+  }
+  input.value='W2 305室';listeners.input();
+  assert.equal(results.scrollTop,0);
+  assert.equal(vm.runInContext('selectedResult',app),null);
+});
+
 test('同姓选择列表点第二人，起终点按钮保留该联系点及其楼栋坐标',()=>{
   const callbacks = [], views = [];
   let input, popupContent, popupPoint;
-  const results = { style:{}, querySelectorAll:()=>callbacks.map((_,i)=>({
+  const results = { style:{}, dataset:{}, querySelectorAll:()=>callbacks.map((_,i)=>({
     dataset:{i:String(i)}, addEventListener:(_,fn)=>{callbacks[i]=fn;}
   })) };
   callbacks.push(null,null);
@@ -275,6 +342,7 @@ test('同姓选择列表点第二人，起终点按钮保留该联系点及其�
   ctx.$ = id => id==='results' ? results : query;
   ctx.activeCat = null;
   ctx.adjIndex = {};
+  ctx.map.getContainer = ()=>({addEventListener(){}});
   ctx.map.setView = point=>views.push(Array.from(point));
   ctx.L = {popup:()=>({setLatLng(p){popupPoint=Array.from(p);return this;},
     setContent(fn){popupContent=fn;return this;},openOn(){}})};
