@@ -131,16 +131,18 @@ test('路网加载失败时可向用户解释原因', () => {
 test('慢网重试只发一次请求，按最新端点恢复，取消后不会恢复旧路线',async()=>{
   const section=html.slice(html.indexOf('let adjIndex = null;'),html.indexOf('let stairEdges='));
   async function scenario(clear){
-    const requests=[],draws=[];
-    const ctx=vm.createContext({graph:null,indoorNetwork:null,buildings:[],facilities:[],CampusAtlas:{bridgeProfiles:{}},
-      centroidOf(){},buildWalkways:()=>({}),routePreference:'shorter',routeFrom:[1,2],routeTo:[3,4],
+    const requests=[],draws=[],walks={};
+    const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,graph:null,indoorNetwork:null,buildings:[],facilities:[],CampusAtlas:{bridgeProfiles:{}},
+      centroidOf(){},buildWalkways:()=>walks,routePreference:'shorter',routeFrom:[1,2],routeTo:[3,4],
       drawRoute(){draws.push([ctx.routeFrom,ctx.routeTo]);},console:{warn(){}},
       loadData:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))});
     vm.runInContext(section+';function buildGraphIndex(){adjIndex=[];} startWalkingNetwork(null);',ctx);
     vm.runInContext('retryWalkingNetwork()',ctx);
     assert.equal(requests.length,1);
+    assert.equal(ctx.indoorNetwork,walks);
     requests[0].reject(Error('network'));await new Promise(setImmediate);
     assert.equal(vm.runInContext('walkingLoading',ctx),false);
+    assert.equal(ctx.indoorNetwork,walks);
     const retry=vm.runInContext('retryWalkingNetwork()',ctx);
     vm.runInContext('retryWalkingNetwork()',ctx);
     assert.equal(requests.length,2);
@@ -232,6 +234,20 @@ function campusRoutes(){
   const point=id=>ctx.centroidOf(ctx.features.find(f=>Number(f.properties.id)===id));
   return {ctx,point};
 }
+
+test('室外路网不可用时按双向桥跨和 West 楼层导航，室外或混合路线等待重试',()=>{
+  const {ctx,point}=campusRoutes();
+  vm.runInContext('graph=null;adjIndex=null',ctx);
+  const a=point(165694547),b=point(165694554);
+  for(const [from,to] of [[a,b],[b,a]]){
+    const route=ctx.routeBetween(from,to);
+    assert.deepEqual(Array.from(route.bridges),['1388121576']);
+    assert.equal(route.alternative,undefined);
+    assert.equal(ctx.routeBetween(from,to,'outside').error,'networkMissing');
+  }
+  assert.ok(ctx.routeBetween(point(10019151271),point(167423390)).floorGuide);
+  assert.equal(ctx.routeBetween([130.2229253,33.5977021],point(10019151271)).error,'networkMissing');
+});
 
 test('桥下只能沿地面走，Center 1 和 2 双向可选三层连廊或室外',()=>{
   const {ctx,point}=campusRoutes();
