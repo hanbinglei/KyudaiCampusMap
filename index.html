@@ -4543,7 +4543,7 @@ const compareRoomCodes=(a,b)=>roomOrder.compare(a.code,b.code);
 const roomsByNumber=new Map(),roomsByBlock=new Map();
 function indexClassroom(room,labels){
   const blocks=new Set(shortCodes(labels.join(' ')).filter(s=>/^[wec]\d$/.test(s)));
-  const numbers=new Set([room.code,...(room.aliases||[])].map(PlaceSearch.normalize));
+  const numbers=new Set([room.code,...(room.aliases||[]),...names(room)].filter(Boolean).map(PlaceSearch.normalize));
   for(const number of numbers){
     if(!roomsByNumber.has(number))roomsByNumber.set(number,[]);
     roomsByNumber.get(number).push(room);
@@ -4590,8 +4590,8 @@ function roomScope(query){
   if(afterLevel)tail=tail.slice(afterLevel[0].length);
   const letter=(wing || afterLevel)?.[1];
   // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
-  tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室)(?=[a-z]?[- ]?\d)/,'')
-    .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室)$/,'$1');
+  tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室|演習室|演习室)(?=[a-z]?[- ]?\d)/,'')
+    .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室|演習室|演习室)$/,'$1');
   if(letter){
     if(!roomsByBlock.get(block)?.some(row=>row.wing.startsWith(letter)) ||
        !/^[-‐‑ー]?[\doil]{0,3}$/.test(tail.startsWith(letter)?tail.slice(1):tail))return {block,invalid:true};
@@ -4599,7 +4599,9 @@ function roomScope(query){
   }
   const number=PlaceSearch.normalize(tail);
   const wingOnly=/^[a-z]$/.test(number) && roomsByBlock.get(block)?.some(row=>row.wing.startsWith(number));
-  if(!level && !letter && !wingOnly && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
+  // 带楼栋的正式名称和别名只在该楼匹配，避免全校模糊检索把用户带到同名教室。
+  const namedCode=/^[a-z]?-?\d{3,4}(?:講義室)?[/(]/.test(tail);
+  if(!level && !letter && !wingOnly && !namedCode && !roomsByNumber.has(number) && !/^(?:[wec]\d-)?[a-z]?[-‐‑ー]?\d[\doil-]{0,6}[a-z]?$/i.test(tail))return null;
   return {block,floor:level?String(digit(level[1])):'',number};
 }
 function findClassrooms(query){
@@ -4744,6 +4746,12 @@ function searchAll(input) {
   let query=placeQuery(input);
   const rooms=findClassrooms(query);
   if(rooms)return rooms;
+  // 完整教室名只保留精确命中。同名楼栋（如大講義室Ⅰ）仍需用户选择。
+  const name=PlaceSearch.normalize(query);
+  if(roomsByNumber.get(name)?.some(r=>PlaceSearch.normalize(r.name_ja)===name)){
+    const exact=rankedPlaces(query).filter(r=>r.exact);
+    if(exact.some(r=>r.kind==='room'))return exact;
+  }
   if (/\d/.test(query)) {
     const unwrapped=query.replace(/\b(?:classroom|room|salle|aula)\s+(?=[a-z]?[- ]?[\d０-９])/giu, '').replace(/^(?:教室|讲义室|講義室|classroom|room|salle|aula|강의실|कक्षा)\s*|\s*(?:教室|讲义室|講義室|강의실)$/giu,'').trim() || query;
     if(unwrapped!==query) {
@@ -5103,6 +5111,13 @@ function roomOutOfView(box,size,top,bottom,zoom,minZoom){
   return (zoom<18 && zoom<=Math.max(15,minZoom)) ||
     box.left<0 || box.right>size.x || box.top<top-6 || box.bottom>size.y-bottom+6;
 }
+// 靠近左右边缘时只移动卡片，给尖角和圆角留出空间。锚点离开视口后仍显示找回入口。
+function roomCardShift(anchor,width,viewport){
+  const middle=Math.round(width/2),limit=Math.max(0,Math.floor(width/2)-24);
+  const left=anchor-middle,right=left+width;
+  if(width+20>viewport)return 0;
+  return Math.max(-limit,Math.min(limit,Math.max(10-left,Math.min(0,viewport-10-right))));
+}
 const RoomPopup=L.Popup.extend({
   update(){
     // 首次打开或内容改变时允许 Leaflet 平移。旋转、缩放后只调整卡片，不抢走手势焦点。
@@ -5133,6 +5148,8 @@ const RoomPopup=L.Popup.extend({
       this.checkFrame=0;
       const map=this._map;
       if(!map || map._panAnim?._inProgress || buildingRenderer.previewing)return;
+      // 纯平移时 Leaflet 只移动图层，需重新判断卡片在屏幕边缘的偏移。
+      this._updatePosition();
       const el=this.getElement().getBoundingClientRect(),root=map.getContainer().getBoundingClientRect();
       const box={top:el.top-root.top,bottom:el.bottom-root.top,left:el.left-root.left,right:el.right-root.left};
       if(roomOutOfView(box,map.getSize(),this.options.autoPanPaddingTopLeft[1],
@@ -5150,13 +5167,18 @@ const RoomPopup=L.Popup.extend({
   },
   _updatePosition(){
     const bounds=mainBuildingLayers.get(this.options.roomId)?._pxBounds;
-    if(bounds && this._map){
-      const distance=this._map.latLngToLayerPoint(this.getLatLng()).y-bounds.min.y;
-      const height=this._container.offsetHeight;
-      const headroom=this.fitting ? Infinity : this._map.latLngToContainerPoint(this.getLatLng()).y
-        -this.options.autoPanPaddingTopLeft[1]-height-14;
-      const lift=roomLift(distance,this.options.maxHeight+62-height,headroom);
-      this.options.offset=[0,7-lift];
+    if(this._map && this._container){
+      const point=this._map.latLngToContainerPoint(this.getLatLng());
+      const shift=roomCardShift(point.x,this._container.offsetWidth,this._map.getSize().x);
+      let offsetY=this.options.offset[1] ?? this.options.offset.y;
+      if(bounds){
+        const distance=this._map.latLngToLayerPoint(this.getLatLng()).y-bounds.min.y;
+        const height=this._container.offsetHeight;
+        const headroom=this.fitting ? Infinity : point.y-this.options.autoPanPaddingTopLeft[1]-height-14;
+        offsetY=7-roomLift(distance,this.options.maxHeight+62-height,headroom);
+      }
+      this.options.offset=[shift,offsetY];
+      if(this._tipContainer)this._tipContainer.style.marginLeft=(-20-shift)+'px';
     }
     L.Popup.prototype._updatePosition.call(this);
   },

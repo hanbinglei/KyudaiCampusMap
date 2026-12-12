@@ -35,7 +35,7 @@ const CampusWoodland=(()=>{
     // 正式画面和手势分别保留最近一组树冠，避免每次起拖都重新生成。
     const caches=[new Map(),new Map()];
     const keys=['',''];
-    function sprite(v,ratio,preview){
+    function spriteLookup(preview){
       // 树根每帧重投影，近似圆冠共用相邻视角的像素纹理。
       // 旋转时复用同一组圆形树冠，树根位置与遮挡深度仍由当前相机计算。
       const angle=preview ? 0 : Math.round(atlas.camera.angle/5)*5%360;
@@ -43,9 +43,11 @@ const CampusWoodland=(()=>{
       const key=angle+'|'+pitch;
       const slot=preview?1:0,images=caches[slot];
       if(key!==keys[slot]){images.clear();keys[slot]=key;}
-      const bin=Math.round(4*ratio),id=v*100+bin;
-      if(!images.has(id))images.set(id,models[v].sprite(angle,pitch,false,bin/4));
-      return images.get(id);
+      return (v,ratio)=>{
+        const bin=Math.round(4*ratio),id=v*100+bin;
+        if(!images.has(id))images.set(id,models[v].sprite(angle,pitch,false,bin/4));
+        return images.get(id);
+      };
     }
     // 以 64×64 航片像元分块。树木不参与点选，不需要逐棵注册 Leaflet 图层。
     const tiles=new Map(),stride=Math.ceil(ItoDEM.w*4/64);
@@ -55,11 +57,12 @@ const CampusWoodland=(()=>{
       tiles.get(key).push({root,ground:ItoTerrain.elevation(root.x,root.y),size:r/40,
         ratio:h/(r/5),variant:v,lod:((x*73856093)^(y*19349663))&15});
     }
-    function visible(view,extent,preview=false){
+    function visible(view,extent,preview=false,pool){
       const z=map.getZoom(),result=[];
       if(!atlas.camera.active || atlas.camera.study || z<16)return result;
       const k=2**(z-14),unit=k/ItoTerrain.metres,origin=map.getPixelOrigin();
       const lift=Math.sqrt(1-atlas.camera.pitch**2)*unit;
+      const sprite=spriteLookup(preview),point=L.point(0,0);
       const wide=preview && (view.max.x-view.min.x)*(view.max.y-view.min.y)>900000;
       const limit=preview ? (z>=19?16:z>=18?(wide?6:8):z>=17?(wide?2:3):1) : (z>=18?16:z>=17?8:2);
       const firstX=Math.max(0,Math.floor((extent.min.x-ItoDEM.x)/16));
@@ -71,14 +74,19 @@ const CampusWoodland=(()=>{
         if(!tile)continue;
         for(const t of tile){
           if(t.lod>=limit)continue;
-          const root=atlas.project14(t.root,t.ground);
+          const root=atlas.project14(t.root,t.ground,point);
           const px=root.x*k-origin.x,py=root.y*k-origin.y;
           const r=t.size*unit,w=4.4*r+1,h=(8*t.ratio+4.4)*r+1;
           if(px+w<view.min.x || px-w>view.max.x || py+w<view.min.y || py-h>view.max.y)continue;
-          const img=sprite(t.variant,t.ratio,preview),scale=r/img.density;
-          const tree={img,scale,x:px+img.minX*scale,y:py+img.minY*scale};
-          const depth=py+(t.ground-ItoTerrain.datum)*lift;
-          result.push({layer:{atlasItem:{depth,tree}}});
+          const img=sprite(t.variant,t.ratio),scale=r/img.density;
+          // 排序会重排 result，复用池按扫描顺序独立保存，只在同一次手势内共用。
+          const entry=pool?.[result.length] ?? {layer:{atlasItem:{tree:{}}}};
+          if(pool)pool[result.length]=entry;
+          const item=entry.layer.atlasItem,tree=item.tree;
+          tree.img=img;tree.scale=scale;
+          tree.x=px+img.minX*scale;tree.y=py+img.minY*scale;
+          item.depth=py+(t.ground-ItoTerrain.datum)*lift;
+          result.push(entry);
         }
       }
       return result;

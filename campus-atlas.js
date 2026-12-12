@@ -236,12 +236,23 @@ function wallPaintOrder(ring,sign){
   edges.forEach(visit);
   return order;
 }
-function wallFace(a,b,ga,gb,h,contacts) {
-  const bottom=(x,y,roofY)=>[x,Math.max(y,roofY)];
-  const edge=[bottom(a[0],ga[1],a[1]-h)];
-  if(contacts)for(const [x,y,f] of contacts)edge.push(bottom(x,y,a[1]+(b[1]-a[1])*f-h));
-  return [...edge,[b[0],Math.max(b[1]-h,gb[1])],[b[0],b[1]-h],[a[0],a[1]-h]];
+// 绘图时临时复用四角墙面，命中检测需要持有各自的独立多边形。
+function wallFace(a,b,ga,gb,h,contacts,out=[]) {
+  const n=contacts?.length || 0;
+  const start=out[0]??=[0,0];
+  start[0]=a[0];start[1]=Math.max(ga[1],a[1]-h);
+  for(let i=0;i<n;i++){
+    const [x,y,f]=contacts[i],point=out[i+1]??=[0,0];
+    point[0]=x;point[1]=Math.max(y,a[1]+(b[1]-a[1])*f-h);
+  }
+  const end=out[n+1]??=[0,0],topB=out[n+2]??=[0,0],topA=out[n+3]??=[0,0];
+  end[0]=b[0];end[1]=Math.max(b[1]-h,gb[1]);
+  topB[0]=b[0];topB[1]=b[1]-h;
+  topA[0]=a[0];topA[1]=a[1]-h;
+  out.length=n+4;
+  return out;
 }
+const drawSurface=[];
 // 同一次投影下，鼠标与楼名遮挡检测共用立面多边形。凹口和地形接触点保留原形状。
 function hitsFacade(p,part,height,sign){
   if(!part.hitFaces){
@@ -316,7 +327,7 @@ function building(ctx,item,fast,catColor,texture,pitch,regions) {
       const length=fast || !profile?.motif ? 0 : Math.hypot(dx,dy/pitch);
       if(dx*sign>0) {
         const axis=item.axis, along=Math.abs(dx*axis[0]+dy/pitch*axis[1])>length*.76;
-        const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i]);
+        const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i],drawSurface);
         if(regions){
           let top=Infinity,bottom=-Infinity;
           for(const p of surface){top=Math.min(top,p[1]);bottom=Math.max(bottom,p[1]);}
@@ -415,10 +426,11 @@ function groundXY(px,py){
   }
   return L.point(u+sin*d,v+cos*d);
 }
-function project14(p,height){
+function project14(p,height,out=L.point(0,0)){
   const x=p.x-origin14.x,y=p.y-origin14.y;
-  return L.point(origin14.x+x*cos-y*sin,origin14.y+(x*sin+y*cos)*camera.pitch
-    -(height-ItoTerrain.datum)*terrainLift());
+  out.x=origin14.x+x*cos-y*sin;
+  out.y=origin14.y+(x*sin+y*cos)*camera.pitch-(height-ItoTerrain.datum)*terrainLift();
+  return out;
 }
 // 道路和建筑顶点在转动视角时复用墨卡托坐标与地面标高。
 const groundPoints=new WeakMap();
@@ -774,7 +786,9 @@ function attach(layer,meta) {
     // 每栋只换算一次投影原点。沿环投影时同步统计楼体和坡脚范围，避免每个顶点生成临时 Leaflet 对象。
     const ox=origin14.x*scale-origin.x,oy=origin14.y*scale-origin.y-(floor-ItoTerrain.datum)*lift;
     const snap=meta.x && !this.gesturePreview;
-    const box={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
+    const previous=this.gesturePreview ? this.atlasItem : null;
+    const box=previous?.box || {};
+    box.x0=box.y0=Infinity;box.x1=box.y1=-Infinity;
     // 单次手势中每栋楼只分配一次投影坐标。正式图层的命中轮廓与手势缓冲区分开。
     const {rings,grounds}=this.gesturePreview ? (this.coords??={rings:[],grounds:[]}) : {rings:[],grounds:[]};
     let low=Infinity,high=-Infinity;
@@ -796,8 +810,12 @@ function attach(layer,meta) {
       }
     }
     const h=(roof-floor)*scale*Math.sqrt(1-camera.pitch**2)/ItoTerrain.metres;
-    const bb=this._pxBounds=L.bounds([snap?Math.floor(box.x0):box.x0,Math.min(box.y0-h-2,Math.floor(low))],
-      [snap?Math.ceil(box.x1):box.x1,Math.max(box.y1+2,Math.ceil(high))]);
+    // 连廊和模型会额外扩大范围，复用之前先还原四边。
+    const bb=previous ? this._pxBounds : (this._pxBounds=L.bounds([0,0],[0,0]));
+    bb.min.x=snap?Math.floor(box.x0):box.x0;
+    bb.min.y=Math.min(box.y0-h-2,Math.floor(low));
+    bb.max.x=snap?Math.ceil(box.x1):box.x1;
+    bb.max.y=Math.max(box.y1+2,Math.ceil(high));
     const contacts=breaks?.map(r=>r.map(edge=>edge?.map(({p,z,f})=>{
       const q=at(p,z);this._pxBounds.extend(q);return [q.x,q.y,f];
     })));
@@ -808,13 +826,17 @@ function attach(layer,meta) {
       wallOrders=rings.map((r,k)=>concave[k]?wallPaintOrder(r,k?signs[k]:sign):null);
       wallAngle=camera.angle;
     }
-    const holes=rings.slice(1).map((r,i)=>{
+    const item=previous || (this.atlasItem={b:meta,ring,eastEntryEdge,ground:grounds[0],holes:[],sign,box,axis:[0,0]});
+    for(let k=1;k<rings.length;k++){
       // 天井朝内，正面判定与相同绕向的外墙相反。绘图和拾取共用此符号。
-      const wallSign=signs[i+1];
-      return {ring:r,faceOrder:wallOrders[i+1],ground:grounds[i+1],contacts:contacts?.[i+1],reverse:wallSign===-sign,wallSign};
-    });
-    this.atlasItem={b:meta,ring,eastEntryEdge,faceOrder:wallOrders[0],ground:grounds[0],contacts:contacts?.[0],holes,sign,h,box,width:box.x1-box.x0,axis:[ux*cos-uy*sin,ux*sin+uy*cos],
-      depth:box.y1+(floor-ItoTerrain.datum)*terrainLift()*scale};
+      const wallSign=signs[k];
+      const hole=item.holes[k-1]??={ring:rings[k],ground:grounds[k],reverse:wallSign===-sign,wallSign};
+      hole.faceOrder=wallOrders[k];hole.contacts=contacts?.[k];
+    }
+    item.faceOrder=wallOrders[0];item.contacts=contacts?.[0];
+    item.h=h;item.width=box.x1-box.x0;
+    item.axis[0]=ux*cos-uy*sin;item.axis[1]=ux*sin+uy*cos;
+    item.depth=box.y1+(floor-ItoTerrain.datum)*terrainLift()*scale;
     if(span || (ordinary && type==='roof')){
       // 独立连廊的平面轮廓也用来画地表投影，桥下仍可透视和拾取。
       if(span && !meta.bridge)this.atlasItem.bridgeShade=grounds[0];
@@ -831,11 +853,13 @@ function attach(layer,meta) {
       for(const face of mesh){
         const {pts,width=0}=face;
         let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
-        for(const [x,y] of pts){
+        for(let i=0;i<pts.length;i++){
+          const x=pts[i][0],y=pts[i][1];
           left=Math.min(left,x-width);right=Math.max(right,x+width);
           top=Math.min(top,y-width);bottom=Math.max(bottom,y+width);
         }
-        bb.extend([left,top]);bb.extend([right,bottom]);
+        bb.min.x=Math.min(bb.min.x,left);bb.min.y=Math.min(bb.min.y,top);
+        bb.max.x=Math.max(bb.max.x,right);bb.max.y=Math.max(bb.max.y,bottom);
         if(!this.gesturePreview){
           face.hitBounds={left,right,top,bottom};
           if(width)face.segment=pts.map(p=>L.point(p));
@@ -885,10 +909,11 @@ function attach(layer,meta) {
 }
 // 在同一屏幕横坐标比较两栋楼的地面轮廓。把楼面投影还原到同一标高后，
 // 较大的纵坐标在前。仅在横截面能明确分开两个体量时约束绘制顺序。
+const spanA=[0,0],spanB=[0,0];
 function footprintOrder(a,b) {
   const left=Math.max(a.box.x0,b.box.x0),right=Math.min(a.box.x1,b.box.x1);
   if(right<=left)return 0;
-  function span(t,x){
+  function span(t,x,out){
     let low=Infinity,high=-Infinity;
     const offset=t.depth-t.box.y1,r=t.ring;
     for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -897,11 +922,13 @@ function footprintOrder(a,b) {
       const y=p[1]+offset+(x-p[0])*(q[1]-p[1])/(q[0]-p[0]);
       low=Math.min(low,y);high=Math.max(high,y);
     }
-    return [low,high];
+    out[0]=low;out[1]=high;
   }
   let order=0;
   for(const f of [.5,.125,.875]){
-    const x=left+(right-left)*f,[al,ah]=span(a,x),[bl,bh]=span(b,x);
+    const x=left+(right-left)*f;
+    span(a,x,spanA);span(b,x,spanB);
+    const al=spanA[0],ah=spanA[1],bl=spanB[0],bh=spanB[1];
     if(al>ah || bl>bh)continue;
     // 共边的桥端和外墙在相同标高应当重合，抵消屏幕坐标换算的浮点误差。
     const gapA=al-bh,gapB=bl-ah;
@@ -1006,8 +1033,13 @@ function westJointColumns(earlier,later,left,right){
   return columns;
 }
 function orderBuildings(layers,view,retain=false) {
-  const depth=p=>camera.study && p.layer.atlasItem?.model ? Infinity : p.layer.atlasItem?.depth ?? Infinity;
-  layers.sort((a,b)=>depth(a)-depth(b));
+  const depth=p=>p.layer.atlasItem?.model ? Infinity : p.layer.atlasItem?.depth ?? Infinity;
+  // 比较结果只需三种整数，避免对每次浮点差值分配临时对象。
+  if(camera.study)layers.sort((a,b)=>depth(a)-depth(b));
+  else layers.sort((a,b)=>{
+    const da=a.layer.atlasItem.depth,db=b.layer.atlasItem.depth;
+    return da<db ? -1 : da>db ? 1 : 0;
+  });
   if(!camera.study){
     const candidates=layers.filter(({layer:l})=>l.atlasItem?.ring && !l.atlasItem.b.bridge &&
       l.atlasItem.b.i!==deckId && (!view || view.intersects(l._pxBounds)));
@@ -1117,7 +1149,7 @@ const Renderer=L.Canvas.extend({
     const projected=map.project(anchor,map.getZoom());
     const min=projected.subtract(origin).subtract(screen.divideBy(k)),max=min.add(size.divideBy(k));
     const visible=L.bounds(min,max),extent=groundExtent(map,visible);
-    const draw=this.woodland.visible(visible,extent,true),scale=2**(map.getZoom()-14);
+    const draw=this.woodland.visible(visible,extent,true,gesture.trees??=[]),scale=2**(map.getZoom()-14);
     // 邻近视角共用稍大的地理范围；超出范围时按原顺序重新筛选全校轮廓。
     if(!gesture.nearBounds?.contains(extent)){
       gesture.nearBounds=extent.pad(.45);

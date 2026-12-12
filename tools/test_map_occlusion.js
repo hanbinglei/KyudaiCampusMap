@@ -14,6 +14,46 @@ for(const [start,end] of [['function wallPaintOrder','function wallFace'],['func
   vm.runInContext(source.slice(first,last),context);
 }
 
+test('墙面临时轮廓在平地和坡地之间复用，不污染命中轮廓',()=>{
+  const face=vm.runInNewContext(source.slice(source.indexOf('function wallFace'),source.indexOf('function hitsFacade'))+';wallFace');
+  const args=[[0,9],[10,11],[0,2],[10,12],5],slope=[[2,3,.2],[8,9,.8]];
+  const hit=face(...args,slope);
+  const expected=[[0,4],[2,4.4],[8,9],[10,12],[10,6],[0,4]];
+  const scratch=[];
+  for(const points of [slope,null,slope]){
+    assert.equal(face(...args,points,scratch),scratch);
+    assert.deepEqual(JSON.parse(JSON.stringify(scratch)),points?expected:[expected[0],...expected.slice(-3)]);
+  }
+  face([8,8],...args.slice(1),null,scratch);
+  assert.deepEqual(JSON.parse(JSON.stringify(hit)),expected);
+});
+
+test('树木旋转预览复用与排序隔离，移出再进入时刷新坐标并保持正式场景不变',()=>{
+  const script=fs.readFileSync(path.join(root,'woodland.js'),'utf8');
+  const point=(x,y)=>({x,y});
+  const forest=vm.runInNewContext(script+';CampusWoodland',{
+    ItoWoodland:[[8,8,40,8,1],[24,8,40,8,2]],ItoDEM:{x:0,y:0,w:64,h:64},
+    ItoTerrain:{metres:32,datum:0,elevation:()=>0},L:{point},
+    pixelBuilding:()=>({sprite:(angle,pitch)=>({angle,pitch,density:1,minX:0,minY:0})})
+  });
+  const camera={active:true,angle:45,pitch:.75},origin=point(0,0);
+  const trees=forest.create({getZoom:()=>19,getPixelOrigin:()=>origin},{camera,project14:p=>p});
+  const box={min:point(0,0),max:point(260,200)},pool=[];
+  const render=()=>trees.visible(box,box,true,pool);
+  const saved=trees.visible(box,box),reference=JSON.stringify(saved);
+  const first=render();assert.equal(first.length,2);
+  first.reverse();
+  origin.x=100;camera.pitch=.4;
+  const moved=render();
+  assert.equal(moved.length,1);assert.equal(moved[0],first[1]);
+  assert.equal(moved[0].layer.atlasItem.tree.x,96);
+  assert.equal(moved[0].layer.atlasItem.tree.img.pitch,.4);
+  origin.x=0;const back=render();
+  assert.equal(back.length,2);assert.equal(back[1],first[0]);
+  assert.equal(back[1].layer.atlasItem.tree.x,196);
+  assert.equal(JSON.stringify(saved),reference);
+});
+
 test('相邻面只转换一次共用顶点，切换俯仰、缩放和透视后像素及命中不串帧',()=>{
   const script=fs.readFileSync(path.join(root,'pixel-building.js'),'utf8');
   const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};

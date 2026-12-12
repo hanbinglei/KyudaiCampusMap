@@ -110,6 +110,39 @@ test('分区词按同楼的字母房号筛选，显式分区冲突时不推荐�
   }
 });
 
+test('目录教室名和所在楼栋组合精确命中，保留同名楼栋和同楼多个候选',()=>{
+  for(const room of ctx.classrooms){
+    const label=ctx.annotations[room.building]?.name_ja || '';
+    const block=ctx.shortCodes(label).find(c=>/^[ewc][1-9]$/.test(c));
+    const name=room.name_ja || room.code;
+    const q=block && !name.includes('号館') ? block+' '+name : name;
+    const hits=ctx.searchAll(q);
+    assert.ok(hits.some(r=>r.exact && r.obj===room),q);
+    assert.ok(hits.every(r=>r.exact && (!block || r.obj.building===room.building)),q);
+  }
+  const codes=q=>Array.from(ctx.searchAll(q),r=>r.obj.code);
+  for(const q of ['イースト1号館 演習室A-101','E1 A区 演习室101','E1 A棟1階演習室A-101','演習室A-101'])
+    assert.deepEqual(codes(q),['A-101'],q);
+  assert.deepEqual(codes('W1 中講義室'),['C-512','C-513']);
+  assert.deepEqual(codes('W1 大会議室'),['C-408']);
+  for(const q of ['E2 演習室A-101','E1 2F 演習室A-101','W1 C-408／小会議室','W2 311講義室（機械1）'])
+    assert.deepEqual(codes(q),[],q);
+  assert.ok(ctx.searchAll('大講義室Ⅰ').some(r=>r.kind==='building' && r.exact));
+});
+
+test('教室卡片轻微越界时贴边，尖角可指向原位置，完全移出仍可找回',()=>{
+  const shift=vm.runInNewContext(section('function roomCardShift(', 'const RoomPopup=')+';roomCardShift');
+  assert.equal(shift(333,261,420),-53);
+  assert.equal(shift(87,261,420),54);
+  assert.equal(shift(210,261,420),0);
+  for(const x of [-150,0,87,210,333,420,570]){
+    const dx=shift(x,261,420),left=x-131+dx;
+    assert.ok(Math.abs(dx)<=106);
+    if(x>=40 && x<=380)assert.ok(left>=10 && left+261<=410);
+    else assert.ok(left<0 || left+261>420);
+  }
+});
+
 test('教室移出可用地图区域或缩到全校时收起，正常视角和像素舍入不触发',()=>{
   const outside=vm.runInNewContext(section('function roomOutOfView(', 'const RoomPopup=')+';roomOutOfView');
   const check=(change={},zoom=18,minZoom=13)=>outside(
