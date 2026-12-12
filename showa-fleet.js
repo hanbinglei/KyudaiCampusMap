@@ -48,6 +48,7 @@ function showaLegDistance(leg,time){
   if(remaining<ramp)return leg.length-remaining*(exit+(cruise-exit)*remaining/(2*ramp));
   return ramp*(entry+cruise)/2+(t-ramp)*cruise;
 }
+const SHOWA_POLL_SECONDS=30;
 function showaFleet(feed) {
   const motion=new WeakMap();
   const lengths=new Map(), days=new Map();
@@ -129,22 +130,30 @@ function showaFleet(feed) {
     }
     return best;
   }
+  function trackPosition(track,time){
+    return time<track.until?track.interpolate(time):track.target;
+  }
   function nextTrack(previous,fix,epoch,shape,scheduledHeading){
-    const from=previous?.at(epoch);
+    const from=previous && trackPosition(previous,epoch);
     // 缺少实测方位时沿用最后显示的车头方向。停车后不跟随时刻表里的另一处弯道转向。
     const heldPosition={...fix,heading:fix.heading??from?.heading??scheduledHeading};
-    const held={fix,at:()=>heldPosition};
+    const held={fix,target:heldPosition};
     const span=fix.stamp-(previous?.fix.stamp??fix.stamp);
     if(span<=0 || span>90)return held;
+    // 与上一个显示目标比较。连续小步前进一旦累计超过阈值，仍会启动新的沿路动画。
+    const target=previous.target;
+    if(Math.hypot((fix.lon-target.lon)*92732,(fix.lat-target.lat)*111320)<=3){
+      return {...previous,fix,target:{...target,heading:fix.heading??target.heading}};
+    }
     const points=feed.shapes[shape],cum=shapeLengths(shape);
     const a=roadFix(points,cum,from);
     const b=a && roadFix(points,cum,fix,a.d,a.d+span*30);
     if(!b || b.d<=a.d)return held;
     const arrived={...fix,heading:fix.heading??roadHeading(pointAt(points,cum,Math.max(a.d,b.d-1)),pointAt(points,cum,b.d))};
-    // 播放至已收到的定位，到达后保留驶入方向，等待下一次报告。
-    return {fix,until:epoch+span,at(time){
-      const k=Math.max(0,Math.min(1,(time-epoch)/span));
-      if(k===1)return arrived;
+    // 报告时间差可能比轮询间隔短。迟到的报告仍按正常速度播放，过期交由 combine 移除。
+    const duration=Math.max(span,SHOWA_POLL_SECONDS);
+    return {fix,target:arrived,until:epoch+duration,interpolate(time){
+      const k=Math.max(0,(time-epoch)/duration);
       const d=a.d+(b.d-a.d)*k;
       const [lon,lat]=pointAt(points,cum,d);
       const heading=roadHeading(pointAt(points,cum,Math.max(a.d,d-1)),pointAt(points,cum,Math.min(b.d,d+1)));
@@ -186,10 +195,10 @@ function showaFleet(feed) {
     for(const [id,track] of liveTracks){
       const latest=track.fix,frame=serviceDays.get(track.day);
       if(!frame || epoch-latest.stamp>120){liveTracks.delete(id);continue;}
-      const trip=records.get(latest.tripId),scheduled=indexed.get(id),pos=track.at(epoch);
+      const trip=records.get(latest.tripId),scheduled=indexed.get(id),pos=trackPosition(track,epoch);
       indexed.set(id,{id,tripId:latest.tripId,line:scheduled?.line || {id:trip[2],operator:'昭和バス',name_ja:trip[3],direction:trip[4]},
         dep:trip[5][1]/60+frame.shift,lat:pos.lat,lon:pos.lon,heading:pos.heading,
-        sample:epoch<track.until ? elapsed=>track.at(epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
+        sample:epoch<track.until ? elapsed=>trackPosition(track,epoch+elapsed) : undefined,stamp:latest.stamp,fade:1});
     }
     return Array.from(indexed.values());
   }

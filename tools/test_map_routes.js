@@ -74,7 +74,7 @@ test('切回前台只补到期的 GPS 请求，慢响应期间不重复请求，
   let now=0,id=0,change,release,count=0,renders=0;
   const timers=new Map();
   const document={hidden:false,addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');change=fn;}};
-  const ctx=vm.createContext({document,Date:{now:()=>now},AbortController,busRender:()=>renders++,
+  const ctx=vm.createContext({document,Date:{now:()=>now},SHOWA_POLL_SECONDS:30,AbortController,busRender:()=>renders++,
     setTimeout:(fn,ms)=>(timers.set(++id,{fn,ms}),id),clearTimeout:key=>timers.delete(key),
     fetch:()=>{count++;return new Promise(resolve=>{release=resolve;});}});
   vm.runInContext(html.slice(html.indexOf('let showaFixes='),html.indexOf('function positionLabel(')),ctx);
@@ -791,6 +791,44 @@ test('无方位的 GPS 停在原位时不跟着时刻表转向，到站保留驶
   assert.equal(moving.sample(30).heading,0);
   assert.equal(read(null,1070,-110).heading,0);
   assert.equal(read(report(130.001,33.001,1071,27),1071,-110).heading,27);
+});
+
+test('短间隔 GPS 报告覆盖整轮取数，停站漂移不倒退，连续慢行可离站',()=>{
+  const feed={patterns:[[0,[0,1]]],shapes:[[[130,33],[130.01,33]]],
+    trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
+  const model=fleetContext.showaFleet(feed);
+  function read(stamp,metres,now){
+    const fix={tripId:'X',date:'20261203',lat:33,lon:130+metres/92732,stamp};
+    return model.combine([],stamp?[fix]:[],workday,now)[0];
+  }
+  const metres=pos=>(pos.lon-130)*92732;
+  read(1000,0,1000);
+  const bus=read(1010,60,1030);
+  for(const t of [0,10,20,29,30,40])assert.ok(Math.abs(metres(bus.sample(t))-Math.min(60,t*2))<1e-6);
+  for(const [stamp,m] of [[1040,58],[1070,61],[1100,62]]){
+    const at=read(stamp,m,stamp+20);
+    assert.equal(at.stamp,stamp);
+    assert.ok(Math.abs(metres(at)-60)<1e-6);
+  }
+  const departure=read(1130,65,1150);
+  assert.ok(metres(departure.sample(15))>62);
+  assert.ok(Math.abs(metres(departure.sample(30))-65)<1e-6);
+});
+
+test('提前收到后续定位时从显示车位续播，临近过期的迟报不加速追点',()=>{
+  const feed={patterns:[[0,[0,1]]],shapes:[[[130,33],[130.01,33]]],
+    trips:[['X','svc',0,'test','terminal',[0,0,300,300]]]};
+  const model=fleetContext.showaFleet(feed);
+  const bus=(stamp,m,t)=>model.combine([],stamp?[{tripId:'X',date:'20261203',lat:33,lon:130+m/92732,stamp}]:[],workday,t)[0];
+  const metres=p=>(p.lon-130)*92732;
+  bus(1000,0,1000);
+  const first=bus(1060,120,1060);
+  const next=bus(1090,180,1090);
+  assert.ok(Math.abs(metres(next)-metres(first.sample(30)))<1e-6);
+  assert.ok(metres(next.sample(1))>metres(next));
+  const delayed=bus(1120,240,1239);
+  assert.ok(metres(delayed.sample(1))-metres(delayed)<3);
+  assert.equal(bus(null,0,1241),undefined);
 });
 
 test('GPS 报告间隔 60 秒时，后半程继续沿道路播放，抵达后原地等待',()=>{
