@@ -88,6 +88,37 @@ test('定位提示换语言时保留计时器，超时后不会被重新显示',
   assert.equal(vm.runInContext('locationMessage',api),null);
 });
 
+const feedback = vm.runInNewContext(read('js/map-feedback.js')+';MapFeedback',{URL});
+test('反馈草稿需要正文，保留换行与特殊字符，不拼接用户网址参数',()=>{
+  assert.equal(feedback.draft('   ','ja','2304'),null);
+  const message='入口 A & B #3 ?labels=bug\nhttps://example.org/?a=1&b=2';
+  for (const lang of languages) {
+    const data=feedback.draft(message,lang,'');
+    const link=new URL(data.url);
+    assert.equal(link.origin+link.pathname,'https://github.com/hanbinglei/KyudaiCampusMap/issues/new');
+    assert.deepEqual([...link.searchParams.keys()],['title','body']);
+    assert.equal(link.searchParams.get('body'),message);
+    assert.equal(link.searchParams.get('title'),'['+lang+'] 入口 A & B #3 ?labels=bug');
+    assert.equal(link.hash,'');
+  }
+});
+
+test('附加地点仅限楼名与教室号，保留尚未分栋的房号信息',()=>{
+  const labels=JSON.parse(read('data/annotations-claude.json'));
+  const rooms=JSON.parse(read('data/classrooms.json'));
+  const shared=rooms.find(r=>r.source?.endsWith('/west34.html'));
+  assert.equal(feedback.placeLabel(shared,labels,'zh'),'West 3 / West 4 · '+shared.code);
+  const choice={...shared,westRoom:0,building:167423390};
+  assert.equal(feedback.placeLabel(choice,labels,'ja'),labels[choice.building].name_ja+' · '+choice.code);
+  const room=rooms.find(r=>r.code==='2304');
+  const place=feedback.placeLabel({...room,lat:33,lon:130,name:'private'},labels,'ja');
+  assert.equal(place,'センター2号館 · 2304');
+  assert.equal(feedback.draft('出入口','ja',place).body,place+'\n\n出入口');
+  for(const p of [null,{lat:33,lon:130},{building:'unknown'},{building:room.building,buildingId:'faculty'}]){
+    assert.equal(feedback.placeLabel(p,labels,'ja'),'');
+  }
+});
+
 test('公交牌显示名随语言切换，日文站牌与官方线路匹配键保持原样',()=>{
   const schedule=JSON.parse(read('data/bus-schedule.json'));
   const routes=JSON.parse(read('data/bus-routes.json'));

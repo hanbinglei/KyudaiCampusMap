@@ -644,6 +644,40 @@
 #he10-controls [hidden]{display:none!important}
 #he10-controls small{display:block;color:#697163;font-size:11px;margin:3px 0}
 #he10-drag{position:absolute;inset:0;z-index:1000;touch-action:none;cursor:grab}#he10-drag:active{cursor:grabbing}
+/* 反馈入口与地点工具共用触控尺寸。手机导航时改放在路线卡。 */
+#routebar .route-feedback { display:none; }
+@media (max-width:700px), (max-height:540px){
+  #routebar .route-feedback { display:grid; place-items:center; padding:0; font-size:16px; }
+}
+#feedback-dialog {
+  margin:auto; inset:0; max-width:calc(100vw - 24px);
+  box-sizing:border-box; width:min(390px,calc(100vw - 24px)); max-height:90vh; max-height:90dvh;
+  overflow:auto; overscroll-behavior:contain; padding:18px; border:none; border-radius:20px;
+  font:14px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--paper); box-shadow:var(--panel);
+}
+#feedback-dialog::backdrop { background:#13272488; }
+#feedback-dialog header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+#feedback-dialog h2 { margin:0; font-size:18px; line-height:1.3; }
+#feedback-dialog button {
+  width:100%; min-height:42px; padding:7px 12px; border:none; border-radius:12px;
+  color:var(--sea); background:var(--wash); font:inherit; font-weight:600; cursor:pointer;
+}
+#feedback-dialog [data-close] { width:38px; min-height:38px; padding:0; flex:none; font-size:21px; }
+#feedback-dialog [data-feedback=github] { color:white; background:var(--sea); }
+#feedback-dialog button:disabled { opacity:.55; cursor:default; }
+#feedback-dialog textarea {
+  display:block; width:100%; box-sizing:border-box; border:1px solid #a6beb4;
+  border-radius:12px; padding:10px; color:inherit; font:16px/1.45 system-ui,sans-serif; resize:vertical;
+}
+#feedback-dialog label { display:flex; align-items:center; gap:6px; min-height:40px; margin-top:5px; overflow-wrap:anywhere; }
+#feedback-dialog input { accent-color:var(--sea); width:18px; height:18px; flex:none; }
+#feedback-dialog p { font-size:13px; color:var(--muted); margin:12px 0 8px; }
+#feedback-dialog [role=status] { color:var(--sea); margin-bottom:0; }
+#feedback-dialog [hidden],#feedback-dialog p:empty { display:none; }
+#feedback-dialog :focus-visible { outline:2px solid var(--sea); outline-offset:2px; }
+.floor-dialog .floor-feedback { display:block; margin:6px 0 0 auto; background:none; padding:6px 0;
+  border:none; color:var(--sea); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+#feedback-dialog .length { display:block; text-align:right; color:var(--muted); font-size:12px; }
 </style></head>
 <body>
 <!-- 地图界面的线条图标。颜色由所在按钮、列表或点位继承。 -->
@@ -710,6 +744,18 @@ window.addEventListener('error',showMapScriptError,true);
 // 地图控件、建筑与数据状态。语言代码与主界面、公交词典一致。
 const MapUI = {
   "zh": {
+    "feedback": {
+      "label": "地图反馈",
+      "prompt": "哪里有误，或有什么建议？",
+      "attach": "附上地点",
+      "privacy": "下一步会把草稿带到 GitHub，登录并确认后才会公开。请勿填写个人信息。",
+      "github": "前往 GitHub",
+      "copy": "复制反馈",
+      "copied": "已复制，尚未发送。",
+      "manual": "请选中文本并手动复制。",
+      "alternative": "没有 GitHub 账号？复制后可贴到地图介绍帖下。",
+      "close": "关闭"
+    },
     "officialTimes": "官方时刻表",
     "mapTitle": "九大伊都校区地图",
     "overview": "全校范围",
@@ -747,6 +793,18 @@ const MapUI = {
     "bridge23": "West 2 的 8F 与 West 3、4 的 7F 平接。"
   },
   "ja": {
+    "feedback": {
+      "label": "地図へのフィードバック",
+      "prompt": "間違っている箇所や改善案を教えてください。",
+      "attach": "場所を添付",
+      "privacy": "下書きを GitHub で開きます。ログインして投稿すると公開されます。個人情報は入力しないでください。",
+      "github": "GitHub へ進む",
+      "copy": "内容をコピー",
+      "copied": "コピーしました。まだ送信されていません。",
+      "manual": "テキストを選択してコピーしてください。",
+      "alternative": "アカウントがない場合は、コピーして地図の紹介投稿に返信できます。",
+      "close": "閉じる"
+    },
     "officialTimes": "公式時刻表",
     "mapTitle": "九州大学 伊都キャンパスマップ",
     "overview": "キャンパス全体",
@@ -784,6 +842,18 @@ const MapUI = {
     "bridge23": "ウエスト2号館8階と3・4号館7階は同じ高さです。"
   },
   "en": {
+    "feedback": {
+      "label": "Map feedback",
+      "prompt": "What needs correcting or improving?",
+      "attach": "Include place",
+      "privacy": "Your draft opens on GitHub. Sign in and submit there to make it public. Leave out personal information.",
+      "github": "Continue to GitHub",
+      "copy": "Copy feedback",
+      "copied": "Copied. Nothing has been sent.",
+      "manual": "Select and copy the text manually.",
+      "alternative": "No GitHub account? Copy your message and reply to the map announcement.",
+      "close": "Close"
+    },
     "officialTimes": "Official timetable",
     "mapTitle": "Kyushu University Ito Campus Map",
     "overview": "Campus overview",
@@ -821,6 +891,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) connects directly to West 3 and 4 (7F)."
   },
   "ko": {
+    "feedback": {
+      "label": "지도 피드백",
+      "prompt": "잘못된 정보나 개선할 점을 알려 주세요.",
+      "attach": "장소 첨부",
+      "privacy": "GitHub에서 초안이 열립니다. 로그인 후 등록하면 공개됩니다. 개인정보는 적지 마세요.",
+      "github": "GitHub로 이동",
+      "copy": "내용 복사",
+      "copied": "복사했습니다. 아직 전송되지 않았습니다.",
+      "manual": "텍스트를 선택해 직접 복사하세요.",
+      "alternative": "계정이 없으면 복사한 내용을 지도 소개 게시물의 답글로 남겨 주세요.",
+      "close": "닫기"
+    },
     "officialTimes": "공식 시간표",
     "mapTitle": "규슈대 이토 캠퍼스 지도",
     "overview": "캠퍼스 전체",
@@ -858,6 +940,18 @@ const MapUI = {
     "bridge23": "West 2 8층과 West 3·4 7층은 같은 높이입니다."
   },
   "hi": {
+    "feedback": {
+      "label": "मानचित्र पर सुझाव",
+      "prompt": "क्या गलत है या क्या सुधारना चाहिए?",
+      "attach": "स्थान जोड़ें",
+      "privacy": "मसौदा GitHub पर खुलेगा। वहाँ लॉग इन करके भेजने पर यह सार्वजनिक होगा। निजी जानकारी न लिखें।",
+      "github": "GitHub पर जाएँ",
+      "copy": "सुझाव कॉपी करें",
+      "copied": "कॉपी हुआ। अभी भेजा नहीं गया।",
+      "manual": "टेक्स्ट चुनकर कॉपी करें।",
+      "alternative": "GitHub खाता नहीं है? संदेश कॉपी करके मानचित्र की घोषणा वाली पोस्ट पर जवाब दें।",
+      "close": "बंद करें"
+    },
     "officialTimes": "आधिकारिक समय सारणी",
     "mapTitle": "क्यूशू विश्वविद्यालय इटो परिसर मानचित्र",
     "overview": "पूरा परिसर",
@@ -895,6 +989,18 @@ const MapUI = {
     "bridge23": "West 2 का 8F सीधे West 3 और 4 के 7F से जुड़ता है।"
   },
   "es": {
+    "feedback": {
+      "label": "Comentarios sobre el mapa",
+      "prompt": "¿Qué habría que corregir o mejorar?",
+      "attach": "Incluir lugar",
+      "privacy": "El borrador se abrirá en GitHub. Se hará público al iniciar sesión y enviarlo allí. No incluyas datos personales.",
+      "github": "Ir a GitHub",
+      "copy": "Copiar texto",
+      "copied": "Copiado. Aún no se ha enviado.",
+      "manual": "Selecciona el texto y cópialo manualmente.",
+      "alternative": "Sin cuenta de GitHub, puedes copiar el texto y responder al anuncio del mapa.",
+      "close": "Cerrar"
+    },
     "officialTimes": "Horario oficial",
     "mapTitle": "Mapa de Ito · Universidad de Kyushu",
     "overview": "Todo el campus",
@@ -932,6 +1038,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) conecta al mismo nivel con West 3 y 4 (7F)."
   },
   "fr": {
+    "feedback": {
+      "label": "Avis sur la carte",
+      "prompt": "Que faut-il corriger ou améliorer ?",
+      "attach": "Joindre le lieu",
+      "privacy": "Le brouillon s’ouvrira sur GitHub. Il sera public après connexion et envoi. Évitez les données personnelles.",
+      "github": "Ouvrir GitHub",
+      "copy": "Copier le texte",
+      "copied": "Texte copié. Rien n’a été envoyé.",
+      "manual": "Sélectionnez et copiez le texte manuellement.",
+      "alternative": "Sans compte GitHub, copiez le message et répondez à la publication de la carte.",
+      "close": "Fermer"
+    },
     "officialTimes": "Horaires officiels",
     "mapTitle": "Plan du campus d’Ito · Université de Kyushu",
     "overview": "Tout le campus",
@@ -969,6 +1087,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) rejoint West 3 et 4 (7F) de plain-pied."
   },
   "vi": {
+    "feedback": {
+      "label": "Góp ý bản đồ",
+      "prompt": "Bạn muốn sửa hoặc cải thiện điều gì?",
+      "attach": "Kèm địa điểm",
+      "privacy": "Bản nháp sẽ mở trên GitHub. Nội dung sẽ công khai sau khi bạn đăng nhập và gửi. Không ghi thông tin cá nhân.",
+      "github": "Mở GitHub",
+      "copy": "Sao chép",
+      "copied": "Đã sao chép, chưa gửi.",
+      "manual": "Hãy chọn và sao chép văn bản.",
+      "alternative": "Không có tài khoản GitHub? Hãy sao chép và trả lời bài giới thiệu bản đồ.",
+      "close": "Đóng"
+    },
     "officialTimes": "Lịch xe chính thức",
     "mapTitle": "Bản đồ cơ sở Ito · Đại học Kyushu",
     "overview": "Toàn trường",
@@ -1006,6 +1136,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) nối ngang West 3 và 4 (7F)."
   },
   "id": {
+    "feedback": {
+      "label": "Masukan peta",
+      "prompt": "Apa yang perlu diperbaiki?",
+      "attach": "Sertakan tempat",
+      "privacy": "Draf akan terbuka di GitHub. Masuk dan kirim di sana untuk memublikasikannya. Jangan tulis data pribadi.",
+      "github": "Buka GitHub",
+      "copy": "Salin masukan",
+      "copied": "Disalin. Belum dikirim.",
+      "manual": "Pilih dan salin teks secara manual.",
+      "alternative": "Tanpa akun GitHub, salin pesan dan balas postingan pengenalan peta.",
+      "close": "Tutup"
+    },
     "officialTimes": "Jadwal resmi",
     "mapTitle": "Peta Kampus Ito · Universitas Kyushu",
     "overview": "Seluruh kampus",
@@ -1043,6 +1185,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) terhubung langsung ke West 3 dan 4 (7F)."
   },
   "th": {
+    "feedback": {
+      "label": "ข้อเสนอแนะแผนที่",
+      "prompt": "พบข้อผิดพลาดหรืออยากให้ปรับปรุงอะไร",
+      "attach": "แนบสถานที่",
+      "privacy": "ร่างจะเปิดใน GitHub และจะเผยแพร่เมื่อคุณเข้าสู่ระบบแล้วกดส่ง โปรดอย่าใส่ข้อมูลส่วนตัว",
+      "github": "ไปที่ GitHub",
+      "copy": "คัดลอกข้อความ",
+      "copied": "คัดลอกแล้ว ยังไม่ได้ส่ง",
+      "manual": "โปรดเลือกข้อความแล้วคัดลอกเอง",
+      "alternative": "หากไม่มีบัญชี GitHub ให้คัดลอกข้อความไปตอบโพสต์แนะนำแผนที่ได้",
+      "close": "ปิด"
+    },
     "officialTimes": "ตารางเวลาทางการ",
     "mapTitle": "แผนที่วิทยาเขตอิโตะ มหาวิทยาลัยคิวชู",
     "overview": "ทั่ววิทยาเขต",
@@ -1080,6 +1234,108 @@ const MapUI = {
     "bridge23": "West 2 ชั้น 8 เชื่อมกับ West 3 และ 4 ชั้น 7 ในระดับเดียวกัน"
   }
 };
+
+</script>
+<script>
+// 只从校园公开目录生成可选地点，不读取地址栏、定位、搜索词或教师姓名。
+const MapFeedback = (() => {
+  function placeLabel(place, directory, language) {
+    if (!place || place.buildingId || !place.building) return '';
+    const building = directory[place.building];
+    if (!building) return '';
+    if (place.westRoom == null && place.source?.endsWith('/west34.html')) {
+      return ['West 3 / West 4', place.code].filter(Boolean).join(' · ');
+    }
+    const name = building['name_' + language] || building.name_en || building.name_ja;
+    if (!name) return '';
+    return [name, place.code].filter(Boolean).join(' · ');
+  }
+
+  function draft(message, language, place) {
+    const text = message.trim();
+    if (!text) return null;
+    const body = [place, text].filter(Boolean).join('\n\n');
+    const subject = Array.from(text.split(/\r?\n/)[0]).slice(0, 64).join('');
+    const url = new URL('https://github.com/hanbinglei/KyudaiCampusMap/issues/new');
+    url.searchParams.set('title', '[' + language + '] ' + subject);
+    url.searchParams.set('body', body);
+    return {body, url:url.href};
+  }
+
+  function install(dialog, launcher, getPlace, getLanguage) {
+    const find = selector => dialog.querySelector(selector);
+    const input = find('textarea'), attach = find('input'), status = find('[role=status]');
+    const copy = find('[data-feedback=copy]'), github = find('[data-feedback=github]');
+    const manual = find('[data-manual]');
+    let place = '', copyVersion = 0;
+    const words = () => MapUI[getLanguage()].feedback;
+    function refresh() {
+      copyVersion++;
+      find('.length').textContent = input.value.length + ' / ' + input.maxLength;
+      copy.disabled = github.disabled = !input.value.trim();
+      status.textContent = '';
+      manual.value = '';
+      manual.hidden = true;
+    }
+    function open() {
+      const labels = words();
+      for (const item of dialog.querySelectorAll('[data-feedback]')) {
+        item.textContent = labels[item.dataset.feedback];
+      }
+      find('[data-close]').setAttribute('aria-label',labels.close);
+      input.placeholder = labels.prompt;
+      input.setAttribute('aria-label',labels.prompt);
+      place = getPlace();
+      attach.checked = false;
+      attach.parentElement.hidden = !place;
+      find('[data-place]').textContent = place;
+      refresh();
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    function current() {
+      return draft(input.value, getLanguage(), attach.checked ? place : '');
+    }
+    input.oninput = attach.onchange = refresh;
+    find('[data-close]').onclick = () => dialog.close();
+    dialog.onclose = refresh;
+    github.onclick = () => {
+      const data = current();
+      if (data) window.open(data.url, '_blank', 'noopener,noreferrer');
+    };
+    copy.onclick = async () => {
+      const data = current();
+      if (!data) return;
+      const version = ++copyVersion;
+      try {
+        await navigator.clipboard.writeText(data.body);
+        if (version === copyVersion) status.textContent = words().copied;
+      } catch (_) {
+        if (version !== copyVersion) return;
+        status.textContent = words().manual;
+        manual.value = data.body;
+        manual.hidden = false;
+        manual.focus();
+        manual.select();
+      }
+    };
+    function localize() {
+      launcher.title = words().label;
+      launcher.setAttribute('aria-label',words().label);
+    }
+    launcher.onclick = open;
+    localize();
+    function routeButton() {
+      const button = launcher.cloneNode(true);
+      button.removeAttribute('id');
+      button.classList.add('route-feedback');
+      button.onclick = open;
+      return button;
+    }
+    return {localize,routeButton,open};
+  }
+  return {placeLabel,draft,install};
+})();
 
 </script>
 <script>
@@ -1218,8 +1474,23 @@ const PlaceSearch = (() => {
   <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-north"/></svg></span></button>
   <div id="camera-hint" hidden></div>
   <button id="btn-locate" type="button" aria-label="locate"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-location"/></svg></button>
+  <button id="btn-feedback" type="button" aria-label="Map feedback" aria-haspopup="dialog" aria-controls="feedback-dialog">
+    <svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-5l-5 4zM8 8h8M8 12h5"/></svg>
+  </button>
 </div>
 
+<dialog id="feedback-dialog" aria-labelledby="feedback-heading" aria-describedby="feedback-notice">
+  <header><h2 id="feedback-heading" data-feedback="label"></h2><button type="button" data-close>×</button></header>
+  <textarea rows="4" maxlength="200" autocomplete="off" dir="auto"></textarea>
+  <span class="length"></span>
+  <label hidden><input type="checkbox"><span><span data-feedback="attach"></span> · <b data-place></b></span></label>
+  <p id="feedback-notice" data-feedback="privacy"></p>
+  <button type="button" data-feedback="github" disabled></button>
+  <p data-feedback="alternative"></p>
+  <button type="button" data-feedback="copy" disabled></button>
+  <p role="status"></p>
+  <textarea data-manual readonly hidden rows="3" aria-labelledby="feedback-heading"></textarea>
+</dialog>
 
 <script>
 /**
@@ -8130,6 +8401,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   if(count)fillRoomCount(count);
   fillFloorIndex(content);
   const popup = L.popup({...roomPopupArea(),className:'place-popup',minWidth:Math.min(282,map.getSize().x-56)}).setLatLng(latlng).setContent(content).openOn(map);
+  popup.options.feedbackBuilding=osmId || facility?.building;
   popup.options.refreshPlace=()=>openFeaturePopup(latlng,title,osmId,lonlat,facility,directoryRef);
   popup.getElement().querySelectorAll('details.indoor-list:not([data-room-count])').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
@@ -10127,7 +10399,7 @@ function setBarPart(id, html) {
     const head=document.createElement('div'),body=document.createElement('div');
     head.className='route-heading';body.className='route-body';
     if(endpoints)head.append(endpoints);
-    head.append(clear);
+    head.append(feedback.routeButton(),clear);
     body.append(...part.childNodes);
     // 路线方案紧跟里程，手机上无需滚到步骤末尾才看得到。
     const switches=body.querySelectorAll('button[data-route-mode]');
@@ -11460,6 +11732,11 @@ function showFloorDialog(room,building,select){
   const scroll=dialog.querySelector('.plan-scroll'),drawing=scroll?.firstElementChild;
   const tabs=[...dialog.querySelectorAll('nav button')];
   if(first)drawing.classList.add('all-wings');
+  const report=document.createElement('button');
+  report.type='button';report.className='floor-feedback';
+  report.textContent=MapUI[lang].feedback.label;
+  report.onclick=feedback.open;
+  dialog.append(report);
   dialog.querySelector('header button').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   dialog.onclick=e=>{
@@ -11957,8 +12234,17 @@ $('atlas-mode').onclick=()=>{
   redrawCamera();
 };
 $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampusView();};
+const feedback=MapFeedback.install($('feedback-dialog'),$('btn-feedback'),()=>{
+  const label=place=>MapFeedback.placeLabel(place,annotations,lang);
+  if(map._popup?.isOpen()){
+    const {room,feedbackBuilding}=map._popup.options;
+    return label(room || {building:feedbackBuilding});
+  }
+  return [label(originPlace),label(destinationPlace)].filter(Boolean).join(' → ');
+},()=>lang);
 function applyLang() {
   document.documentElement.lang = lang;
+  feedback.localize();
   const ui=MapUI[lang];
   document.title=ui.mapTitle;
   if(studyView) localizeModel(studyView.model);

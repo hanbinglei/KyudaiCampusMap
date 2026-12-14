@@ -1,6 +1,18 @@
 // 地图控件、建筑与数据状态。语言代码与主界面、公交词典一致。
 const MapUI = {
   "zh": {
+    "feedback": {
+      "label": "地图反馈",
+      "prompt": "哪里有误，或有什么建议？",
+      "attach": "附上地点",
+      "privacy": "下一步会把草稿带到 GitHub，登录并确认后才会公开。请勿填写个人信息。",
+      "github": "前往 GitHub",
+      "copy": "复制反馈",
+      "copied": "已复制，尚未发送。",
+      "manual": "请选中文本并手动复制。",
+      "alternative": "没有 GitHub 账号？复制后可贴到地图介绍帖下。",
+      "close": "关闭"
+    },
     "officialTimes": "官方时刻表",
     "mapTitle": "九大伊都校区地图",
     "overview": "全校范围",
@@ -38,6 +50,18 @@ const MapUI = {
     "bridge23": "West 2 的 8F 与 West 3、4 的 7F 平接。"
   },
   "ja": {
+    "feedback": {
+      "label": "地図へのフィードバック",
+      "prompt": "間違っている箇所や改善案を教えてください。",
+      "attach": "場所を添付",
+      "privacy": "下書きを GitHub で開きます。ログインして投稿すると公開されます。個人情報は入力しないでください。",
+      "github": "GitHub へ進む",
+      "copy": "内容をコピー",
+      "copied": "コピーしました。まだ送信されていません。",
+      "manual": "テキストを選択してコピーしてください。",
+      "alternative": "アカウントがない場合は、コピーして地図の紹介投稿に返信できます。",
+      "close": "閉じる"
+    },
     "officialTimes": "公式時刻表",
     "mapTitle": "九州大学 伊都キャンパスマップ",
     "overview": "キャンパス全体",
@@ -75,6 +99,18 @@ const MapUI = {
     "bridge23": "ウエスト2号館8階と3・4号館7階は同じ高さです。"
   },
   "en": {
+    "feedback": {
+      "label": "Map feedback",
+      "prompt": "What needs correcting or improving?",
+      "attach": "Include place",
+      "privacy": "Your draft opens on GitHub. Sign in and submit there to make it public. Leave out personal information.",
+      "github": "Continue to GitHub",
+      "copy": "Copy feedback",
+      "copied": "Copied. Nothing has been sent.",
+      "manual": "Select and copy the text manually.",
+      "alternative": "No GitHub account? Copy your message and reply to the map announcement.",
+      "close": "Close"
+    },
     "officialTimes": "Official timetable",
     "mapTitle": "Kyushu University Ito Campus Map",
     "overview": "Campus overview",
@@ -112,6 +148,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) connects directly to West 3 and 4 (7F)."
   },
   "ko": {
+    "feedback": {
+      "label": "지도 피드백",
+      "prompt": "잘못된 정보나 개선할 점을 알려 주세요.",
+      "attach": "장소 첨부",
+      "privacy": "GitHub에서 초안이 열립니다. 로그인 후 등록하면 공개됩니다. 개인정보는 적지 마세요.",
+      "github": "GitHub로 이동",
+      "copy": "내용 복사",
+      "copied": "복사했습니다. 아직 전송되지 않았습니다.",
+      "manual": "텍스트를 선택해 직접 복사하세요.",
+      "alternative": "계정이 없으면 복사한 내용을 지도 소개 게시물의 답글로 남겨 주세요.",
+      "close": "닫기"
+    },
     "officialTimes": "공식 시간표",
     "mapTitle": "규슈대 이토 캠퍼스 지도",
     "overview": "캠퍼스 전체",
@@ -149,6 +197,18 @@ const MapUI = {
     "bridge23": "West 2 8층과 West 3·4 7층은 같은 높이입니다."
   },
   "hi": {
+    "feedback": {
+      "label": "मानचित्र पर सुझाव",
+      "prompt": "क्या गलत है या क्या सुधारना चाहिए?",
+      "attach": "स्थान जोड़ें",
+      "privacy": "मसौदा GitHub पर खुलेगा। वहाँ लॉग इन करके भेजने पर यह सार्वजनिक होगा। निजी जानकारी न लिखें।",
+      "github": "GitHub पर जाएँ",
+      "copy": "सुझाव कॉपी करें",
+      "copied": "कॉपी हुआ। अभी भेजा नहीं गया।",
+      "manual": "टेक्स्ट चुनकर कॉपी करें।",
+      "alternative": "GitHub खाता नहीं है? संदेश कॉपी करके मानचित्र की घोषणा वाली पोस्ट पर जवाब दें।",
+      "close": "बंद करें"
+    },
     "officialTimes": "आधिकारिक समय सारणी",
     "mapTitle": "क्यूशू विश्वविद्यालय इटो परिसर मानचित्र",
     "overview": "पूरा परिसर",
@@ -186,6 +246,18 @@ const MapUI = {
     "bridge23": "West 2 का 8F सीधे West 3 और 4 के 7F से जुड़ता है।"
   },
   "es": {
+    "feedback": {
+      "label": "Comentarios sobre el mapa",
+      "prompt": "¿Qué habría que corregir o mejorar?",
+      "attach": "Incluir lugar",
+      "privacy": "El borrador se abrirá en GitHub. Se hará público al iniciar sesión y enviarlo allí. No incluyas datos personales.",
+      "github": "Ir a GitHub",
+      "copy": "Copiar texto",
+      "copied": "Copiado. Aún no se ha enviado.",
+      "manual": "Selecciona el texto y cópialo manualmente.",
+      "alternative": "Sin cuenta de GitHub, puedes copiar el texto y responder al anuncio del mapa.",
+      "close": "Cerrar"
+    },
     "officialTimes": "Horario oficial",
     "mapTitle": "Mapa de Ito · Universidad de Kyushu",
     "overview": "Todo el campus",
@@ -223,6 +295,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) conecta al mismo nivel con West 3 y 4 (7F)."
   },
   "fr": {
+    "feedback": {
+      "label": "Avis sur la carte",
+      "prompt": "Que faut-il corriger ou améliorer ?",
+      "attach": "Joindre le lieu",
+      "privacy": "Le brouillon s’ouvrira sur GitHub. Il sera public après connexion et envoi. Évitez les données personnelles.",
+      "github": "Ouvrir GitHub",
+      "copy": "Copier le texte",
+      "copied": "Texte copié. Rien n’a été envoyé.",
+      "manual": "Sélectionnez et copiez le texte manuellement.",
+      "alternative": "Sans compte GitHub, copiez le message et répondez à la publication de la carte.",
+      "close": "Fermer"
+    },
     "officialTimes": "Horaires officiels",
     "mapTitle": "Plan du campus d’Ito · Université de Kyushu",
     "overview": "Tout le campus",
@@ -260,6 +344,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) rejoint West 3 et 4 (7F) de plain-pied."
   },
   "vi": {
+    "feedback": {
+      "label": "Góp ý bản đồ",
+      "prompt": "Bạn muốn sửa hoặc cải thiện điều gì?",
+      "attach": "Kèm địa điểm",
+      "privacy": "Bản nháp sẽ mở trên GitHub. Nội dung sẽ công khai sau khi bạn đăng nhập và gửi. Không ghi thông tin cá nhân.",
+      "github": "Mở GitHub",
+      "copy": "Sao chép",
+      "copied": "Đã sao chép, chưa gửi.",
+      "manual": "Hãy chọn và sao chép văn bản.",
+      "alternative": "Không có tài khoản GitHub? Hãy sao chép và trả lời bài giới thiệu bản đồ.",
+      "close": "Đóng"
+    },
     "officialTimes": "Lịch xe chính thức",
     "mapTitle": "Bản đồ cơ sở Ito · Đại học Kyushu",
     "overview": "Toàn trường",
@@ -297,6 +393,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) nối ngang West 3 và 4 (7F)."
   },
   "id": {
+    "feedback": {
+      "label": "Masukan peta",
+      "prompt": "Apa yang perlu diperbaiki?",
+      "attach": "Sertakan tempat",
+      "privacy": "Draf akan terbuka di GitHub. Masuk dan kirim di sana untuk memublikasikannya. Jangan tulis data pribadi.",
+      "github": "Buka GitHub",
+      "copy": "Salin masukan",
+      "copied": "Disalin. Belum dikirim.",
+      "manual": "Pilih dan salin teks secara manual.",
+      "alternative": "Tanpa akun GitHub, salin pesan dan balas postingan pengenalan peta.",
+      "close": "Tutup"
+    },
     "officialTimes": "Jadwal resmi",
     "mapTitle": "Peta Kampus Ito · Universitas Kyushu",
     "overview": "Seluruh kampus",
@@ -334,6 +442,18 @@ const MapUI = {
     "bridge23": "West 2 (8F) terhubung langsung ke West 3 dan 4 (7F)."
   },
   "th": {
+    "feedback": {
+      "label": "ข้อเสนอแนะแผนที่",
+      "prompt": "พบข้อผิดพลาดหรืออยากให้ปรับปรุงอะไร",
+      "attach": "แนบสถานที่",
+      "privacy": "ร่างจะเปิดใน GitHub และจะเผยแพร่เมื่อคุณเข้าสู่ระบบแล้วกดส่ง โปรดอย่าใส่ข้อมูลส่วนตัว",
+      "github": "ไปที่ GitHub",
+      "copy": "คัดลอกข้อความ",
+      "copied": "คัดลอกแล้ว ยังไม่ได้ส่ง",
+      "manual": "โปรดเลือกข้อความแล้วคัดลอกเอง",
+      "alternative": "หากไม่มีบัญชี GitHub ให้คัดลอกข้อความไปตอบโพสต์แนะนำแผนที่ได้",
+      "close": "ปิด"
+    },
     "officialTimes": "ตารางเวลาทางการ",
     "mapTitle": "แผนที่วิทยาเขตอิโตะ มหาวิทยาลัยคิวชู",
     "overview": "ทั่ววิทยาเขต",

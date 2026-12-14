@@ -644,6 +644,40 @@
 #he10-controls [hidden]{display:none!important}
 #he10-controls small{display:block;color:#697163;font-size:11px;margin:3px 0}
 #he10-drag{position:absolute;inset:0;z-index:1000;touch-action:none;cursor:grab}#he10-drag:active{cursor:grabbing}
+/* 反馈入口与地点工具共用触控尺寸。手机导航时改放在路线卡。 */
+#routebar .route-feedback { display:none; }
+@media (max-width:700px), (max-height:540px){
+  #routebar .route-feedback { display:grid; place-items:center; padding:0; font-size:16px; }
+}
+#feedback-dialog {
+  margin:auto; inset:0; max-width:calc(100vw - 24px);
+  box-sizing:border-box; width:min(390px,calc(100vw - 24px)); max-height:90vh; max-height:90dvh;
+  overflow:auto; overscroll-behavior:contain; padding:18px; border:none; border-radius:20px;
+  font:14px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--paper); box-shadow:var(--panel);
+}
+#feedback-dialog::backdrop { background:#13272488; }
+#feedback-dialog header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+#feedback-dialog h2 { margin:0; font-size:18px; line-height:1.3; }
+#feedback-dialog button {
+  width:100%; min-height:42px; padding:7px 12px; border:none; border-radius:12px;
+  color:var(--sea); background:var(--wash); font:inherit; font-weight:600; cursor:pointer;
+}
+#feedback-dialog [data-close] { width:38px; min-height:38px; padding:0; flex:none; font-size:21px; }
+#feedback-dialog [data-feedback=github] { color:white; background:var(--sea); }
+#feedback-dialog button:disabled { opacity:.55; cursor:default; }
+#feedback-dialog textarea {
+  display:block; width:100%; box-sizing:border-box; border:1px solid #a6beb4;
+  border-radius:12px; padding:10px; color:inherit; font:16px/1.45 system-ui,sans-serif; resize:vertical;
+}
+#feedback-dialog label { display:flex; align-items:center; gap:6px; min-height:40px; margin-top:5px; overflow-wrap:anywhere; }
+#feedback-dialog input { accent-color:var(--sea); width:18px; height:18px; flex:none; }
+#feedback-dialog p { font-size:13px; color:var(--muted); margin:12px 0 8px; }
+#feedback-dialog [role=status] { color:var(--sea); margin-bottom:0; }
+#feedback-dialog [hidden],#feedback-dialog p:empty { display:none; }
+#feedback-dialog :focus-visible { outline:2px solid var(--sea); outline-offset:2px; }
+.floor-dialog .floor-feedback { display:block; margin:6px 0 0 auto; background:none; padding:6px 0;
+  border:none; color:var(--sea); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+#feedback-dialog .length { display:block; text-align:right; color:var(--muted); font-size:12px; }
 </style></head>
 <body>
 <!-- 地图界面的线条图标。颜色由所在按钮、列表或点位继承。 -->
@@ -707,6 +741,7 @@ function showMapScriptError(event) {
 window.addEventListener('error',showMapScriptError,true);
 </script>
 <script src="js/map-ui.js"></script>
+<script src="js/map-feedback.js"></script>
 <script src="js/place-search.js"></script>
 <div id="map" class="atlas-active"></div>
 <div id="he10-drag" hidden></div>
@@ -743,8 +778,23 @@ window.addEventListener('error',showMapScriptError,true);
   <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-north"/></svg></span></button>
   <div id="camera-hint" hidden></div>
   <button id="btn-locate" type="button" aria-label="locate"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-location"/></svg></button>
+  <button id="btn-feedback" type="button" aria-label="Map feedback" aria-haspopup="dialog" aria-controls="feedback-dialog">
+    <svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-5l-5 4zM8 8h8M8 12h5"/></svg>
+  </button>
 </div>
 
+<dialog id="feedback-dialog" aria-labelledby="feedback-heading" aria-describedby="feedback-notice">
+  <header><h2 id="feedback-heading" data-feedback="label"></h2><button type="button" data-close>×</button></header>
+  <textarea rows="4" maxlength="200" autocomplete="off" dir="auto"></textarea>
+  <span class="length"></span>
+  <label hidden><input type="checkbox"><span><span data-feedback="attach"></span> · <b data-place></b></span></label>
+  <p id="feedback-notice" data-feedback="privacy"></p>
+  <button type="button" data-feedback="github" disabled></button>
+  <p data-feedback="alternative"></p>
+  <button type="button" data-feedback="copy" disabled></button>
+  <p role="status"></p>
+  <textarea data-manual readonly hidden rows="3" aria-labelledby="feedback-heading"></textarea>
+</dialog>
 
 <script>
 /**
@@ -2760,6 +2810,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   if(count)fillRoomCount(count);
   fillFloorIndex(content);
   const popup = L.popup({...roomPopupArea(),className:'place-popup',minWidth:Math.min(282,map.getSize().x-56)}).setLatLng(latlng).setContent(content).openOn(map);
+  popup.options.feedbackBuilding=osmId || facility?.building;
   popup.options.refreshPlace=()=>openFeaturePopup(latlng,title,osmId,lonlat,facility,directoryRef);
   popup.getElement().querySelectorAll('details.indoor-list:not([data-room-count])').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
@@ -4757,7 +4808,7 @@ function setBarPart(id, html) {
     const head=document.createElement('div'),body=document.createElement('div');
     head.className='route-heading';body.className='route-body';
     if(endpoints)head.append(endpoints);
-    head.append(clear);
+    head.append(feedback.routeButton(),clear);
     body.append(...part.childNodes);
     // 路线方案紧跟里程，手机上无需滚到步骤末尾才看得到。
     const switches=body.querySelectorAll('button[data-route-mode]');
@@ -6090,6 +6141,11 @@ function showFloorDialog(room,building,select){
   const scroll=dialog.querySelector('.plan-scroll'),drawing=scroll?.firstElementChild;
   const tabs=[...dialog.querySelectorAll('nav button')];
   if(first)drawing.classList.add('all-wings');
+  const report=document.createElement('button');
+  report.type='button';report.className='floor-feedback';
+  report.textContent=MapUI[lang].feedback.label;
+  report.onclick=feedback.open;
+  dialog.append(report);
   dialog.querySelector('header button').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   dialog.onclick=e=>{
@@ -6587,8 +6643,17 @@ $('atlas-mode').onclick=()=>{
   redrawCamera();
 };
 $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampusView();};
+const feedback=MapFeedback.install($('feedback-dialog'),$('btn-feedback'),()=>{
+  const label=place=>MapFeedback.placeLabel(place,annotations,lang);
+  if(map._popup?.isOpen()){
+    const {room,feedbackBuilding}=map._popup.options;
+    return label(room || {building:feedbackBuilding});
+  }
+  return [label(originPlace),label(destinationPlace)].filter(Boolean).join(' → ');
+},()=>lang);
 function applyLang() {
   document.documentElement.lang = lang;
+  feedback.localize();
   const ui=MapUI[lang];
   document.title=ui.mapTitle;
   if(studyView) localizeModel(studyView.model);
