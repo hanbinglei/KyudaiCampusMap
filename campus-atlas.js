@@ -26,14 +26,13 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntranc
     poly(ctx,[a,b,[b[0],b[1]-h],[a[0],a[1]-h]],dx*dy>0 ? colors[2] : colors[1]);
     return;
   }
-  ctx.save();
+  // 调用处已按真实墙面裁切并保存画布。斜撑描边可能越过楼板，单独限制其下沿。
   ctx.transform(dx/length,dy/length,0,1,a[0],a[1]-h);
-  ctx.beginPath(); ctx.rect(0,0,length,h); ctx.clip();
+  if(profile.motif==='braced'){ctx.beginPath();ctx.rect(0,0,length,h);ctx.clip();}
   const panel=(x,y,w,d,color)=>{
     ctx.fillStyle=color;
     ctx.fillRect(x,y*h,w,d*h);
   };
-  panel(0,0,length,1,profile?.wall || colors[1]);
   if(profile?.motif && h>=3) {
     const {motif,wall:face,accent,rows}=profile;
     const spacing=Math.max(2.5,h/Math.max(1,rows)*1.25);
@@ -44,7 +43,13 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntranc
       for(let x=-(start%step);x<length;x+=step)ctx.fillRect(x+inset,top,width,height);
     }
     function floors(width,depth) {
-      for(let n=0;n<rows;n++) bays((n+.17)/rows,depth/rows,width);
+      // 同色窗格一次填充，窗距和跨墙相位沿用原始展开长度。
+      const inset=spacing*(1-width)/2;
+      ctx.beginPath();
+      for(let x=inset-start%spacing;x<length;x+=spacing){
+        for(let n=0;n<rows;n++)ctx.rect(x,(n+.17)*h/rows,spacing*width,depth*h/rows);
+      }
+      ctx.fillStyle=accent;ctx.fill();
     }
     switch(motif) {
       case 'library':
@@ -156,7 +161,6 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntranc
     panel(length*.24,.75,length*.52,.035,'#847b70');
   }
   if(dx*dy>0) panel(0,0,length,1,'rgba(45,47,42,.16)');
-  ctx.restore();
 }
 function roofPath(ctx,item,h) {
   ctx.beginPath(); path(ctx,item.ring,h,false);
@@ -326,6 +330,17 @@ function building(ctx,item,fast,catColor,texture,pitch,regions) {
       const dx=r[i][0]-r[j][0], dy=r[i][1]-r[j][1];
       const length=fast || !profile?.motif ? 0 : Math.hypot(dx,dy/pitch);
       if(dx*sign>0) {
+        // 普通直墙直接提交四个端点，顺序与 wallFace 相同。坡脚折点和局部重绘仍用完整轮廓。
+        if(!profile?.motif && !regions && !contacts?.[i]){
+          const a=r[j],b=r[i];
+          ctx.fillStyle=profile?.wall || (dx*dy>0 ? colors[2] : colors[1]);
+          ctx.beginPath();
+          ctx.moveTo(a[0],Math.max(ground[j][1],a[1]-h));
+          ctx.lineTo(b[0],Math.max(ground[i][1],b[1]-h));
+          ctx.lineTo(b[0],b[1]-h);ctx.lineTo(a[0],a[1]-h);
+          ctx.closePath();ctx.fill();
+          continue;
+        }
         const axis=item.axis, along=Math.abs(dx*axis[0]+dy/pitch*axis[1])>length*.76;
         const surface=wallFace(r[j],r[i],ground[j],ground[i],h,contacts?.[i],drawSurface);
         if(regions){
@@ -434,16 +449,21 @@ function project14(p,height,out=L.point(0,0)){
 }
 // 道路和建筑顶点在转动视角时复用墨卡托坐标与地面标高。
 const groundPoints=new WeakMap();
+function projectGround(ll){
+  let ground=groundPoints.get(ll);
+  if(!ground || ground.lat!==ll.lat || ground.lng!==ll.lng){
+    const p=base.latLngToPoint(ll,14);
+    ground={p,height:ItoTerrain.elevation(p.x,p.y),lat:ll.lat,lng:ll.lng};
+    groundPoints.set(ll,ground);
+  }
+  return project14(ground.p,ground.height);
+}
 const crs=Object.assign(Object.create(base),{
   latLngToPoint(ll,z) {
     if(!camera.active)return base.latLngToPoint(ll,z);
-    let ground=groundPoints.get(ll);
-    if(!ground || ground.lat!==ll.lat || ground.lng!==ll.lng){
-      const p=base.latLngToPoint(ll,14);
-      ground={p,height:ItoTerrain.elevation(p.x,p.y),lat:ll.lat,lng:ll.lng};
-      groundPoints.set(ll,ground);
-    }
-    return project14(ground.p,ground.height).multiplyBy(2**(z-14));
+    const point=projectGround(ll),scale=2**(z-14);
+    point.x*=scale;point.y*=scale;
+    return point;
   },
   pointToLatLng(p,z) {
     if(!camera.active)return base.pointToLatLng(p,z);
@@ -454,7 +474,42 @@ const crs=Object.assign(Object.create(base),{
 function corners(b) {return [b.getNorthWest(),b.getNorthEast(),b.getSouthEast(),b.getSouthWest()];}
 function projectedBounds(map,b,z) {return L.bounds(corners(b).map(p=>map.project(p,z)));}
 const groundPanes=new Set(['basemap','landuse','parkingAreas','campusBoundary']);
+// 底图折线与面共用本次投影的比例和原点，保留 Leaflet 的像素取整与边界。
+function projectGroundPath(points,rings,bounds){
+  if(!camera.active || this._map.options.crs!==crs || !(points[0] instanceof L.LatLng))
+    return L.Polyline.prototype._projectLatlngs.call(this,points,rings,bounds);
+  const map=this._map,origin=map.getPixelOrigin(),scale=2**(map.getZoom()-14);
+  const ring=[];
+  for(const ll of points){
+    const p=projectGround(ll);
+    p.x=Math.round(p.x*scale)-origin.x;
+    p.y=Math.round(p.y*scale)-origin.y;
+    ring.push(p);
+    bounds.extend(p);
+  }
+  rings.push(ring);
+}
 const GroundSVG=L.SVG.extend({
+  _removePath(layer){
+    if(layer._projectLatlngs===projectGroundPath)delete layer._projectLatlngs;
+    L.SVG.prototype._removePath.call(this,layer);
+  },
+  _initPath(layer){
+    L.SVG.prototype._initPath.call(this,layer);
+    if(layer._projectLatlngs===L.Polyline.prototype._projectLatlngs)layer._projectLatlngs=projectGroundPath;
+  },
+  getEvents(){
+    return {...L.SVG.prototype.getEvents.call(this),viewprereset:this._beforeReset};
+  },
+  _beforeReset(){this._resetting=true;},
+  _onZoomEnd(){
+    if(!this._resetting)L.SVG.prototype._onZoomEnd.call(this);
+  },
+  _reset(){
+    // viewreset 会依次重投影并裁切所有路径。此前的 zoomend、moveend 无需重复处理。
+    try{L.SVG.prototype._reset.call(this);}
+    finally{this._resetting=false;}
+  },
   _updatePoly(layer,closed){
     L.SVG.prototype._updatePoly.call(this,layer,closed);
     const {weight,noClip,smoothFactor}=layer.options;
@@ -464,6 +519,7 @@ const GroundSVG=L.SVG.extend({
     if(layer._path.getAttribute('d')!==value)L.SVG.prototype._setPath.call(this,layer,value);
   },
   _updatePaths(){
+    if(this._resetting)return;
     const view=this._bounds;
     for(const id in this._layers){
       const layer=this._layers[id],bb=layer._pxBounds,old=layer._groundClip;
@@ -707,7 +763,7 @@ function attach(layer,meta) {
     const b=r[(i+1)%r.length],c=r[(i+2)%r.length];
     return ((b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x))*signs[k]<-1e-10;
   }));
-  let wallAngle,wallOrders;
+  let wallAngle,wallOrders=[];
   layer.atlasFootBounds=L.bounds(footprint[0]);
   const approach=footprint[0].map((p,i)=>{
     const ll=vertices[i];
@@ -753,7 +809,7 @@ function attach(layer,meta) {
   };
   const siteHeights=footprint.map((r,k)=>r.map((p,i)=>platform ? 41 : k===0 ? approach[i] : ItoTerrain.elevation(p.x,p.y)));
   // 长墙两端可能同高而中段遇到台地。只保留偏离直线超过 0.2 m 的边的采样。
-  const breaks=ordinary && !platform && type!=='roof' && !parts && meta.i!==Gym.id && meta.i!==HE10.id
+  const slopeSamples=ordinary && !platform && type!=='roof' && !parts && meta.i!==Gym.id && meta.i!==HE10.id
     ? footprint.map((r,k)=>r.map((b,i)=>{
       const j=(i+r.length-1)%r.length,a=r[j],za=siteHeights[k][j],zb=siteHeights[k][i];
       const n=Math.ceil(a.distanceTo(b)*ItoTerrain.metres/8),points=[];
@@ -765,6 +821,9 @@ function attach(layer,meta) {
       }
       return curved ? points : null;
     })) : null;
+  // 没有坡度折点的墙不生成空接地数组，校外小楼可直接走合批绘制。
+  const breaks=slopeSamples?.some(r=>r.some(Boolean))?slopeSamples:null;
+  const needsWallOrder=concave.some(Boolean);
   // 平面模式使用 Leaflet 的裁切。立体模式由画布按视野投影，避免在 zoomend 和 viewreset 各算一遍。
   const flatProject=layer._project,flatUpdate=layer._update,flatHit=layer._containsPoint;
   layer._project=function(){
@@ -789,8 +848,8 @@ function attach(layer,meta) {
     const previous=this.gesturePreview ? this.atlasItem : null;
     const box=previous?.box || {};
     box.x0=box.y0=Infinity;box.x1=box.y1=-Infinity;
-    // 单次手势中每栋楼只分配一次投影坐标。正式图层的命中轮廓与手势缓冲区分开。
-    const {rings,grounds}=this.gesturePreview ? (this.coords??={rings:[],grounds:[]}) : {rings:[],grounds:[]};
+    // 每栋楼按固定顶点数量复用坐标。手势预览和正式图层各自持有缓冲区，遮挡关系仍按新投影重算。
+    const {rings,grounds}=this.coords??={rings:[],grounds:[]};
     let low=Infinity,high=-Infinity;
     for(let k=0;k<footprint.length;k++){
       const r=footprint[k],ground=grounds[k]??=[],points=rings[k]??=[];
@@ -822,7 +881,7 @@ function attach(layer,meta) {
     const ring=rings[0];
 
     const sign=-signs[0];
-    if(wallAngle!==camera.angle){
+    if(needsWallOrder && wallAngle!==camera.angle){
       wallOrders=rings.map((r,k)=>concave[k]?wallPaintOrder(r,k?signs[k]:sign):null);
       wallAngle=camera.angle;
     }
@@ -1042,7 +1101,7 @@ function orderBuildings(layers,view,retain=false) {
   });
   if(!camera.study){
     const candidates=layers.filter(({layer:l})=>l.atlasItem?.ring && !l.atlasItem.b.bridge &&
-      l.atlasItem.b.i!==deckId && (!view || view.intersects(l._pxBounds)));
+      l.atlasItem.b.i!==deckId && (!retain || !view || view.intersects(l._pxBounds)));
     candidates.sort((a,b)=>a.layer._pxBounds.min.x-b.layer._pxBounds.min.x);
     const behind=new Map();
     for(let i=0;i<candidates.length;i++){
@@ -1050,7 +1109,8 @@ function orderBuildings(layers,view,retain=false) {
       for(let j=i+1;j<candidates.length;j++){
         const b=candidates[j],bb=b.layer._pxBounds;
         if(bb.min.x>bounds.max.x)break;
-        if(!bounds.intersects(bb))continue;
+        // 候选已按左边界升序排列，前一步已确认横向相交。
+        if(bb.max.y<bounds.min.y || bb.min.y>bounds.max.y)continue;
         const first=a.layer.atlasItem,second=b.layer.atlasItem;
         // 正式平移会沿用整栋楼的投影。旋转预览的投影仅用一帧。
         const orders=retain && (first.footprintOrders??=new WeakMap());
@@ -1157,7 +1217,7 @@ const Renderer=L.Canvas.extend({
     }
     const previews=gesture.previews??=new Map();
     for(const layer of gesture.nearLayers){
-      if(!extent.intersects(layer.atlasFootBounds) || !layer.inView(visible,scale,origin))continue;
+      if(!layer.inView(visible,scale,origin))continue;
       let entry=previews.get(layer);
       if(!entry){
         entry={layer:{_map:map,options:layer.options}};
@@ -1200,8 +1260,8 @@ const Renderer=L.Canvas.extend({
     L.Canvas.prototype._fillStroke.call(this,ctx,layer);
     const room=layer===this._roomLayer;
     if(!camera.active && (room || this._hoverGroup?.includes(layer))){
-      ctx.save();ctx.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.5)';ctx.fill('evenodd');
-      ctx.strokeStyle=room?'#00685f':'#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+      ctx.save();ctx.fillStyle=room?'rgba(152,31,67,.39)':'rgba(255,178,58,.5)';ctx.fill('evenodd');
+      ctx.strokeStyle=room?'#981f43':'#ad7628';ctx.lineWidth=2;ctx.stroke();ctx.restore();
     }
   },
   _draw() {
@@ -1218,7 +1278,9 @@ const Renderer=L.Canvas.extend({
       // 平移只改变视口，仍在缓冲区内的建筑可以沿用原先的投影和像素模型。
       const labelView=view.pad(.02);
       const extent=groundExtent(map,labelView),scale=2**(map.getZoom()-14);
-      const layers=this.woodland.visible(view,extent),outside=[];
+      const trees=this._treePool??=[];
+      const layers=this.woodland.visible(view,extent,false,trees),outside=[];
+      trees.length=layers.length;
       for(let p=this._drawFirst;p;p=p.next){
         const layer=p.layer;
         if(layer.atlasFootBounds && extent.intersects(layer.atlasFootBounds) && layer.inView(labelView,scale,origin)){
@@ -1229,6 +1291,7 @@ const Renderer=L.Canvas.extend({
           }
         }
         layer.atlasItem=null;
+        layer.coords=null;
         layer._pxBounds=null;
         outside.push(p);
       }
@@ -1307,7 +1370,7 @@ const Renderer=L.Canvas.extend({
     buf.setTransform(scale,0,0,scale,-x*scale,-y*scale);buf.clearRect(x,y,pw/scale+1,ph/scale+1);
     this._drawBuilding(buf,layer.atlasItem,layer.options.color,preview,null);
     buf.save();buf.globalCompositeOperation='source-atop';
-    buf.fillStyle=room?'rgba(0,155,147,.55)':'rgba(255,178,58,.46)';
+    buf.fillStyle=room?'rgba(152,31,67,.39)':'rgba(255,178,58,.46)';
     buf.fillRect(x,y,w,h);buf.restore();
     ctx.drawImage(canvas,0,0,pw,ph,x,y,pw/scale,ph/scale);
   },
@@ -1333,7 +1396,9 @@ const Renderer=L.Canvas.extend({
     if(t.jointMask){
       ctx.save();ctx.clip(t.jointMask.path,'evenodd');
     }
-    building(ctx,t,preview && (!t.b.n || t.h<48),t.b.n && !t.b.x && color,
+    // 全校视角转动时用窗带替代逐面裁切的窗格，保留中央图书馆的屋顶平台。
+    const bands=preview && (!t.b.n || t.h<48 || (t.b.i!==deckId && this._map.getZoom()<=17));
+    building(ctx,t,bands,t.b.n && !t.b.x && color,
       texture.complete && texture.naturalWidth ? texture : null,camera.pitch,regions);
     if(t.jointMask)ctx.restore();
   }

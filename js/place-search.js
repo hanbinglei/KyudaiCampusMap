@@ -2,6 +2,7 @@
 const PlaceSearch = (() => {
   const variants = Object.fromEntries(Array.from('圖書館廁學課務處證發機諮詢總國際醫療藥電腦體育樓號藝術門車場賣郵幣銀證図厕衛所').map((c,i) =>
     [c, Array.from('图书馆厕学课务处证发机咨询总国际医疗药电脑体育楼号艺术门车场卖邮币银证图厕卫所')[i]]));
+  Object.assign(variants,{講:'讲',義:'义',議:'议',習:'习',會:'会'});
   function normalize(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase()
       .replace(/([ァ-ヶぁ-ゖ])一(?=[ァ-ヶぁ-ゖ])/g,'$1ー')

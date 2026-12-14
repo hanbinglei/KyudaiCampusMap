@@ -77,6 +77,89 @@ test('相邻面只转换一次共用顶点，切换俯仰、缩放和透视后�
   assert.equal(converted,7);
 });
 
+test('斜向细长面、共边和深度遮挡逐像素符合未裁切的三角形参考计算',()=>{
+  const script=fs.readFileSync(path.join(root,'pixel-building.js'),'utf8');
+  const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};
+  const make=vm.runInNewContext(script+';pixelBuilding',{document:{createElement:()=>({getContext:()=>ctx})}});
+  const a=[-13.5,-4.5,1],b=[65.5,20.5,1],c=[-13.5,20.5,1],d=[65.5,-4.5,1];
+  const faces=[
+    {points:[a,b,c],colour:0xee1731},{points:[a,b,d],colour:0x20aaca},
+    {points:[[-13.5,20.5,-2],[65.5,-4.5,5],[-12,21,3]],colour:0xaacc44},
+    {points:[[7.0001,25,5],[7,-18,5],[43.8,.5,0]],colour:0x421293},
+    {points:[[11,3,1],[12,3,1],[13,3,1]],colour:0xffffff}
+  ];
+  const model=make({faces,toMap:(x,y)=>[x,y],pivot:[0,0]});
+  for(const scale of [1,3.5,1]){
+    const img=model.sprite(0,1,false,1,scale);
+    const {width,height}=img.canvas;
+    const reference=new Uint8ClampedArray(width*height*4);
+    const depth=new Float32Array(width*height).fill(-Infinity);
+    for(const {points,colour} of faces){
+      const [a,b,c]=points.map(([x,y,z])=>[x*scale,y*scale,z]);
+      const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1],det=dx*ey-dy*ex;
+      if(Math.abs(det)<.001)continue;
+      for(let i=0;i<depth.length;i++){
+        const x=img.minX+i%width+.5-a[0],y=img.minY+Math.floor(i/width)+.5-a[1];
+        const u=(x*ey-y*ex)/det,v=(dx*y-dy*x)/det;
+        if(u<0 || v<0 || u+v>1.00001)continue;
+        const z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+        if(z<depth[i]-.00001)continue;
+        depth[i]=z;
+        reference.set([colour>>16,(colour>>8)&255,colour&255,255],i*4);
+      }
+    }
+    assert.deepEqual(img.pixels,reference);
+  }
+});
+
+test('底图投影与逐点取整一致，多环、平面模式及移出图层后保留原投影',()=>{
+  const camera={active:true},crs={};
+  class LatLng {constructor(x,y){this.x=x;this.y=y;}}
+  let fallback=0;
+  const original=function(points,rings,bounds){
+    fallback++;
+    if(points[0] instanceof LatLng)rings.push(points);
+    else for(const ring of points)this._projectLatlngs(ring,rings,bounds);
+  };
+  const L={LatLng,Polyline:{prototype:{_projectLatlngs:original}},
+    SVG:{extend:spec=>spec,prototype:{_initPath(){},_removePath(){}}}};
+  const renderer=vm.runInNewContext(source.slice(source.indexOf('function projectGroundPath'),source.indexOf('const MapView='))+';GroundSVG',
+    {L,camera,crs,projectGround:p=>({x:p.x,y:p.y})});
+  const layer=Object.create(L.Polyline.prototype);
+  layer._map={options:{crs},getZoom:()=>16,getPixelOrigin:()=>({x:5,y:6})};
+  renderer._initPath(layer);
+  const points=[[new LatLng(2.125,1.125),new LatLng(1.875,-1.125)],[new LatLng(0,.125)]];
+  const rings=[],seen=[];
+  layer._projectLatlngs(points,rings,{extend:p=>seen.push([p.x,p.y])});
+  assert.deepEqual(seen,[[4,-1],[3,-10],[-5,-5]]);
+  assert.equal(rings.length,2);
+  assert.equal(fallback,1);
+  camera.active=false;
+  layer._projectLatlngs(points[0],rings);
+  assert.equal(fallback,2);
+  renderer._removePath(layer);
+  assert.equal(layer._projectLatlngs,original);
+});
+
+test('底图在视角重置期间只投影一次，普通平移和独立缩放仍更新',()=>{
+  let resets=0,zooms=0,updates=0;
+  const svg={extend:spec=>spec,prototype:{
+    getEvents(){return {zoomend:this._onZoomEnd,viewreset:this._reset};},
+    _onZoomEnd(){zooms++;},_reset(){this._updatePaths();resets++;}
+  }};
+  const renderer=vm.runInNewContext(source.slice(source.indexOf('const GroundSVG='),source.indexOf('const MapView='))+';GroundSVG',{L:{SVG:svg}});
+  renderer._layers={road:{options:{},_update(){updates++;}}};
+  const events=renderer.getEvents();
+  events.viewprereset.call(renderer);
+  events.zoomend.call(renderer);
+  renderer._updatePaths();
+  events.viewreset.call(renderer);
+  assert.deepEqual([resets,zooms,updates],[1,0,0]);
+  renderer._updatePaths();
+  events.zoomend.call(renderer);
+  assert.deepEqual([resets,zooms,updates],[1,1,1]);
+});
+
 test('底图仅复用裁切结果仍有效的路径，线宽边缘和重新投影必须更新',()=>{
   let writes=0,updates=0;
   const svg={extend:spec=>spec,prototype:{
@@ -266,4 +349,39 @@ test('相邻楼的接缝随横坐标改变遮挡，离开视野后清除旧裁�
   layers[0].layer.atlasItem=item('167423390',4,18);
   context.westJointMask(layers,full,true);
   assert.notEqual(b.jointMask,mask);
+});
+
+test('连续窗格按墙面合并，保留每层窗高和相邻立面的相位',()=>{
+  const wall=vm.runInNewContext(source.slice(source.indexOf('function wall('),source.indexOf('function roofPath('))+';wall');
+  for(const [motif,ratio,depth] of [['grid',.77,.68],['windows',.54,.47],['ribbon',.95,.51],['clinic',.30,.47]]){
+    const cells=[];
+    let fills=0;
+    const ctx={transform(){},beginPath(){},rect(...args){cells.push(args);},fill(){fills++;}};
+    wall(ctx,[0,0],[24,0],12,[],{motif,rows:3,accent:'#456'},3,24,true);
+    assert.equal(fills,1);
+    assert.equal(cells.length,18);
+    for(const [i,[x,y,w,h]] of cells.entries()){
+      assert.ok(Math.abs(x-(Math.floor(i/3)*5-3+2.5*(1-ratio)))<1e-6);
+      assert.ok(Math.abs(y-((i%3)+.17)*4)<1e-6);
+      assert.ok(Math.abs(w-5*ratio)<1e-6 && Math.abs(h-4*depth)<1e-6);
+    }
+  }
+});
+
+test('直墙绘制与坡脚轮廓路径一致，两个朝向都保留接地高度、阴影色和屋顶描边',()=>{
+  const render=vm.runInNewContext(source.slice(source.indexOf('const styles ='),source.indexOf('const base=L.CRS'))+';building',
+    {CampusFacades:{}});
+  const ring=[[1,5],[16,11],[32,4],[15,0]],ground=[[1,3],[16,15],[32,-5],[15,1]];
+  function paint(sign,regions){
+    const operations=[];
+    const ctx={beginPath(){},moveTo(x,y){operations.push([x,y]);},lineTo(x,y){operations.push([x,y]);},
+      closePath(){},stroke(){operations.push(this.strokeStyle);},fill(){operations.push(this.fillStyle);}};
+    render(ctx,{b:{x:true},ring,ground,h:7,sign,holes:[],axis:[1,0],width:31},false,null,null,.6,regions);
+    return operations;
+  }
+  for(const sign of [1,-1]){
+    const actual=paint(sign,null);
+    assert.deepEqual(actual,paint(sign,[{left:-50,top:-50,right:50,bottom:50}]));
+    assert.equal(actual.length,16);
+  }
 });

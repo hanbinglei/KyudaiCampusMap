@@ -1,3 +1,5 @@
+// 深度仅在单次同步光栅化时使用，颜色与拾取数据仍由每张图独立持有。
+let spriteDepth=new Float32Array(0);
 function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105}) {
   // 正交投影后用深度缓冲逐像素遮挡，同一套面用于地图和近景。固定采样密度避免缩放时纹理变糊。
 
@@ -13,7 +15,13 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     }
     return v.screen;
   }
-  const geometry=faces.map(f=>({p:f.points.map(vertex),colour:f.colour}));
+  // 将 RGB 预转换为本机字节序的 RGBA，深度检测通过后只需写一次。
+  const bytes=new Uint8Array(4),word=new Uint32Array(bytes.buffer);
+  function rgba(colour){
+    bytes[0]=colour>>16;bytes[1]=colour>>8;bytes[2]=colour;bytes[3]=255;
+    return word[0];
+  }
+  const geometry=faces.map(f=>({p:f.points.map(vertex),colour:rgba(f.colour)}));
   index.clear();
   const [pivotEast,pivotSouth]=toMap(...pivot);
   let cached;
@@ -36,7 +44,10 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
     const minX=Math.floor(left)-1,minY=Math.floor(top)-1;
     const width=Math.ceil(right)-minX+2,height=Math.ceil(bottom)-minY+2;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(width,height),zbuf=new Float32Array(width*height).fill(-Infinity);
+    const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(width,height);
+    if(spriteDepth.length<width*height)spriteDepth=new Float32Array(Math.ceil(width*height*1.25));
+    const zbuf=spriteDepth.fill(-Infinity,0,width*height);
+    const data=new Uint32Array(pixels.data.buffer,pixels.data.byteOffset,width*height);
     function triangle(a,b,c,color) {
       const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1],det=dx*ey-dy*ex;
       if(Math.abs(det)<.001)return;
@@ -44,7 +55,7 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
       const y0=Math.floor(Math.min(a[1],b[1],c[1])),y1=Math.ceil(Math.max(a[1],b[1],c[1]));
       // 斜向檐口、窗框等细长三角形的外接矩形大多为空。逐行收紧扫描范围，
       // 仍由原有重心坐标和深度判断决定像素归属，保留共边容差。
-      const clip=x1-x0>20 && (x1-x0)*(y1-y0)>Math.max(256,Math.abs(det)*2);
+      const clip=x1-x0>12 && (x1-x0)*(y1-y0)>160;
       let top=a,mid=b,last=c;
       if(clip){
         mid=[a[0]+dx*1.00001,a[1]+dy*1.00001];
@@ -61,16 +72,15 @@ function pixelBuilding({id,faces,toMap,pivot,anchorLatLng,density=6,distance=105
           const p=row<mid[1]?top:mid,q=row<mid[1]?mid:last;
           const s=top[0]+(row-top[1])*(last[0]-top[0])/(last[1]-top[1]);
           const t=p[0]+(row-p[1])*(q[0]-p[0])/(q[1]-p[1]);
-          left=Math.max(left,Math.floor(Math.min(s,t))-1);
-          right=Math.min(right,Math.ceil(Math.max(s,t))+1);
+          left=Math.max(left,Math.floor(Math.min(s,t)));
+          right=Math.min(right,Math.ceil(Math.max(s,t)));
         }
         for(let x=left;x<right;x++){
           const vx=x+.5-ax,u=(vx*ey-vy*ex)/det,v=(dx*vy-dy*vx)/det;
           if(u<0 || v<0 || u+v>1.00001)continue;
           const pos=rowIndex+x,z=az+u*dz1+v*dz2;
           if(z<zbuf[pos]-.00001)continue;
-          zbuf[pos]=z;const i=pos*4;
-          pixels.data[i]=color>>16;pixels.data[i+1]=(color>>8)&255;pixels.data[i+2]=color&255;pixels.data[i+3]=255;
+          zbuf[pos]=z;data[pos]=color;
         }
       }
     }

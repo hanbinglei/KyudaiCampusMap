@@ -865,3 +865,58 @@ test('昭和 GPS 匹配真实班次，坐标只覆盖一次，过期或无关定
   assert.equal(read([{...fix,stamp:epoch+102}],102).stamp,epoch+102);
   assert.equal(fleet.combine([],[],[{iso:'2026-12-04',shift:0}],epoch+103).length,0);
 });
+
+test('West 3、4 合列时跨区也须确认楼栋，选择只在本次生效',()=>{
+  const {ctx,point}=campusRoutes();
+  Object.assign(ctx,{classrooms:require('../data/classrooms.json'),buildings:ctx.features,
+    map:{closePopup(){}},lang:'zh',busEsc:String,T:key=>key,showPendingRoute(){},clearRoute(){},
+    setBarPart(_,html){ctx.card=html;}});
+  const start=html.indexOf("function drawRoute(preference=");
+  vm.runInContext('let routeFrom=null,routeTo=null,originPlace=null,destinationPlace=null;'+
+    html.slice(html.indexOf('function doSetRoute('),html.indexOf('function showRouteDisclaimer('))+
+    html.slice(html.indexOf('function routePlaceLabel('),html.indexOf('function routeOptions('))+
+    html.slice(start,html.indexOf('  const r=routeBetween(routeFrom',start))+
+    "throw Error('未选楼栋时不能生成路线');}",ctx);
+  const westRoom=ctx.classrooms.findIndex(r=>r.code==='200' && r.source?.endsWith('/west34.html'));
+  const idx=ctx.classrooms.findIndex(r=>r.code==='2304');
+  const before=JSON.stringify(ctx.classrooms[westRoom]);
+  ctx.doSetRoute('from',...point(165694554),idx);
+  ctx.doSetRoute('to',...point(10019151272),westRoom);
+  assert.match(ctx.card,/请先确认具体楼栋/);
+  for(const building of [167423390,10019151272]){
+    const chosen=ctx.resolveRoutePlace({westRoom,building});
+    assert.equal(chosen.building,building);
+    assert.equal(chosen.code,'200');
+    assert.equal(chosen.westRoom,westRoom);
+  }
+  assert.equal(ctx.resolveRoutePlace({westRoom,building:165694554}),null);
+  assert.equal(ctx.resolveRoutePlace({westRoom:idx,building:167423390}),null);
+  assert.equal(JSON.stringify(ctx.classrooms[westRoom]),before);
+});
+
+test('教室室外终点使用估算入口或楼外步道，保留连廊索引与方向',()=>{
+  const {ctx,point}=campusRoutes();
+  ctx.buildings=ctx.features;
+  vm.runInContext(html.slice(html.indexOf('function pointInPolygon('),html.indexOf('/* 名称解析')),ctx);
+  const rooms=require('../data/classrooms.json');
+  const ids=new Set([167423390,...rooms.map(r=>r.building)]);
+  for(const building of ids){
+    const a=ctx.streetApproach(point(building),{building,code:'110'});
+    assert.ok(a?.point,building);
+    assert.ok(!ctx.features.some(f=>ctx.pointInPolygon(a.point,f.geometry)),building);
+    if(!a.door)assert.ok(ctx.nearestEdgePoint(...a.point).gap<.01);
+  }
+  const w1=rooms.find(r=>r.code==='C-512'),w2=rooms.find(r=>r.code==='305' && r.building===10019151271);
+  const a=point(w1.building),b=point(w2.building);
+  const go=ctx.routeBetween(a,b,'outside',w1,w2),back=ctx.routeBetween(b,a,'outside',w2,w1);
+  assert.equal(go.approaches[0].door.id,'west1-east-entrance');
+  assert.deepEqual(go.approaches[0].point,back.approaches[1].point);
+  assert.ok(Math.abs(go.dist-back.dist)<.01);
+  assert.deepEqual(Array.from(ctx.routeBetween(a,b,'bridge',w1,w2).bridges),['west12']);
+  assert.equal(ctx.streetApproach(point(165694547),{building:165694547}).door.id,'center1-main-entrance');
+  assert.equal(ctx.streetApproach(a,null),null);
+  // 两栋楼附近只有同一个路网点时，不把不同教室报成“0 米”。
+  const east=[770575334,770575332];
+  const same=ctx.routeBetween(...east.map(point),'outside',...east.map(building=>({building,code:'101'})));
+  assert.ok(same?.error || same?.dist>0);
+});

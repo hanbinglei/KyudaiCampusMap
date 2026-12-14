@@ -56,7 +56,7 @@
 #dataload .dl-retry {
   display: inline-block; margin-top: 20px;
   padding: 10px 28px; border-radius: 999px;
-  background: #7B2D3E; color: #fff; font-size: 14px;
+  background:var(--sea); color:#fff; font-size: 14px;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 #dataload .dl-retry:active { opacity: .75; }
@@ -66,33 +66,71 @@
   html, body { height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
   #map { width: 100%; height: 100%; background: #f8f6f2; }
 
-  /* ===== 顶部搜索栏 ===== */
-  #topbar {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-    /* 窄屏列表会与左侧地图控件重叠，整行（包括房号左端）都应先响应搜索选择。 */
-    width: min(480px, calc(100vw - 20px)); z-index: 1110;
+  /* 地图控件、信息卡与室内图共用一套颜色。楼栋与路线保留地图分类色。 */
+  :root {
+    --ink:#1c3332; --muted:#526b65; --sea:#07655e; --wash:#e8f2ee;
+    --edge:#dce5de; --red:#981f43; --paper:#fffefa;
+    --plan-ground:#f4f1e6; --plan-wall:#a39e8f; --plan-roof:#e5dfd1; --plan-room:#cbe4da;
+    --plan-line:#679c8c; --plan-text:#0d5048; --map-grid:#806d4612;
+    --lift:0 3px 14px #142e2921,0 1px 3px #142e2912;
+    --panel:0 8px 32px #172c292b,0 2px 5px #172c2914;
   }
-  #searchbox {
-    display: flex; align-items: center; gap: 6px;
-    background: #fff; border-radius: 12px; padding: 8px 12px;
-    box-shadow: 0 2px 14px rgba(0,0,0,0.18);
+  body { color:var(--ink); }
+  :is(#topbar,#ctrl,#routebar,.leaflet-popup,#legend) :is(button,input,select) { font-family:inherit; }
+  :is(#topbar,#ctrl,#routebar,.leaflet-popup,#legend,.floor-dialog) :focus-visible { outline:2px solid var(--sea); outline-offset:-2px; }
+  svg.map-symbol, .leaflet-container svg.map-symbol {
+    display:inline-block; position:static; width:1.23em; height:1.23em; vertical-align:-.24em;
+    pointer-events:none; flex:none; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round;
   }
-  #searchbox input {
-    flex: 1; border: none; outline: none; font-size: 15px; min-width: 0;
-  }
-  #langswitch {
-    border: none; background: #f5f5f5; border-radius: 8px; padding: 4px 6px;
-    font-size: 12px; color: #555; cursor: pointer; outline: none;
-  }
-
-  /* 类别快捷片（食堂/商店/厕所/巴士…） */
-  #chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-  #chips button {
-    border: none; border-radius: 14px; padding: 5px 11px; font-size: 12px;
-    background: rgba(255,255,255,0.93); box-shadow: 0 1px 6px rgba(0,0,0,0.12);
-    cursor: pointer; color: #444;
-  }
-  #chips button.active { background: #8b1f41; color: #fff; }
+  #topbar { position:fixed; top:14px; left:50%; transform:translateX(-50%); width:min(496px,calc(100vw - 24px)); z-index:1110; }
+  #searchbox { display:flex; align-items:center; gap:10px; background:var(--paper); border-radius:16px;
+    padding:7px 9px 7px 15px; color:var(--sea); box-shadow:var(--lift); }
+  #searchbox:focus-within { box-shadow:0 0 0 2px var(--sea),var(--lift); }
+  #searchbox input { flex:1; min-width:0; border:0; outline:none; color:var(--ink); background:transparent;
+    font-size:15px; line-height:1.5; }
+  #searchbox input::placeholder { color:#687d77; text-overflow:ellipsis; }
+  #langswitch { border:0; background:var(--wash); border-radius:10px; padding:0 8px; height:32px;
+    color:#365951; font-size:12px; font-weight:550; cursor:pointer; }
+  #more-chips { display:none; }
+  #chips { display:flex; justify-content:safe center; gap:6px; margin-top:4px; position:relative;
+    left:50%; transform:translateX(-50%); width:min(820px,calc(100vw - 16px)); padding:4px 1px 6px;
+    scrollbar-width:none; overflow-x:auto; overscroll-behavior-x:contain; }
+  #chips::-webkit-scrollbar { display:none; }
+  #chips.more-left { --fade-l:20px; }
+  #chips.more-right { --fade-r:20px; }
+  #chips:is(.more-left,.more-right) { mask-image:linear-gradient(to right,transparent,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent); }
+  #chips button { display:inline-flex; flex:none; align-items:center; gap:5px; min-height:34px; border:0;
+    border-radius:12px; padding:0 12px; font-size:13px; font-weight:550; background:var(--paper);
+    color:#294640; box-shadow:0 1px 5px #132c2826,inset 0 0 0 1px #253e3210; white-space:nowrap; cursor:pointer; }
+  #chips .map-symbol, .r-name .map-symbol, .result-header .map-symbol { color:var(--sea); }
+  #chips button.active,#ctrl #atlas-mode[aria-pressed=true] { background:var(--sea); color:white; }
+  #chips button.active .map-symbol { color:inherit; }
+  #chips button.active:focus-visible, #ctrl #atlas-mode[aria-pressed=true]:focus-visible { outline-color:white; }
+  #results { margin:0; color:var(--ink); border-radius:16px; background:var(--paper); box-shadow:var(--panel);
+    overflow-y:auto; max-height:46vh; display:none; overscroll-behavior:contain; scrollbar-width:thin; }
+  #results:not(:has(> *)) { padding:16px; font-size:14px; }
+  #results .result-item { line-height:1.4; padding:12px 16px; border:0; border-bottom:1px solid #eaf0ec; }
+  #results .r-name { font-size:14px; font-weight:600; color:var(--ink); }
+  #results .r-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  #results .r-floor { background:var(--wash); color:var(--sea); border-radius:8px; font-size:12px; }
+  #results .r-tag { background:var(--wash); color:var(--sea); font-size:11px; padding:2px 6px; border-radius:5px; }
+  #results .r-tag-office { background:#e8eef8; color:#395477; }
+  #results .r-tag-away { background:#f0f1f1; color:#535e5a; }
+  #results [data-room-alternative] .r-floor { background:#fff0d8; color:#774712; }
+  #results .result-header { background:#f3f7f5; color:var(--ink); border-bottom:1px solid var(--edge); z-index:1; }
+  #results .result-item:not(.key-selected):hover { background:#f2f7f5; }
+  #results .key-selected { background:var(--wash); box-shadow:inset 3px 0 var(--sea); }
+  .result-item .r-name .map-symbol { margin-right:4px; }
+  .result-item.cat-place { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cat-place .r-sub { white-space:nowrap; }
+  .landmark-pin { display:grid; place-items:center; color:#506d61; background:#fffdf3e8; font-size:13px; border-radius:50%; box-shadow:0 1px 3px #192f2a21; }
+  .facility-pin { display:grid; place-items:center; background:var(--sea); border:2px solid white;
+    border-radius:50%; color:white; box-shadow:0 2px 6px #142e2940; font-size:13px; }
+  .facility-pin:hover,.facility-pin:focus-visible { background:var(--red); }
+  .facility-pin.aed { background:#aa2845; }
+  .leaflet-container .leaflet-control-attribution { color:#4c625b; font:10px/1.45 system-ui; background:#ffffffe6; border-radius:7px 0 0; }
+  .leaflet-control-attribution a { color:#266458; }
 
   .classroom-popup.room-away { visibility:hidden !important; pointer-events:none; }
   .room-return {
@@ -106,50 +144,157 @@
   }
   .room-return button:last-child { flex:none; border-left:1px solid #dde8e6; font-size:17px; }
   .room-return button:focus-visible { outline-offset:-3px; }
-  .classroom-popup summary { cursor:pointer; padding-right:12px; }
-  .classroom-popup summary::marker { color:#00685f; }
-  .room-plan { margin: 6px 0; padding: 5px 7px; background: #f6f5f1; border-radius: 5px; }
-  .room-plan svg { display: block; width: 100%; }
-  .room-axis { display: flex; justify-content: space-between; color: #555; }
+
   .floor-exits { list-style:none; padding:0; margin:4px 0; font-size:12px; line-height:1.55; }
   .floor-exits .exit-arrow { color:#276957; font-weight:700; }
   .room-back { display:block; border:0; background:none; color:#8b1f41; font:inherit; padding:4px 8px 7px 0; cursor:pointer; }
   .room-numbers button.last-room { box-shadow:inset 0 0 0 1px #8b1f41; background:#faf0f3; color:#8b1f41; }
-  .room-plan-link { display: inline-block; padding: 4px 0; }
-  #results {
-    margin-top: 6px; background: #fff; border-radius: 12px; overflow: hidden;
-    box-shadow: 0 2px 14px rgba(0,0,0,0.18); max-height: 46vh; overflow-y: auto;
-    display: none;
+  .leaflet-popup .leaflet-popup-content-wrapper { padding:1px; border-radius:18px; background:var(--paper); box-shadow:var(--panel); }
+  .leaflet-popup .leaflet-popup-tip { background:var(--paper); }
+  .leaflet-popup .leaflet-popup-content { margin:14px 16px; color:var(--ink); font:14px/1.4 system-ui,sans-serif; }
+  .classroom-popup .leaflet-popup-scrolled { border:0; overscroll-behavior:contain; scrollbar-width:thin; }
+  .leaflet-container .leaflet-popup a.leaflet-popup-close-button { top:10px; right:10px; width:30px; height:30px; color:#4d635e; background:#f2f5f3; border-radius:50%; font:20px/29px system-ui; }
+  .classroom-popup summary { display:block; padding-right:39px; cursor:pointer; overflow-wrap:anywhere; }
+  .classroom-popup summary::-webkit-details-marker { display:none; }
+  .room-heading { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; font-weight:600; }
+  .room-heading .room-level { color:var(--sea); background:var(--wash); border-radius:8px; padding:3px 8px; font-size:12px; font-weight:700; }
+  .room-heading::after { content:""; width:6px; height:6px; flex:none; border:solid #5e766e; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); margin:0 0 3px 2px; }
+  details[open] .room-heading::after { transform:rotate(225deg); margin:4px 0 0 2px; }
+  .classroom-popup .popup-name { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px; margin:6px 0 0; font-size:23px; color:var(--red); font-weight:730; letter-spacing:-.4px; line-height:1.22; }
+  .classroom-popup .popup-name small { font-size:14px; font-weight:500; letter-spacing:0; color:#526763; }
+  .classroom-popup .popup-sub { margin:8px 0; color:#576b67; font-size:12px; line-height:1.45; }
+  .leaflet-popup .popup-btns { display:grid; grid-template-columns:1fr 1.22fr; gap:8px; }
+  .leaflet-popup .popup-btns button { display:flex; justify-content:center; align-items:center; gap:7px; min-height:41px; margin:0; padding:7px 4px; border:0; border-radius:11px; font:600 13px/1.3 system-ui; background:var(--wash); color:var(--sea); cursor:pointer; }
+  .leaflet-popup .popup-btns .primary { background:var(--sea); color:white; }
+  .leaflet-popup .popup-btns button:hover { filter:brightness(.94); }
+  .leaflet-popup .popup-btns button::before { content:""; width:9px; height:9px; border-radius:50%; box-shadow:0 0 0 1.7px; background:currentColor; border:2px solid var(--wash); box-sizing:border-box; }
+  .leaflet-popup .popup-btns .primary::before { width:15px; height:15px; border:0; border-radius:0; box-shadow:none; clip-path:polygon(0 43%,100% 0,58% 100%,45% 57%); }
+  .classroom-popup .room-back { padding:0 0 7px; color:var(--sea); font-size:12px; }
+  /* 纸色与地图地面相接，室内轮廓图复用地图的选中色。 */
+  .floor-map { margin-top:12px; color:var(--muted); font:13px/1.4 system-ui; }
+  .floor-map .floor-exits { margin:5px 0 2px; padding:0 3px; line-height:1.65; }
+  .floor-map .floor-exits b { color:var(--ink); }
+  .floor-map .exit-arrow { color:var(--sea); }
+  .floor-map .plan-scroll {
+    background:radial-gradient(circle at 1px 1px,var(--map-grid) 1px,transparent 1.2px) 0 0/12px 12px,var(--plan-ground);
+    border-radius:12px; padding:10px; box-shadow:inset 0 0 0 1px #76623616;
   }
-  .result-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
+  .west-floor svg { filter:drop-shadow(0 2px 0 #806d4638); }
+  .west-floor .wing { fill:#746d59; font:700 26px system-ui; stroke:var(--plan-ground); stroke-width:7px; paint-order:stroke; }
+  .floor-map .west-floor .shaft { fill:#625d51; }
+  .floor-map .west-floor button { border-radius:2px; background:var(--plan-room); color:var(--plan-text); box-shadow:inset 0 0 0 .8px var(--plan-line); }
+  .floor-map .west-floor button[aria-current] { background:var(--red); color:white; box-shadow:0 0 0 1.5px var(--paper),0 0 0 2.8px var(--red),0 3px 5px #4d152640; }
+  .floor-map .west-floor button:is(:focus-visible,:not(:disabled):hover) { background:var(--sea); color:white; outline:2px solid var(--paper); z-index:3; }
+  .floor-dialog .floor-exits { border-top:1px solid var(--edge); padding-top:8px; }
+  .sheet-plan .plan-scroll { overflow:auto; max-height: min(58dvh,780px); overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#94afa5 transparent; }
+  .classroom-popup .sheet-plan .plan-scroll { max-height:min(27dvh,230px); }
+  .floor-drawing { margin:auto; }
+  .floor-drawing svg,.leaflet-container .floor-drawing svg { display:block; position:static; width:100%; height:auto; filter:drop-shadow(0 2px 0 #806d4638); }
+  .floor-drawing path,.floor-drawing rect { stroke:var(--plan-wall); stroke-width:1; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+  .floor-drawing pattern path { stroke:#d3cbb7; stroke-width:1.5; }
+  .floor-drawing text { text-anchor:middle; dominant-baseline:central; font:600 9px system-ui; fill:#625d51; pointer-events:none; }
+  .floor-drawing [data-floor-room] path { fill:var(--plan-room); stroke:var(--plan-line); }
+  .floor-drawing [data-floor-room] text { fill:var(--plan-text); font:bold 12px Arial,sans-serif; }
+  .floor-drawing [data-floor-room]:not([disabled]) { cursor:pointer; }
+  .floor-drawing [data-floor-room]:is(:focus-visible,:not([disabled]):hover) path { fill:var(--sea); }
+  .floor-drawing [aria-current] path { fill:var(--red); stroke:var(--red); }
+  .floor-drawing [data-floor-room]:is([aria-current],:hover,:focus-visible) text { fill:white; }
+  .floor-drawing .bridge-mark { fill:var(--sea); font:800 12px Arial,sans-serif; }
+  .floor-drawing .door { fill:#726c5e; stroke:none; }
+  .floor-drawing [data-floor-room].open-room path { stroke:none; }
+  .floor-dialog header .fit-floor { margin-left:auto; width:auto; white-space:nowrap; padding:0 10px; color:var(--sea); font:600 13px system-ui; border-radius:9px; }
+  .floor-dialog .fit-floor[aria-pressed=true] { color:white; background:var(--sea); }
+  .floor-drawing { min-width:var(--detail-width); }
+  .floor-dialog .plan-scroll.fit .floor-drawing { min-width:0; width:min(100%,var(--fit-width)); }
+  .floor-dialog .sheet-plan .plan-scroll.fit { overflow:hidden; }
+  .floor-dialog .sheet-plan .plan-scroll.fit svg { filter:none; }
+  .floor-index .guide-index { flex:1 0 100%; display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+  .leaflet-popup .floor-index .guide-index button { padding:8px 6px; background:#f1eadb; color:#635643; }
+  .leaflet-popup .floor-index .guide-index button:is(:hover,:focus-visible) { color:white; background:var(--sea); }
+  .floor-dialog.guide-dialog { width:min(490px,calc(100vw - 24px)); }
+  .room-guide { color:var(--muted); font:500 12px/1.5 system-ui; margin-top:10px; }
+  .room-guide a { color:var(--sea); }
+  .room-guide .guide-group { margin:8px 0; }
+  .guide-group>div,.guide-walk>div { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center; }
+  .room-guide button[data-floor-room] { display:block; width:auto; min-width:47px; padding:7px; margin:0; border:1px solid var(--plan-line); border-radius:8px; background:var(--plan-room); color:var(--plan-text); font:650 14px/20px system-ui; cursor:pointer; }
+  .room-guide button[data-floor-room]:is(:hover,:focus-visible) { color:white; background:var(--sea); }
+  .room-guide button[data-floor-room][aria-current] { color:white; background:var(--red); border-color:var(--red); opacity:1; cursor:default; }
+  .guide-bands,.guide-walk { border:1px solid var(--plan-wall); border-radius:11px; overflow:hidden; background:var(--plan-ground); color:var(--ink); margin:10px 0 5px; }
+  .guide-bands div { padding:7px 12px; background:var(--plan-roof); text-align:center; }
+  .guide-bands div:nth-child(2) { background:var(--paper); margin:6px 0; }
+  .guide-walk { padding:8px 11px; }
+  .guide-walk>div { margin:0 0 6px; }
+  .guide-walk i { font-style:normal; width:41px; line-height:34px; text-align:center; background:var(--plan-roof); border-radius:6px; }
+  .guide-walk span { display:block; border-top:1px solid var(--plan-wall); padding-top:5px; }
+  .floor-index:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:10px 0; color:var(--muted); font-size:12px; }
+  .leaflet-popup .floor-index button { margin:0; padding:8px; border:0; border-radius:8px; color:var(--sea); background:var(--wash); font:650 13px system-ui; cursor:pointer; }
+  .leaflet-popup .floor-index button:hover { background:var(--sea); color:white; }
+  .floor-dialog nav button { min-width:0; overflow-wrap:anywhere; }
+  .floor-dialog nav button { font-size:13px; padding:8px 3px; }
+  .floor-dialog .room-level { color:var(--sea); font:700 13px system-ui; padding:5px 9px; border-radius:8px; background:var(--wash); }
+  #floor-caption { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  #floor-caption strong { font-size:19px; color:var(--red); }
+
+
+  .west-floor { position:relative; isolation:isolate; container-type:inline-size; }
+  .west-floor svg, .leaflet-container .west-floor svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+  .west-floor text { text-anchor:middle; dominant-baseline:central; stroke:none; fill:#425f59; font:700 13px system-ui; }
+  .west-floor button { position:absolute; box-sizing:border-box; z-index:1; padding:0; margin:0; white-space:nowrap; border:0; font:650 clamp(9px,3.4cqw,16px)/1 system-ui; letter-spacing:-.3px; cursor:pointer; }
+  .west-floor .long-code { font-size:clamp(8px,1.65cqw,14px); }
+  .classroom-popup .west-plan .plan-scroll { overflow:auto; }
+  .classroom-popup .west-floor:has(.long-code) { min-width:650px; }
+  .west-floor:has(.long-code) button:not(.long-code) { font-size:clamp(10px,2cqw,16px); }
+  .classroom-popup a.room-plan-link { font-size:12px; font-weight:550; text-decoration:none; color:#42635c; }
+  .classroom-popup a.room-plan-link:hover { text-decoration:underline; }
+  .west-floor button::before { content:""; position:absolute; inset:min(0px,50% - 12px) 0; }
+  .west-floor button[aria-current] { z-index:2; font-weight:750; cursor:default; opacity:1; }
+  .plan-tools { display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin:0; border-bottom:1px solid #e6ece9; }
+  .plan-tools .plan-expand, .plan-tools a, .leaflet-container .plan-tools a { display:inline-flex; gap:6px; align-items:center; background:none; border:0; padding:0; color:var(--sea); min-height:36px; font:550 12px system-ui; text-decoration:none; cursor:pointer; }
+  .plan-tools .plan-expand span { width:13px; height:13px; box-shadow:inset 0 0 0 1.6px; clip-path:polygon(0 0,38% 0,38% 38%,62% 38%,62% 0,100% 0,100% 38%,62% 38%,62% 62%,100% 62%,100% 100%,62% 100%,62% 62%,38% 62%,38% 100%,0 100%,0 62%,38% 62%,38% 38%,0 38%); }
+  .plan-tools button:hover,.plan-tools a:hover { text-decoration:underline; }
+  .floor-dialog { margin:auto; width:min(1120px,calc(100vw - 24px)); max-width:none; padding:18px; box-sizing:border-box; background:var(--paper); color:var(--ink); border:none; border-radius:18px; box-shadow:var(--panel); }
+  .floor-dialog::backdrop { background:#13272488; backdrop-filter:blur(3px); }
+  .floor-dialog header { display:flex; justify-content:space-between; align-items:center; gap:10px; font:600 15px system-ui; }
+  .floor-dialog header button { flex:none; border:none; background:#eef3f0; color:#395b53; font:20px system-ui; border-radius:50%; width:36px; height:36px; cursor:pointer; }
+  .floor-dialog .plan-scroll { overflow:auto; padding:14px; scrollbar-width:thin; scrollbar-color:#9bada6 transparent; overscroll-behavior:contain; }
+  .floor-dialog .west-floor { min-width:540px; }
+  .floor-dialog .all-wings { min-width:1040px; }
+  .floor-dialog .all-wings button { font-size:clamp(13px,1.36cqw,17px); }
+  .floor-dialog .plan-tools { border:none; padding-top:6px; }
+  .floor-dialog .plan-tools span { font-size:12px; color:var(--muted); }
+  .floor-dialog nav[hidden] { display:none; }
+  .floor-dialog nav { display:flex; gap:6px; margin-top:12px; }
+  .floor-dialog nav button { flex:1; border:none; background:#f0f4f2; color:#42635c; padding:9px; border-radius:8px; font:600 14px system-ui; cursor:pointer; }
+  .floor-dialog nav [aria-pressed=true] { color:white; background:var(--sea); }
+  @media (max-width:480px) {
+    .floor-dialog { padding:14px; }
+    .floor-dialog .plan-scroll { container-type:inline-size; }
+    .floor-dialog .all-wings { min-width:max(1040px,440cqw); }
+  }
+  @media (max-height:610px) {
+    .classroom-popup .leaflet-popup-content { margin:10px 13px; }
+    .classroom-popup .popup-name { font-size:20px; }
+    .classroom-popup .floor-map { margin-top:7px; }
+    .classroom-popup .plan-scroll { padding:5px; }
+    .classroom-popup .popup-sub { margin:5px 0; font-size:11px; }
+  }
+
+  .room-plan-link { display: inline-block; padding: 4px 0; }
+  .result-item { cursor:pointer; }
   button.result-item {
     display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; align-items:center;
     width:100%; text-align:left; font:inherit; background:#fff; border:0; border-bottom:1px solid #f2f2f2;
   }
   button.result-item .r-name, button.result-item .r-sub { grid-column:1; overflow-wrap:anywhere; }
-  button.result-item .r-sub { font-size:12px; color:#59635f; margin:0; }
   .r-floor {
-    grid-area:1 / 2 / 3 / 3; font-size:13px; font-weight:600; color:#315c51;
-    background:#edf5f1; padding:4px 8px; border-radius:6px; max-width:min(118px,30vw); overflow-wrap:anywhere;
+    grid-area:1 / 2 / 3 / 3; font-weight:600; padding:4px 8px; max-width:min(118px,30vw); overflow-wrap:anywhere;
   }
-  [data-room-alternative] .r-floor { color:#774712; background:#fff0d8; }
-  #results .result-item:hover { background: #faf5f7; }
-  #results .key-selected { background:#f6e9ee; box-shadow:inset 3px 0 #8b1f41; }
-  .result-item .r-name { font-size: 14px; color: #222; }
-  .result-item .r-sub { font-size: 11px; color: #999; margin-top: 2px; }
-  .result-item .r-tag {
-    display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px;
-    background: #f0e6ea; color: #8b1f41; margin-right: 6px; vertical-align: 1px;
-  }
-  /* 办公室窗口：绿色，和教室的酒红区分开 —— 两者的行动含义完全不同
-     （教室是去上课，窗口是去办事、有营业时间、可能要预约） */
-  .result-item .r-tag-office { background: #e6f7ee; color: #07835a; }
+  .result-item .r-tag { display:inline-block; margin-right:7px; vertical-align:1px; }
   .faculty-pick { border: 0; background: transparent; color: inherit; text-align: start; font: inherit; width: 100%; padding: 0; cursor: pointer; }
   .faculty-pick > span { display: block; }
   .faculty-card > span { display: block; margin-bottom: 4px; }
   .faculty-card .r-name { font-weight: 600; }
   /* 他校区：灰色 + 整条降透明度，视觉上就告诉你「这条你去不了」 */
-  .result-item .r-tag-away { background: #eee; color: #888; }
   .result-item-off { opacity: .62; }
   /* 模糊兜底的结果必须显式标注，否则会被当成精确答案 */
   /* 车辆坐标由帧时钟控制，不能给 Leaflet 的地图定位叠加位移过渡。 */
@@ -247,9 +392,9 @@
   /* ===== 悬停标签 ===== */
   #hover-label {
     position: fixed; z-index: 1001; pointer-events: none;
-    background: rgba(30,30,30,0.88); color: #fff; padding: 5px 10px;
-    border-radius: 6px; font-size: 13px; display: none; white-space: nowrap;
-    border-left: 3px solid #e9ab4c;
+    background:#173d37ed; color:#fff; padding:7px 11px; box-shadow:var(--lift);
+    border-radius:10px; font-size:13px; display:none; white-space:nowrap;
+
     max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis;
   }
 
@@ -260,7 +405,6 @@
     box-shadow: 0 2px 14px rgba(0,0,0,0.2); font-size: 13px; display: none;
     max-width: calc(100vw - 20px);
   }
-  #routebar b { color: #8b1f41; }
   #routebar button {
     margin-left: 10px; border: none; background: #f3f3f3; border-radius: 6px;
     padding: 4px 10px; cursor: pointer; font-size: 12px;
@@ -277,77 +421,34 @@
   /* 定位按钮在「取位置中」时转一圈，让人知道它在工作 ——
      室内定位可能要好几秒，没有反馈的话会被当成点了没反应。 */
   @keyframes me-spin { to { transform: rotate(360deg); } }
-  #ctrl button.locating { animation: me-spin 1s linear infinite; }
-  #ctrl button.on { background: #1E88E5; color: #fff; }
-
-  /* ===== 右下角控制 ===== */
-  #ctrl { position: fixed; right: 12px; bottom: 24px; z-index: 1100; display: flex; flex-direction: column; gap: 8px; }
-  #ctrl button {
-    width: 40px; height: 40px; border: none; border-radius: 10px; background: #fff;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.18); cursor: pointer; font-size: 17px;
-  }
+  #ctrl button.locating .map-symbol { animation: me-spin 1s linear infinite; }
 
   #atlas-bus-fleet.bus-retry{position:relative}
   #atlas-bus-fleet.bus-retry::after{content:'↻';position:absolute;right:2px;bottom:0;font:600 13px system-ui;color:#8b1f41}
-  .leaflet-popup-content { font-size: 13.5px; line-height: 1.5; margin: 10px 14px; }
+
   .popup-name { font-weight: 600; font-size: 15px; }
   .indoor-body { max-height: min(48vh, 330px); overflow-y: auto; font-size: 12px; line-height: 1.6; max-width: 270px; }
   .indoor-list { margin: 8px 0; border-top: 1px solid #eee; }
-  .indoor-list summary { cursor: pointer; color: #8b1f41; padding: 7px 0; font-weight: 600; }
-  .indoor-list button { display: block; text-align: left; width: 100%; margin: 4px 0; padding: 9px; border: 1px solid #e6dedf; border-radius: 7px; background: #faf6f7; color: #5a2637; cursor: pointer; }
-  .indoor-list button:active { background: #eadde1; transform: translateY(1px); }
+  .indoor-list summary { cursor: pointer; color:var(--sea); padding: 7px 0; font-weight: 600; }
+  .indoor-list button { display: block; text-align: left; width: 100%; margin: 4px 0; padding: 9px; border: 1px solid #e6dedf; border-radius: 7px; background:var(--wash); color:var(--sea); cursor: pointer; }
+  .indoor-list button:active { background:var(--edge); transform: translateY(1px); }
   .room-directory { width:min(256px,65vw); }
   .room-directory .room-levels,.room-directory .room-numbers { display:flex; flex-wrap:wrap; gap:5px; }
   .room-directory .room-numbers { margin-top:8px; max-height:min(24vh,175px); overflow:auto; overscroll-behavior:contain; }
   .room-directory button { margin:0; width:auto; min-width:42px; padding:8px; text-align:center; font-size:13px; }
   .room-numbers button { background:white; border-color:#dedbd5; color:#352e30; }
-  .room-levels button[aria-pressed="true"] { background:#8b1f41; border-color:#8b1f41; color:white; }
-  .indoor-sources a { display: block; padding: 6px 0; color: #8b1f41; overflow-wrap: anywhere; }
+  .room-levels button[aria-pressed="true"] { background:var(--sea); border-color:var(--sea); color:white; }
+  .indoor-sources a { display: block; padding: 6px 0; color:var(--sea); overflow-wrap: anywhere; }
   .popup-sub { color: #888; font-size: 11.5px; margin: 2px 0 6px; }
-  .popup-btns button {
-    border: 1px solid #8b1f41; background: #fff; color: #8b1f41; border-radius: 6px;
-    padding: 4px 10px; margin-right: 6px; cursor: pointer; font-size: 12px;
-  }
-  .popup-btns button.primary { background: #8b1f41; color: #fff; }
 
   /* 常驻标签 */
-  .bldg-label { background: none !important; border: none !important; }
+  .bldg-label { background:none !important; border:none !important; }
+  .bldg-label.room-host span { color:white; background:var(--red); font-weight:650; text-shadow:none; padding:2px 5px; border-radius:6px; box-shadow:0 0 0 1px #fffefaed,0 2px 5px #3813222b; }
 
   /* 建筑层伪立体：整张建筑画布挂柔和投影（GPU 合成，零逐楼开销） */
   .bldg-canvas { filter: drop-shadow(0 2px 2.5px rgba(70, 55, 45, 0.35)); }
 
-  /* ===== 移动端适配 ===== */
-  /* 触屏设备：触控目标加大（Apple HIG ≥44px 视触达面）；输入框 16px 防 iOS 聚焦自动放大 */
-  @media (pointer: coarse) {
-    #searchbox input { font-size: 16px; }
-    #searchbox { padding: 10px 12px; }
-    #langswitch button { padding: 8px 9px; font-size: 13px; }
-    #chips button { padding: 9px 14px; font-size: 13px; }
-    .popup-btns button { padding: 8px 14px; font-size: 13px; }
-    .result-item { padding: 13px 14px; }
-    #ctrl button { width: 46px; height: 46px; font-size: 19px; }
-  }
-  /* 手机窄屏：chips 横向滚动省一行；底部控件避开 Home 指示条；结果列表用动态视口高 */
-  @media (max-width: 480px) {
-    #topbar { top: calc(8px + env(safe-area-inset-top, 0px)); width: calc(100vw - 16px); }
-    #chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-             -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
-    #chips::-webkit-scrollbar { display: none; }
-    #chips button { flex: 0 0 auto; }
-    #results { max-height: 48vh; }
-    @supports (height: 1dvh) { #results { max-height: 48dvh; } }
-    #routebar { bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-                max-width: calc(100vw - 16px); }
-    #ctrl { right: 10px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
-    #legend { bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-              max-width: 40vw; }
-    .leaflet-popup-content { font-size: 14px; }
-  }
-  /* 超小屏（<360px，老机型）：进一步收紧 */
-  @media (max-width: 360px) {
-    #searchbox { padding: 8px 10px; gap: 4px; }
-    #langswitch button { padding: 8px 6px; }
-  }
+  @media (pointer:coarse) { #searchbox input {font-size:16px;} }
 </style>
 <style>
 #map.atlas-active{background:#f0ead8}
@@ -360,13 +461,35 @@
 .parking-pin.permit span{color:#765738;border-color:#a98a6b;border-style:dashed}
 .parking-pin:hover span,.parking-pin:focus-visible span{border-color:currentColor;background:#fffdf7}
 .atlas-active .atlas-greens{fill:#cfdbb5;fill-opacity:.96;stroke:#b0c19b}
-.bldg-label{font-size:11px;line-height:14px;text-align:center;white-space:nowrap;color:#3a3a3a;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 2px #fff;pointer-events:none}
+.bldg-label{font-size:11px;line-height:14px;text-align:center;white-space:nowrap;color:#223c37;text-shadow:0 0 2px #fffefa,0 0 2px #fffefa,0 0 2px #fffefa;pointer-events:none}
 .atlas-active .atlas-wood{fill:#8da88b}
 .atlas-active .bldg-canvas{filter:drop-shadow(0 1px 1px #514c3833)}
 .atlas-active .atlas-water-area{fill:#a4c9cf;fill-opacity:.95;stroke:#859fa6}
 .atlas-active .atlas-water-line{fill:none;stroke:#8bb4bc}
 .atlas-active .atlas-bridge-path,.atlas-active .route-span{display:none}
-#routebar:has(.route-steps){width:max-content;box-sizing:border-box;max-height:34vh;overflow:auto;line-height:1.5}
+#routebar{box-sizing:border-box;line-height:1.5;z-index:1110}
+#routebar:has(.route-steps){width:max-content}
+.route-heading{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.route-endpoints{flex:1;min-width:0;overflow-wrap:anywhere}
+#routebar .route-heading>button{margin:0;flex:none;min-height:32px;min-width:34px}
+.route-body{max-height:26vh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.route-body:not(:empty){margin-top:4px}
+@media (max-width:700px), (max-height:540px){
+  #routebar:has(#route-status:not(:empty)){width:calc(100vw - 20px);padding:9px 12px}
+  #routebar:has(#route-status:not(:empty)) ~ :is(#ctrl,#legend){display:none}
+  #routebar:has(#route-status:not(:empty)) ~ .bus-estimate-note{bottom:auto!important;top:calc(108px + env(safe-area-inset-top,0px))}
+  #routebar .route-heading>button{min-height:38px;min-width:38px}
+  .route-heading{max-height:20vh;overflow:auto}
+  .route-body{max-height:22vh;max-height:22dvh}
+  .route-endpoints{font-size:12px}
+  .route-endpoints b{display:inline-block}
+  .route-steps{padding-inline-start:1.35em}
+  #routebar:has(#route-status:not(:empty)) #location-status{max-height:10vh;overflow:auto}
+}
+
+.west-choice{display:flex;gap:6px;margin:6px 0}
+.west-choice button{flex:1;padding:7px 4px;min-height:40px;background:#faf8f4;border:1px solid #d6cec0;border-radius:8px;color:#514b45;cursor:pointer}
+.west-choice button[aria-pressed=true]{background:#e4f4ef;color:#00685f;border-color:#247b70;font-weight:600}
 .bridge-landmark{display:block;font-weight:400;color:#555}
 .floor-change{display:inline-block;border-bottom:1px dotted currentColor}
 .route-steps{margin:4px 0;padding-inline-start:1.5em;color:#8b1f41;font-weight:600;max-width:min(80vw,600px)}
@@ -386,11 +509,137 @@
 .atlas-panning .bldg-canvas{filter:none}
 .atlas-scale-preview .atlas-preview{display:none}
 .atlas-preview{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
-#atlas-mode[aria-pressed=true]{background:#405845;color:white}
-#ctrl{right:auto;left:12px;top:50%;bottom:auto;transform:translateY(-50%)}
+  /* 图层、视角和方位控件都只随界面布局移动。 */
+  #ctrl { position:fixed; z-index:1100; left:14px; top:50%; transform:translateY(-50%); display:flex;
+    flex-direction:column; gap:3px; padding:5px; background:var(--paper); border-radius:18px; box-shadow:var(--lift); }
+  #ctrl button { flex:none; width:40px; height:40px; padding:0; display:grid; place-items:center; border:0;
+    border-radius:13px; color:#234c45; background:transparent; font-size:17px; cursor:pointer; }
+  #ctrl button[hidden] { display:none; }
+  #ctrl #atlas-mode { font:700 15px system-ui; }
+  #ctrl #atlas-turn .map-symbol { width:24px; height:24px; }
+  #ctrl #atlas-turn span { display:flex; border-radius:50%; border:1px solid var(--edge); }
+  #ctrl #btn-locate.on { background:#e2f2fc; color:#136fa8; }
+  #camera-hint { left:calc(100% + 10px); background:var(--paper); color:var(--muted); border-radius:12px; box-shadow:var(--lift); }
+  #legend { position:fixed; right:14px; bottom:32px; background:var(--paper); box-shadow:var(--lift);
+    border-radius:14px; padding:0 12px; user-select:none; cursor:pointer; z-index:1100; max-width:min(220px,40vw); }
+  #legend .legend-key { display:flex; gap:7px; min-height:38px; align-items:center; color:var(--sea);
+    font-size:13px; font-weight:600; background:none; border:0; width:100%; cursor:pointer; }
+  #legend .legend-key::after { content:""; width:6px; height:6px; margin:3px 2px 0 auto;
+    border:solid currentColor; border-width:1.6px 1.6px 0 0; transform:rotate(-45deg); }
+  #legend .legend-key[aria-expanded=true]::after { transform:rotate(135deg); margin-top:-3px; }
+  #legend-body { padding:6px 0 10px; border-top:1px solid var(--edge); max-height:43vh; overflow:auto; }
+  #legend-body>div { display:flex; align-items:center; gap:8px; font-size:12px; padding:4px 0; color:var(--muted); }
+  #legend-body i { height:10px; width:10px; border-radius:3px; flex:none; }
+  .leaflet-popup { color:var(--ink); font:14px/1.45 system-ui; }
+
+  .leaflet-popup .popup-name { font-weight:680; }
+  .leaflet-popup .leaflet-popup-content a, #routebar a, #he10-controls a { color:var(--sea); text-underline-offset:3px; }
+  .leaflet-popup .leaflet-popup-content-wrapper { color:var(--ink); }
+  .leaflet-popup:not(.classroom-popup,.place-popup) .leaflet-popup-content { padding-right:14px; }
+  .leaflet-popup .leaflet-popup-scrolled { scrollbar-width:thin; }
+  .place-popup .place-heading { display:flex; align-items:center; gap:8px; padding:1px 30px 0 0; min-height:26px; }
+  .place-popup .place-heading .popup-name { font-size:17px; letter-spacing:-.1px; }
+  .place-popup .place-heading i { width:9px; height:9px; flex:none; border-radius:50%; }
+  .place-popup .place-heading .map-symbol { color:var(--sea); }
+  .place-popup .popup-sub { color:var(--muted); font-size:12px; }
+  .place-popup .indoor-list { margin:0; border-top:1px solid var(--edge); }
+  .place-popup .indoor-list:first-of-type { margin-top:12px; }
+  .place-popup .indoor-list summary { list-style:none; display:flex; align-items:center; gap:6px;
+    padding:11px 2px; color:#24544d; font:600 13px/1.4 system-ui; }
+  .place-popup .indoor-list summary::-webkit-details-marker { display:none; }
+  .place-popup .indoor-list summary::after { content:""; height:6px; width:6px; margin:0 6px 2px auto;
+    border:solid #67827c; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  .place-popup .indoor-list[open] summary::after { transform:rotate(225deg); }
+  .place-popup .indoor-body { color:var(--muted); padding-bottom:8px; }
+  .place-popup .indoor-list button, .west-choice button, .place-popup button[onclick^="enterHE10"] {
+    color:var(--sea); background:#f2f6f4; border:1px solid var(--edge); border-radius:9px; cursor:pointer; }
+  .place-popup button[onclick^="enterHE10"] { font:600 13px system-ui; padding:10px; width:100%; }
+  .place-popup .room-directory { width:100%; padding-bottom:8px; }
+  .room-directory .room-levels { gap:4px; }
+  .room-directory .room-levels button { min-width:36px; border:0; font:600 12px system-ui; padding:8px; }
+  .room-directory .room-levels button[aria-pressed="true"] { background:var(--sea); color:white; }
+  .room-directory .room-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); }
+  .room-directory .room-numbers button { background:var(--paper); color:var(--ink); padding:8px 4px; min-height:36px; overflow-wrap:anywhere; }
+  .room-directory .room-numbers button.last-room { background:#faf0f3; color:var(--red); }
+  .leaflet-popup .popup-btns { margin-top:10px; }
+  .leaflet-popup .popup-btns button { min-width:0; overflow-wrap:anywhere; }
+  .leaflet-popup .popup-btns button::before { flex:none; }
+  .leaflet-popup:not(.place-popup,.classroom-popup) .popup-btns { min-width:min(236px,70vw); }
+  #routebar { color:var(--ink); border-radius:18px; box-shadow:var(--panel); max-width:min(610px,calc(100vw - 32px)); }
+  #routebar b { color:var(--ink); font-weight:650; }
+  #routebar button { background:var(--wash); color:var(--sea); border-radius:9px; font-weight:600; min-height:30px; margin-left:6px; }
+  #routebar button[data-route-mode] { border:1px solid #caddd7; }
+  #routebar .route-body { padding-right:5px; }
+  #routebar .route-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 3px; font-weight:600; }
+  #routebar .route-summary>span { flex:1 0 auto; max-width:100%; }
+  #routebar .route-summary button { margin:0; }
+  #routebar .route-summary+br { display:none; }
+  #routebar .route-toggle { font-size:16px; }
+  #routebar .route-heading>button:last-child { color:#4e635e; background:#f1f4f3; }
+  @media (min-width:370px) {
+    .route-endpoints:has(.waypoint+button) { display:grid; grid-template-columns:1fr auto; align-items:center; }
+    .route-endpoints .waypoint { grid-column:1; }
+    .route-endpoints .waypoint+button { grid-column:2; grid-row:1 / span 2; max-width:76px; }
+  }
+  .route-endpoints .waypoint { display:flex; align-items:baseline; gap:6px; line-height:1.5; }
+  .waypoint::before,.approach::before { content:""; display:inline-block; width:8px; height:8px;
+    flex:none; background:var(--sea); border-radius:50%; }
+  .waypoint.end::before,.approach.end::before { background:var(--red); border-radius:2px; }
+  .route-body:not([hidden]):not(:empty) { border-top:1px solid var(--edge); margin-top:8px; padding-top:8px; scrollbar-width:thin; }
+  .route-body small { color:var(--muted); font-size:12px; }
+  .route-body .route-steps { color:#254a43; line-height:1.55; font-weight:550; }
+  .route-steps li::marker { color:var(--sea); font-weight:700; }
+  .route-body .approach::before { margin-right:6px; }
+  .route-body .floor-change { border:0; }
+  .route-marker { filter:drop-shadow(0 1px 3px #192f2a4a); }
+  .route-marker::before { content:""; display:block; margin:2px; width:16px; height:16px; box-sizing:content-box;
+    border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:var(--sea); }
+  .route-marker.end::before { background:var(--red); }
+  .route-marker::after { content:""; position:absolute; top:8px; left:8px; width:8px; height:8px; border-radius:50%; background:white; }
+  .route-marker.end::after { border-radius:1px; }
+  @media (hover:hover) {
+    #ctrl button:hover,#chips button:not(.active):hover,.place-popup .indoor-list button:not([aria-pressed=true]):hover { background:var(--wash); }
+    #legend:hover .legend-key { color:var(--ink); }
+  }
+  @media (pointer:coarse) { #ctrl button { width:44px; height:44px; } }
+  @media (max-width:480px) {
+    #topbar { top:calc(8px + env(safe-area-inset-top,0px)); width:calc(100vw - 20px); }
+    .category-strip { display:flex; align-items:center; gap:5px; margin-top:4px; }
+    #chips { width:auto; min-width:0; flex:1; margin-top:0; left:auto; transform:none; gap:5px; scroll-snap-type:x mandatory; }
+    #chips:is(.more-left,.more-right) { mask-image:none; }
+    #chips button { padding:0 2px; font-size:12px; min-height:34px; justify-content:center;
+      flex:0 0 calc((100% - 10px)/3); scroll-snap-align:start; }
+    html:is([lang=zh],[lang=ja]) #chips button { flex-basis:calc((100% - 15px)/4); }
+    #more-chips { display:grid; place-items:center; flex:none; height:34px; width:34px; border-radius:50%; background:var(--paper);
+      border:0; color:var(--sea); cursor:pointer; box-shadow:0 1px 5px #132c2826; }
+    #more-chips::before { content:""; width:7px; height:7px; margin-right:3px; transform:rotate(45deg); border:solid currentColor; border-width:1.7px 1.7px 0 0; }
+    #chips:not(.more-right)+#more-chips::before { transform:rotate(225deg); margin:0 0 0 3px; }
+    #searchbox input { font-size:16px; }
+    #langswitch { width:73px; padding:0 5px; }
+    #ctrl { left:10px; }
+    #legend { bottom:calc(46px + env(safe-area-inset-bottom,0px)); right:10px; }
+    body:has(.bus-estimate-note) #legend { bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
+    .bus-estimate-note { max-width:calc(100vw - 20px); }
+    #map.reading-rooms ~ .bus-estimate-note { bottom:calc(25px + env(safe-area-inset-bottom,0px)) !important; }
+    #map.reading-rooms ~ #routebar:has(#route-status:not(:empty)) ~ .bus-estimate-note { bottom:auto !important; }
+    #results { max-height:48vh; max-height:48dvh; }
+    #routebar { bottom:calc(12px + env(safe-area-inset-bottom,0px)); max-width:calc(100vw - 20px); }
+  }
+  @media (max-width:355px) {
+    html:is([lang=zh],[lang=ja]) #chips button { flex-basis:calc((100% - 10px)/3); }
+  }
+  @media (max-height:490px) {
+    #ctrl { top:auto; bottom:24px; transform:none; }
+    #ctrl button { height:34px; width:36px; }
+  }
+  @media (max-width:700px) {
+    #topbar:has(#results[style*="block"]) ~ #ctrl { visibility:hidden; }
+  }
+
+
 @media (max-width:480px){
   #map.reading-rooms ~ #ctrl {
-    top:auto; left:50%; bottom:calc(40px + env(safe-area-inset-bottom,0px)); right:auto;
+    top:auto; left:50%; bottom:calc(50px + env(safe-area-inset-bottom,0px)); right:auto;
     transform:translateX(-50%); flex-direction:row;
   }
   #map.reading-rooms ~ #legend,
@@ -411,6 +660,34 @@
 #he10-drag{position:absolute;inset:0;z-index:1000;touch-action:none;cursor:grab}#he10-drag:active{cursor:grabbing}
 </style></head>
 <body>
+<!-- 地图界面的线条图标。颜色由所在按钮、列表或点位继承。 -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="ui-sports"><circle cx="12" cy="12" r="9"/><path d="m12 7 5 4-2 5H9l-2-5 5-4Zm0 0V3m5 8 4-1m-6 6 2 3M9 16l-2 3m0-8-4-1"/></g>
+    <g id="ui-nature"><path d="M4 20 15 9m-8 8C1 4 16 8 20 3c0 11-1 19-13 14Z"/></g>
+    <g id="ui-farm"><path d="M12 21V9m0 2Q5 11 5 5q7 1 7 6Zm0 6q7 0 7-6-7 0-7 6Zm0 0q-7 0-7-6 7 0 7 6Zm0-6q7 0 7-6-7 0-7 6Zm0-1q-4-3 0-8 4 5 0 8Z"/></g>
+    <g id="ui-plaza"><path d="M2 8l10-5 10 5v1H2zM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18"/></g>
+    <g id="ui-dorm"><path d="m2 11 10-8 10 8M5 9v12h5v-7h4v7h5V9"/></g>
+    <g id="ui-search"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></g>
+    <g id="ui-eat"><path d="M4 3v5q0 3 3 3t3-3V3M7 3v18m12 0V3q-5 2-5 10h5"/></g>
+    <g id="ui-shop"><path d="M4 11v10h16V11M3 8l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Zm6 13v-6h6v6"/></g>
+    <g id="ui-toilet"><circle cx="5.5" cy="4.5" r="1.6"/><circle cx="18.5" cy="4.5" r="1.6"/><path d="M12 3v18M3 15V9h5v6m-4 0v6m3-6v6m8-5 2-7h3l2 7h-7m2 0v5m3-5v5"/></g>
+    <g id="ui-bus"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 12h16M5 6h14M7 19v2m10-2v2M8 15.5h.5m7 0h.5"/></g>
+    <g id="ui-stop"><rect x="5" y="2.5" width="14" height="13" rx="3"/><path d="M12 16v5M8 21h8M9 6h6v6H9zM9 9h6"/></g>
+    <g id="ui-atm"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></g>
+    <g id="ui-health"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></g>
+    <g id="ui-aed"><path d="M21 10c1-7-6-9-9-5-3-4-10-2-9 5 0 4 9 11 9 11s9-7 9-11M4 12h4l2-4 3 7 2-3h5"/></g>
+    <g id="ui-gate"><path d="M2 21h20M4 20V6h16v14M2 3h20M8 20V10h8v10"/></g>
+    <g id="ui-parking"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></g>
+    <g id="ui-indoor"><path d="M5 21V3h14v18M3 21h18M9 7h1m4 0h1m-6 4h1m4 0h1m-5 10v-6h4v6"/></g>
+    <g id="ui-fit"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m6 0h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="3"/></g>
+    <g id="ui-location"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/></g>
+    <g id="ui-layers"><path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></g>
+    <g id="ui-pin"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></g>
+    <g id="ui-north" stroke="none"><path d="m12 0 5.6 12L12 11 6.4 12Z" fill="#a02147"/><path d="m12 24 5.6-12-5.6 1-5.6-1Z" fill="#849891"/></g>
+  </defs>
+</svg>
+
 
 <!-- 数据加载态。小程序侧那层只盖到 HTML 文档到位；
      后面下校园数据的那几秒由这一层交代，Promise.all 落地后淡出。 -->
@@ -460,26 +737,25 @@ window.addEventListener('error',showMapScriptError,true);
 
 <div id="topbar">
   <div id="searchbox">
-    <span>🔍</span>
+    <svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-search"/></svg>
     <input id="q" type="search" enterkeyhint="search" aria-controls="results" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
     <select id="langswitch"></select>
   </div>
-  <div id="chips"></div>
+  <div class="category-strip"><div id="chips"></div><button id="more-chips" type="button" aria-controls="chips"></button></div>
   <div id="results"></div>
 </div>
 
 <div id="hover-label"></div>
 <div id="routebar"><div id="route-status"></div><div id="location-status" role="status"></div></div>
 
-<!-- 右下角控制簇。#ctrl 的样式一直在（是删掉旧控件时留下的），
-     元素这次才补上 —— 定位按钮正好接手这个位置。 -->
+<!-- 手机展开地点卡片后，工具栏移至底部。 -->
 <div id="ctrl">
-  <button id="atlas-bus-fleet" type="button" hidden aria-label="查看公交班次">🚌</button>
-  <button id="atlas-fit" type="button" aria-label="Campus overview">⛶</button>
+  <button id="atlas-bus-fleet" type="button" hidden aria-label="查看公交班次"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bus"/></svg></button>
+  <button id="atlas-fit" type="button" aria-label="Campus overview"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-fit"/></svg></button>
   <button id="atlas-mode" type="button" aria-pressed="true">3D</button>
-  <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true">▲</span></button>
+  <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-north"/></svg></span></button>
   <div id="camera-hint" hidden></div>
-  <button id="btn-locate" type="button" aria-label="locate">📍</button>
+  <button id="btn-locate" type="button" aria-label="locate"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-location"/></svg></button>
 </div>
 
 
@@ -615,19 +891,21 @@ function fitPopupArea() {
   L.Popup.mergeOptions({autoPanPaddingTopLeft:[10,top],autoPanPaddingBottomRight:[10,bottom],
     maxHeight:Math.max(60,height-top-bottom-62)});
   if(map._popup?.isOpen()){
-    if(map._popup.options.roomDetails)Object.assign(map._popup.options,roomPopupArea());
+    if(map._popup.options.roomDetails)Object.assign(map._popup.options,roomPopupArea(!!map._popup.options.room));
     map._popup.update();
   }
 }
 // 详情卡在窄屏上给底部横排控件留出空间，有路线卡时优先显示路线信息。
-function roomPopupArea(){
+function roomPopupArea(classroom=false){
   const size=map.getSize(),narrow=matchMedia('(max-width:480px)').matches;
   const top=L.point(L.Popup.prototype.options.autoPanPaddingTopLeft).y;
-  const bottom=Math.max(narrow?100:24,$('routebar').offsetHeight+32);
-  return {roomDetails:true,maxWidth:Math.min(290,size.x-56),autoPanPaddingTopLeft:[narrow?10:72,top],
+  const bottom=Math.max(narrow?112:24,$('routebar').offsetHeight+32);
+  return {roomDetails:true,maxWidth:Math.min(classroom?356:290,size.x-56),autoPanPaddingTopLeft:[narrow?10:72,top],
     autoPanPaddingBottomRight:[10,bottom],maxHeight:Math.max(60,size.y-top-bottom-62)};
 }
 map.on('popupopen popupclose',e=>{
+  const id=e.popup.options.roomId;
+  if(id)roofLabels.get(mainBuildingLayers.get(id))?.marker.getElement()?.classList.toggle('room-host',e.type==='popupopen');
   if(e.popup.options.roomDetails)map.getContainer().classList.toggle('reading-rooms',e.type==='popupopen');
 });
 map.on('resize',fitPopupArea);
@@ -978,7 +1256,16 @@ const T = (key) => {
 };
 
 document.querySelector('.dl-t').textContent = T('loading');
-document.getElementById('q').placeholder = T('search');
+document.documentElement.lang=lang;
+function setSearchHint(){
+  const input=document.getElementById('q');
+  const short={zh:'搜索楼名、教室或教师',ja:'建物・教室・施設・教員',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus'};
+  const tiny={zh:'搜索地点或教师',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher'};
+  input.placeholder=(innerWidth<=360 && tiny[lang]) || (innerWidth<=540 && short[lang]) || T('search');
+  input.setAttribute('aria-label',T('search'));
+}
+setSearchHint();
+window.addEventListener('resize',setSearchHint);
 
 /* ================= 数据加载（在线/离线双模） ================= */
 let buildings = [], annotations = {}, pois = [], graph = null, classrooms = [], facilities = [];
@@ -1015,14 +1302,18 @@ const DATA_V = (function () {
   catch (e) { return ''; }
 })();
 
-function loadData(name, options) {
+async function loadData(name, options={}) {
   const el = document.getElementById('data-' + name);
   if (el) return Promise.resolve(JSON.parse(el.textContent));  // 离线版：内嵌，不涉及缓存
   const url = 'data/' + name + '.' + (DATA_EXT[name] || 'json') + (DATA_V ? '?v=' + encodeURIComponent(DATA_V) : '');
-  return fetch(url, options).then(r => {
-    if (!r.ok) throw new Error(name+' HTTP '+r.status);
-    return r.json();
-  });
+  // 目录和路网已有独立超时。其余请求的时限覆盖下载和读取响应体。
+  const controller=options.signal?null:new AbortController();
+  const timeout=controller && setTimeout(()=>controller.abort(),name==='osm-buildings'?15000:6000);
+  try{
+    const r=await fetch(url,controller?{...options,signal:controller.signal}:options);
+    if(!r.ok)throw new Error(name+' HTTP '+r.status);
+    return await r.json();
+  }finally{clearTimeout(timeout);}
 }
 
 /* ===== 设施类别体系 =====
@@ -1030,7 +1321,7 @@ function loadData(name, options) {
  * nameRe : 已标注建筑名的匹配正则（Big Sand 等食堂本体是建筑而非点位）
  * syn    : 三语同义词（小写比对；查询会先剥掉"在哪里/はどこ/where is"）  */
 const CATS = {
-  eat:    { icon: '🍽️',
+  eat:    { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-eat"/></svg>',
             types: ['restaurant', 'cafe', 'fast_food', 'food_court'],
             nameRe: /食堂|レストラン|restaurant|dining|cafeteria|カフェ|cafe|café/i,
             syn: ['食堂', '吃饭', '午饭', '晚饭', '餐厅', 'ご飯', '昼食', '食事', 'ランチ',
@@ -1040,7 +1331,7 @@ const CATS = {
                   'khana', 'bhojan', 'भोजन', 'खाना', 'रेस्तरां',
                   'comida', 'restaurante', 'almuerzo', 'cena', 'cafetería',
                   'manger', 'déjeuner', 'dîner', 'bistro', 'brasserie'] },
-  shop:   { icon: '🏪',
+  shop:   { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-shop"/></svg>',
             types: ['convenience', 'supermarket', 'kiosk', 'books', 'vending_machine'],
             nameRe: /売店|商店|stores|书店|書店|bookstore/i,
             syn: ['商店', '便利店', '超市', '买东西', '书店', '売店', 'コンビニ', '購買',
@@ -1050,7 +1341,7 @@ const CATS = {
                   'dukaan', 'दुकान', 'स्टोर', 'किताबें', 'वेंडिंग',
                   'tienda', 'supermercado', 'librería', 'comprar', 'máquina expendedora',
                   'magasin', 'supermarché', 'librairie', 'acheter', 'distributeur'] },
-  toilet: { icon: '🚻',
+  toilet: { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-toilet"/></svg>',
             types: ['toilets'], nameRe: null,
             syn: ['厕所', '洗手间', '卫生间', 'トイレ', 'お手洗い', 'toilet', 'wc', 'restroom',
                   'bathroom',
@@ -1058,16 +1349,16 @@ const CATS = {
                   'shauchalay', 'शौचालय', 'टॉयलेट',
                   'baño', 'servicio', 'aseo', 'lavabo',
                   'toilettes', 'sanitaires', 'waters'] },
-  // 站牌用 🚏，行驶中的车用 🚌。两者同图标时地图上分不出哪个是站、哪个是车 ——
+  // 站牌和车辆使用不同图标。两者同图标时地图上分不出哪个是站、哪个是车 ——
   // 而这恰恰是看这张图的人最需要区分的两样东西。
-  bus:    { icon: '🚏',
+  bus:    { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stop"/></svg>',
             types: ['bus_stop'], nameRe: null,
             syn: ['巴士', '公交', '巴士站', '公交站', 'バス', 'バス停', 'bus', 'bus stop',
                   '버스', '버스정류장', '정류장',
                   'bas', 'बस', 'बस स्टॉप',
                   'autobús', 'parada', 'bus', 'colectivo',
                   'arrêt de bus', 'station de bus', 'autocar'] },
-  atm:    { icon: '💴',
+  atm:    { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-atm"/></svg>',
             types: ['atm', 'bank'], nameRe: null,
             syn: ['atm', '取钱', '取款', '现金', '現金', '銀行', '银行', 'ゆうちょ', 'bank',
                   'cash',
@@ -1078,7 +1369,7 @@ const CATS = {
   // ⚠️ aed 曾经并在这一类里 —— 那时 facilities 里 AED 只有 1 个 OSM 点，无伤大雅。
   // 官方图提取补进 40 个之后，点「诊疗所」会铺出 41 个点，其中 40 个是墙上的除颤器、
   // 只有 1 个是真诊疗所。所以 aed 必须单独成类，不能跟着 health 走。
-  health: { icon: '🏥',
+  health: { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-health"/></svg>',
             types: ['hospital', 'clinic'], nameRe: /診療所|诊疗所|clinic|保健|健康支援/i,
             // 'aed' 从这里摘掉了 —— detectIntent 按 CATS 的插入顺序命中，
             // 留在这儿的话搜「AED」会先撞上诊疗所，永远走不到下面的 aed 类。
@@ -1101,7 +1392,7 @@ const CATS = {
      这张图的日常用途是找食堂、便利店、厕所、巴士；AED 是极低频的应急信息，
      常驻一格分类片会挤占日常入口，而真出事的时候没人会先去数分类片。
      同理，建筑弹窗里的「最近 AED」也只在 AED 类别激活时才显示（见 openFeaturePopup）。 */
-  aed:     { icon: '🫀', chipHidden: true,
+  aed:     { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-aed"/></svg>', chipHidden: true,
              types: ['aed'], nameRe: /AED|除細動|除颤/i,
              syn: ['aed', '除颤器', '除颤', '急救', '除細動器', '救命', '自動体外式',
                    '심장충격기', '제세동기', '에이이디',
@@ -1110,7 +1401,7 @@ const CATS = {
 
   // 校门 2 + 车辆出入口 8 = 10 点。出入口没有名字，但门这种东西位置就是全部信息，
   // 不像 AED 那样非要知道是哪栋楼，所以并进同一类不影响可用性。
-  gate:    { icon: '🚪',
+  gate:    { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gate"/></svg>',
              types: ['gate', 'entrance', 'exit'], nameRe: /Gate|門|门/i,
              // 方位门名要写全：detectIntent 要求词长 ≥2 才做包含匹配，
              // 只有单字「門」的话，搜「東門」一个都命中不了。
@@ -1123,10 +1414,10 @@ const CATS = {
                    'portail', 'entrée'] },
 
   // 汽车停车区使用设施部专图，资料缺失时回退到旧点位。
-  indoor: { icon: '🏢', chipHidden: true,
+  indoor: { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-indoor"/></svg>', chipHidden: true,
             types: ['fitness_centre','swimming_pool','study_space','study_room','copyshop','helpdesk','lounge','project_space','information_room','exhibit'],
             syn: ['楼内设施','館内施設','indoor facilities'] },
-  parking: { icon: 'Ⓟ',
+  parking: { icon: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-parking"/></svg>',
              types: ['parking'], nameRe: /駐車場|立体駐車|parking/i,
              syn: ['停车', '停车场', '停', '駐車場', '駐車', 'parking', 'park',
                    '주차', '주차장',
@@ -1152,25 +1443,62 @@ function locateFromUrl() {
   } catch (e) { return false; }
 }
 
+// 楼号是教室索引的稳定键。楼名文件缺失时仍能按分区和房号查询。
+const teachingBlocks={
+  165694547:'Center 1',165694554:'Center 2',165694577:'Center 5',770575334:'East 1',770575335:'East 2',
+  10012235450:'West 1',10019151271:'West 2',167423390:'West 3',10019151272:'West 4',10012235222:'West 5',
+  770575332:'Lecture Room I',770575333:'Lecture Room II',167423392:'Lecture Hall West',
+  10019151273:'Open Learning Plaza',617112195:'Shiiki Hall'
+};
+const basicNames=Object.fromEntries(Object.entries(teachingBlocks).map(([id,name_en])=>[id,{name_en}]));
 document.addEventListener('DOMContentLoaded', () => {
+const extras=[
+  {label:()=>({zh:'楼名',ja:'建物名'})[lang]||'Building names',read:signal=>loadData('annotations-claude',{signal}),apply(data){
+    if(!data || !Object.keys(data).length || Array.isArray(data))throw Error('Invalid annotations');
+    annotations={...basicNames,...data};
+    if(buildingLayer){
+      renderBuildings();
+      if(map._popup?.isOpen() && map._popup.options.room)map._popup.update();
+    }
+  }},
+  {label:()=>({zh:'地图点位',ja:'地図の地点'})[lang]||'Map points',read:signal=>loadData('poi-points',{signal}),apply(data){
+    if(!Array.isArray(data))throw Error('Invalid POIs');
+    pois=data;
+    if(buildingLayer)renderPois();
+  }},
+  {label:()=>I18N[lang].chip.parking,read:signal=>loadData('parking-areas',{signal}),apply(lots){
+    if(!Array.isArray(lots) || !lots.length)throw Error('Invalid parking areas');
+    const shapes=lots.map(lot=>L.polygon(lot.rings.map(r=>r.map(([lon,lat])=>[lat,lon])),{
+      pane:'parkingAreas',interactive:false,className:lot.restricted?'parking-lot permit':'parking-lot'
+    }));
+    L.layerGroup(shapes).addTo(map);
+    parkingLots=lots;
+    if(buildingLayer){
+      mergeParking();
+      if(activeCat==='parking'){
+        setCategory('parking');
+        if(resultsDiv.style.display==='block')showCatResults('parking');
+      }
+    }
+  }}
+];
+let parkingLots=[];
+function mergeParking(){
+  if(parkingLots.length)facilities=facilities.filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(parkingLots);
+}
+annotations=basicNames;
+for(const extra of extras)extra.optional=true;
+searchDirectories.push(...extras);
+loadSearchDirectories(extras);
 Promise.all([
   loadData('osm-buildings'),
-  loadData('annotations-claude').catch(() => ({})),
-  loadData('poi-points').catch(() => []),
   loadData('facilities').catch(() => []),
   loadData('campus-boundary').catch(() => null),
   loadData('basemap').catch(() => null),
-  loadData('parking-areas').catch(() => []),
-]).then(([geo, ann, poi, fac, boundary, basemap, lots]) => {
+]).then(([geo, fac, boundary, basemap]) => {
   buildings = geo.features;
-  annotations = ann;
-  pois = poi;
-  facilities = lots.length ? fac.filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(lots) : fac;
-  for(const lot of lots){
-    L.polygon(lot.rings.map(r=>r.map(([lon,lat])=>[lat,lon])),{
-      pane:'parkingAreas',interactive:false,className:lot.restricted?'parking-lot permit':'parking-lot'
-    }).addTo(map);
-  }
+  facilities = fac;
+  mergeParking();
   if (boundary) {
     campusBoundary = boundary.features[0]; renderBoundary(); fitCampusView();
     // 初次打开让教学区的建筑清晰可辨；全校控件随时可回到完整边界。
@@ -1199,11 +1527,12 @@ Promise.all([
 
   // 独立的数据组在底图可浏览后接入；慢请求不会挡住地图或另一组。
   startWalkingNetwork(basemap);
-  const directoriesReady=loadSearchDirectories();
+  const directoriesReady=loadSearchDirectories(searchDirectories.filter(d=>!d.optional));
   loadData('classroom-plans').catch(()=>({})).then(plans=>{
     classroomPlans=plans;
     const popup=map._popup;
-    if(popup?.getElement()?.classList.contains('classroom-popup'))popup.update();
+    const active=popup?.getElement();
+    if(active?.classList.contains('classroom-popup') || fillFloorIndex(active))popup.update();
   });
   loadBusData();
 
@@ -1257,7 +1586,7 @@ Promise.all([
       if (qEl) {
         qEl.value = term; qEl.dispatchEvent(new Event('input'));
         if(fp && !qp)directoriesReady.then(()=>{
-          if(searchDirectories.some(d=>d.state!=='ready'))return;
+          if(searchDirectories.some(d=>!d.optional && d.state!=='ready'))return;
           if(qEl.value!==term || resultsDiv.style.display!=='block')return;
           const hits=searchAll(term);
           const exact=hits.filter(r=>r.exact && r.kind!=='category');
@@ -1267,14 +1596,7 @@ Promise.all([
     }
   } catch (e) {}
 }).catch((err) => {
-  /* 到这里说明有一个数据文件彻底取不到。
-     其余 14 个都写了 .catch 降级，唯独 osm-buildings 没有 ——
-     那是有意的：没有建筑轮廓的校园地图不叫降级，叫空白，
-     与其静默给一张空图，不如明说「没载入成功」并给一个重试。
-
-     ⚠️ 这里【必须】把加载层从「转圈」切成「失败」。
-        原来没有这个分支，最常见的失败（最大的那个文件超时）
-        表现成永远转圈 —— 用户不知道该等还是该退出，而两者都不对。 */
+  // 建筑轮廓缺失或初始化出错时显示重试入口。
   console.error('[map] 校园数据加载失败:', err);
   const el = document.getElementById('dataload');
   if (el) el.classList.add('failed');
@@ -1733,7 +2055,9 @@ function placeBuildingLabels() {
     const t=layer.atlasItem;
     const n=nameOf(f),id=f.properties.id,ann=annotations[id];
     if(n && !offCampus.has(id) && !layer.atlasBuilding.bridge && (z>=17.5 || ann?.tier===1)){
-      const label=n.length>12?n.substring(0,12)+'…':n,width=roofLabelWidth(label);
+      // 屋顶只留楼名，较长的附属设施说明保留在搜索和详情中。
+      const short=n.length>12 ? n.replace(/\s*[（(][^()（）]*[）)]\s*$/,'').trim() || n : n;
+      const label=short.length>12?short.substring(0,12)+'…':short,width=roofLabelWidth(label);
       const [lon,lat]=centroidOf(f),ll=L.latLng(lat,lon),ground=map.latLngToLayerPoint(ll);
       let position=ground;
       if(t){
@@ -1769,6 +2093,7 @@ function placeBuildingLabels() {
     const icon=L.divIcon({className:'bldg-label',html:'<span data-roof-id="'+id+'">'+busEsc(label)+'</span>',
       iconSize:[width,14],iconAnchor:[anchorX,anchorY]});
     const marker=old?old.marker.setIcon(icon):L.marker(ll,{icon,interactive:false,keyboard:false}).addTo(labelLayer);
+    if(map._popup?.options?.roomId===String(id) && map._popup.isOpen())marker.getElement()?.classList.add('room-host');
     roofLabels.set(layer,{marker,label,width,anchorX,anchorY});
   }
   for(const [layer,{marker}] of roofLabels)if(!keep.has(layer)){
@@ -1786,45 +2111,38 @@ function renderLegend() {
   const title = T('legend');
   const rows = cats.map(c => {
     const nm = (I18N[lang].cat && I18N[lang].cat[c]) || c;
-    return `<div style="display:flex;align-items:center;gap:6px" data-cat="${c}">
-      <span style="width:14px;height:14px;border-radius:3px;background:${CAT_COLORS[c]}"></span>
-      <span style="font-size:12px">${nm}</span></div>`;
+    return `<div data-cat="${c}"><i style="background:${CAT_COLORS[c]}"></i>${nm}</div>`;
   }).join('');
-  const legend = document.createElement('div');
-  legend.id = 'legend';
-  const titleDiv = document.createElement('div');
-  titleDiv.style.cssText = 'font-size:11px;color:#999;margin-bottom:4px;border-bottom:1px solid #eee;padding-bottom:2px';
-  titleDiv.textContent = T('legend');
-  legend.appendChild(titleDiv);
-
-legend.innerHTML = `<div style="font-size:12px;color:#888;display:flex;align-items:center;gap:5px">
-      <span>◧</span><span>${title}</span><span id="legend-arrow" style="font-size:10px">${legendVisible ? '▾' : '▸'}</span></div>
-    <div id="legend-body" style="display:${legendVisible ? 'block' : 'none'}">${rows}</div>`;
-  legend.style.cssText = 'position:fixed;right:12px;bottom:24px;z-index:1100;background:rgba(255,255,255,0.93);border-radius:10px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,0.12);line-height:1.9;cursor:pointer;user-select:none';
-  legend.addEventListener('click', () => {
-    legendVisible = !legendVisible;
-    legend.querySelector('#legend-body').style.display = legendVisible ? 'block' : 'none';
-    legend.querySelector('#legend-arrow').textContent = legendVisible ? '▾' : '▸';
+  const legend=document.createElement('div');
+  legend.id='legend';
+  legend.innerHTML=`<button type="button" class="legend-key" aria-controls="legend-body" aria-expanded="${legendVisible}"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-layers"/></svg>${title}</button>
+    <div id="legend-body" ${legendVisible?'':'hidden'}>${rows}</div>`;
+  legend.addEventListener('click',()=>{
+    legendVisible=!legendVisible;
+    legend.querySelector('button').setAttribute('aria-expanded',String(legendVisible));
+    legend.querySelector('#legend-body').hidden=!legendVisible;
   });
   document.body.appendChild(legend);
 }
 
-const POI_ICON = { sports: '⚽', farm: '🌾', nature: '🌳', plaza: '🏛️', dorm: '🏠' };
-// POI（运动场/农场等非建筑设施）：emoji 标记替代旧蓝色圆点——
-// 旧圆点与教学楼类别蓝、GPS 定位点三蓝撞色；且运动场是"面"，底图绿地已可见，
-// 常驻圆点是噪音。现仅 zoom>=16 显示，全景视图保持干净。
+const POI_ICON = {
+  sports: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sports"/></svg>',
+  nature: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-nature"/></svg>',
+  farm: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-farm"/></svg>',
+  plaza: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plaza"/></svg>',
+  dorm: '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dorm"/></svg>'
+};
+// 运动场、农场等点位使用低对比度图标，缩小到全景时隐藏。
 const POI_MIN_ZOOM = 16;
 function renderPois() {
   if (poiLayer) { map.removeLayer(poiLayer); poiLayer = null; }
   if (map.getZoom() < POI_MIN_ZOOM) return;
   poiLayer = L.layerGroup(pois.map(p => {
     const m = L.marker([p.lat, p.lon], {
-      icon: L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10],
-        html: `<div style="font-size:15px;line-height:20px;text-align:center;` +
-              `text-shadow:0 0 3px #fff,0 0 3px #fff">${POI_ICON[p.type] || '📌'}</div>` }),
+      icon: L.divIcon({className:'landmark-pin',iconSize:[20,20],iconAnchor:[10,10],html:POI_ICON[p.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'}),
       interactive: true, keyboard: false,
     });
-    m.on('click', e => openFeaturePopup(e.latlng, (POI_ICON[p.type] || '📌') + ' ' + poiName(p), null, [p.lon, p.lat]));
+    m.on('click', e => openFeaturePopup(e.latlng, poiName(p), null, [p.lon, p.lat]));
     return m;
   })).addTo(map);
 }
@@ -1868,8 +2186,7 @@ function indoorText(key) {
 }
 /** 搜索、分类列表和楼内目录统一进入这一张卡片。巴士仍由原时刻表入口处理。 */
 function openFacilityPopup(f) {
-  const c = catOfType(f.type);
-  openFeaturePopup(L.latLng(f.lat, f.lon), `${c ? CATS[c].icon + ' ' : ''}${facName(f)}`, null, [f.lon, f.lat], f);
+  openFeaturePopup(L.latLng(f.lat, f.lon), facName(f), null, [f.lon, f.lat], f);
 }
 /** 一个类别的全部条目：设施点 + 名称匹配的已标注建筑，按距地图中心排序 */
 function catItems(key, c = map.getCenter()) {
@@ -1897,8 +2214,7 @@ function setCategory(key) {
   if (facilityLayer) { map.removeLayer(facilityLayer); facilityLayer = null; }
   activeCat = key;
   map.getContainer().classList.toggle('parking-focus',key==='parking');
-  document.querySelectorAll('#chips button').forEach(b =>
-    b.classList.toggle('active', b.dataset.cat === activeCat));
+  syncCategoryButtons();
   if (!activeCat) return;
   const cat = CATS[activeCat];
   facilityLayer = L.layerGroup(
@@ -1906,8 +2222,7 @@ function setCategory(key) {
       const m = L.marker([f.lat, f.lon], {
         icon: key==='parking' ? L.divIcon({className:f.restricted?'parking-pin permit':'parking-pin',
           html:'<span aria-hidden="true">P</span>',iconSize:[28,28],iconAnchor:[14,14]}) :
-          L.divIcon({ className: '', html:`<div style="font-size:20px;text-shadow:0 1px 3px rgba(0,0,0,.35)">${cat.icon}</div>`,
-          iconSize: [22, 22], iconAnchor: [11, 11] }),
+          L.divIcon({className:'facility-pin '+key,html:cat.icon,iconSize:[26,26],iconAnchor:[13,13]}),
         title:facName(f)
       });
       if(key==='parking' && f.rings)m.bindTooltip(busEsc(facName(f)));
@@ -1923,13 +2238,38 @@ function clearCategory() {
   if (facilityLayer) { map.removeLayer(facilityLayer); facilityLayer = null; }
   activeCat = null;
   map.getContainer().classList.remove('parking-focus');
-  document.querySelectorAll('#chips button').forEach(b => b.classList.remove('active'));
+  syncCategoryButtons();
   resultsDiv.style.display = 'none';
 }
+function syncCategoryButtons(){
+  for(const b of document.querySelectorAll('#chips button')){
+    const selected=b.dataset.cat===activeCat;
+    b.classList.toggle('active',selected);
+    b.setAttribute('aria-pressed',String(selected));
+  }
+}
+function updateChipEdges(){
+  const bar=$('chips');
+  bar.classList.toggle('more-left',bar.scrollLeft>2);
+  const more=bar.scrollWidth-bar.clientWidth-bar.scrollLeft>2;
+  bar.classList.toggle('more-right',more);
+  const text={zh:['更多分类','返回首组分类'],ja:['次のカテゴリ','最初のカテゴリ'],en:['More categories','First categories'],
+    fr:['Autres catégories','Premières catégories'],es:['Más categorías','Primeras categorías'],ko:['더 많은 분류','처음 분류'],hi:['और श्रेणियाँ','पहली श्रेणियाँ']};
+  const arrow=$('more-chips'),label=(text[lang]||text.en)[more?0:1];
+  if(arrow.getAttribute('aria-label')!==label)arrow.setAttribute('aria-label',label);
+}
+$('more-chips').onclick=()=>{
+  const bar=$('chips');
+  const left=bar.classList.contains('more-right')?bar.scrollLeft+bar.clientWidth+3:0;
+  bar.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+};
+$('chips').addEventListener('scroll',updateChipEdges,{passive:true});
+window.addEventListener('resize',updateChipEdges);
 function renderChips() {
   // chipHidden 的类别不进片栏，但仍可被搜索命中（detectIntent → setCategory）
   $('chips').innerHTML = Object.entries(CATS).filter(([, c]) => !c.chipHidden).map(([k, c]) =>
-    `<button data-cat="${k}">${c.icon} ${((I18N[lang].chip || I18N.en.chip)[k])}</button>`).join('');
+    `<button type="button" data-cat="${k}" aria-pressed="${activeCat===k}" class="${activeCat===k?'active':''}">${c.icon} ${((I18N[lang].chip || I18N.en.chip)[k])}</button>`).join('');
+  updateChipEdges();
   document.querySelectorAll('#chips button').forEach(b => {
     b.addEventListener('click', () => {
       const key = b.dataset.cat;
@@ -1961,8 +2301,8 @@ function showCatResults(key) {
     const nm = it.kind === 'facility'
       ? (facName(it.obj) || chipName)
       : nameOf(it.obj);
-    return `<div class="result-item" data-i="${i}">
-      <div class="r-name">${cat.icon} ${nm}</div>
+    return `<div class="result-item cat-place" data-i="${i}">
+      <div class="r-name">${cat.icon} ${busEsc(nm)}</div>
       <div class="r-sub">${Math.round(it.d)} m</div></div>`;
   }).join('');
   resultsDiv.querySelector('.close-results').addEventListener('click', clearCategory);
@@ -2028,26 +2368,63 @@ function routeButtons(lon, lat, placeRef = -1) {
     <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${ref})">${T('to')}</button>
   </div>`;
 }
+function fillFloorIndex(content){
+  const node=content?.querySelector('[data-floor-index]');
+  if(!node)return false;
+  const id=Number(node.dataset.floorIndex);
+  const plans=classroomPlans[id];
+  if(!plans)return false;
+  const levels={...plans.floors,...plans.sheets};
+  const building=buildings.find(f=>f.properties.id===id);
+  node.replaceChildren(sheetCopy()[0]);
+  const guides=document.createElement('div');
+  guides.className='guide-index';
+  guides.textContent=guideCopy()[0];
+  for(const [floor,plan] of Object.entries({...levels,...plans.guides})){
+    const guide=!!plans.guides?.[floor];
+    const tab=document.createElement('button');
+    tab.type='button';
+    tab.textContent=floor+'F';
+    tab.disabled=!classrooms.length && (guide || !!Object.keys(plan.rooms).length);
+    tab.onclick=()=>showFloorDialog({building:id,floor,code:''},building,(code,keyboard)=>{
+      const target=classrooms.find(r=>r.building===id && (r.floor || r.series)===floor && r.code===code);
+      if(!target)return;
+      const popup=map._popup;
+      gotoResult({kind:'room',obj:target,anchor:popup.getLatLng(),back:()=>{
+        popup.openOn(map);
+        tab.focus({preventScroll:true});
+      }});
+      if(keyboard)map._popup?.getElement()?.querySelector('summary')?.focus({preventScroll:true});
+    });
+    (guide?guides:node).append(tab);
+  }
+  if(guides.childElementCount)node.append(guides);
+  node.hidden=false;
+  return true;
+}
+
 function fillRoomCount(node) {
   const id=Number(node.dataset.roomCount);
   const rooms=classrooms.filter(r=>r.building===id ||
-    (id===167423390 && r.source?.endsWith('/west34.html')));
+    (id===167423390 && r.source?.endsWith('/west34.html') &&
+      !classrooms.some(v=>v.building===id && v.code===r.code)));
   node.hidden=!rooms.length;
   if(!rooms.length)return;
-  const shared=rooms.some(r=>r.source?.endsWith('/west34.html'));
+  const levelOf=r=>r.source?.endsWith('/west34.html')?'W3 / W4 ?':r.floor;
+  const shared=rooms.every(r=>r.source?.endsWith('/west34.html'));
   node.querySelector('summary').textContent=(shared?'West 3 / West 4 · ':'')+T('classroom')+' · '+rooms.length;
   // 大楼可能收录近两百间教室。展开后只创建当前楼层的按钮。
   node.ontoggle=()=>{
     if(!node.isConnected)return;
     if(!node.open || node.querySelector('.room-directory')){map._popup?.update();return;}
-    const levels=[...new Set(rooms.map(r=>r.floor))].sort((a,b)=>(Number(a)||Infinity)-(Number(b)||Infinity));
+    const levels=[...new Set(rooms.map(levelOf))].sort((a,b)=>(Number(a)||Infinity)-(Number(b)||Infinity));
     const body=document.createElement('div'),tabs=document.createElement('div'),list=document.createElement('div');
     body.className='room-directory';
     tabs.className='room-levels';
     list.className='room-numbers';
     function show(floor){
       for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.floor===floor));
-      const group=rooms.filter(r=>r.floor===floor).sort(compareRoomCodes);
+      const group=rooms.filter(r=>levelOf(r)===floor).sort(compareRoomCodes);
       list.replaceChildren(...group.map(room=>{
         const button=document.createElement('button');
         button.type='button';button.textContent=room.code;
@@ -2055,7 +2432,7 @@ function fillRoomCount(node) {
           const directory=map._popup,scroll=list.scrollTop;
           list.querySelector('.last-room')?.classList.remove('last-room');
           button.classList.add('last-room');
-          gotoResult({kind:'room',obj:room,back:()=>{
+          gotoResult({kind:'room',obj:room,scopeBuilding:id,back:()=>{
             Object.assign(directory.options,roomPopupArea());
             directory.openOn(map);
             list.scrollTop=scroll;
@@ -2068,7 +2445,7 @@ function fillRoomCount(node) {
     }
     for(const floor of levels){
       const tab=document.createElement('button');
-      tab.type='button';tab.dataset.floor=floor;tab.textContent=roomFloor({floor});
+      tab.type='button';tab.dataset.floor=floor;tab.textContent=floor==='W3 / W4 ?'?floor:roomFloor({floor});
       tab.onclick=()=>{show(floor);map._popup?.update();};
       tabs.append(tab);
     }
@@ -2154,8 +2531,9 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   const indoor=facility?.building && (facility.position_precision==='building' || facility.type==='entrance');
   const placeRef=directoryRef ?? (indoor?facility.id:osmId?{building:osmId}:-1);
   const html = `
-    <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${catColor};margin-right:4px"></span><span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
+    <div class="place-heading">${CATS[catOfType(facility?.type)]?.icon || `<i style="background:${catColor}"></i>`}<span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
     ${secondName ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${secondName} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
+    ${osmId && !facility ? '<div hidden class="floor-index" data-floor-index="'+Number(osmId)+'"></div>' : ''}
     ${roomHtml}
     ${buildingFloorExits(osmId)}
     ${aedHtml}
@@ -2171,7 +2549,8 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   content.innerHTML = html;
   const count=content.querySelector('[data-room-count]');
   if(count)fillRoomCount(count);
-  const popup = L.popup(osmId?roomPopupArea():{maxWidth:290}).setLatLng(latlng).setContent(content).openOn(map);
+  fillFloorIndex(content);
+  const popup = L.popup({...roomPopupArea(),className:'place-popup',minWidth:Math.min(282,map.getSize().x-56)}).setLatLng(latlng).setContent(content).openOn(map);
   popup.getElement().querySelectorAll('details.indoor-list:not([data-room-count])').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
     button.addEventListener('click', () => {
@@ -3719,7 +4098,7 @@ function nearestNode(lon, lat) {
 }
 /** 最近路段投影：返回 {i, j, w, t, lon, lat}（t 为投影在边上的比例）。
  *  比"最近节点"准确：端点从投影点接入路网，接驳段不再乱跳。 */
-function nearestEdgePoint(lon, lat) {
+function nearestEdgePoint(lon, lat, accept=null) {
   const px = lon * MLON, py = lat * MLAT;
   let best = null, bd = Infinity;
   for (const [i, j, w] of graph.edges) {
@@ -3729,7 +4108,10 @@ function nearestEdgePoint(lon, lat) {
     const t = (dx === 0 && dy === 0) ? 0
       : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
     const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-    if (d < bd) { bd = d; best = { i, j, w, t, gap: d, lon: (ax + t * dx) / MLON, lat: (ay + t * dy) / MLAT }; }
+    if(d>=bd)continue;
+    const x=(ax+t*dx)/MLON,y=(ay+t*dy)/MLAT;
+    if(accept && !accept(x,y,d))continue;
+    bd=d;best={i,j,w,t,gap:d,lon:x,lat:y};
   }
   return best;
 }
@@ -3875,8 +4257,28 @@ function westInteriorRoute(from,to){
   return {floorGuide,spans,inside:[],bridges:bridge?['west12']:[],
     lls:[[from[1],from[0]],...spans.flat(),[to[1],to[0]]]};
 }
-function routeBetween(from,to,preference='shorter'){
-  const outside=outdoorRoute(from,to);
+// 馆内拓扑仍以楼栋参考点索引。室外目标优先使用已标记的入口，
+// 没有门位资料的教室只指向附近步道，不绘制穿过楼体或中庭的虚构通路。
+function streetApproach(point,place){
+  if(!adjIndex || !place?.building || place.type==='entrance')return null;
+  const door=indoorNetwork?.entrances.find(p=>String(p.building)===String(place.building));
+  if(door)return {point:[door.lon,door.lat],door};
+  if(!place.code)return null;
+  // 外环同时排除中庭。路网中也有穿过楼体的线段，不能直接取最近投影。
+  const edge=nearestEdgePoint(...point,(x,y,d)=>{
+    if(d>100)return false;
+    const candidate=[x,y];
+    return !buildings.some(f=>pointInPolygon(candidate,f.geometry));
+  });
+  return edge?{point:[edge.lon,edge.lat]}:{uncovered:true};
+}
+function routeBetween(from,to,preference='shorter',fromPlace=null,toPlace=null){
+  const start=streetApproach(from,fromPlace),end=streetApproach(to,toPlace);
+  const sharedPath=start?.point && end?.point && routeDistance(start.point,end.point)<1 &&
+    String(fromPlace.building)!==String(toPlace.building);
+  const outside=start?.uncovered || end?.uncovered || sharedPath ? {error:'uncovered'} :
+    outdoorRoute(start?.point||from,end?.point||to);
+  if(outside?.lls && (start || end))outside.approaches=[start,end];
   if(!adjIndex){
     if(preference==='outside')return outside;
     return westInteriorRoute(from,to) || walkwayRoute(from,to) || outside;
@@ -4025,7 +4427,34 @@ function locBtn(state) {
 }
 
 function setBarPart(id, html) {
-  $(id).innerHTML = html;
+  const part=$(id);
+  part.innerHTML=html;
+  if(id==='route-status' && html){
+    const clear=document.createElement('button');
+    clear.type='button';clear.textContent=T('clear');clear.onclick=()=>clearRoute(true);
+    const endpoints=part.querySelector('.route-endpoints');
+    const head=document.createElement('div'),body=document.createElement('div');
+    head.className='route-heading';body.className='route-body';
+    if(endpoints)head.append(endpoints);
+    head.append(clear);
+    body.append(...part.childNodes);
+    // 路线方案紧跟里程，手机上无需滚到步骤末尾才看得到。
+    const switches=body.querySelectorAll('button[data-route-mode]');
+    const summary=body.querySelector('.route-summary');
+    if(summary && switches.length)summary.append(...switches);
+    if(body.querySelector('.route-steps')){
+      const toggle=document.createElement('button');
+      toggle.type='button';toggle.className='route-toggle';
+      toggle.setAttribute('aria-label',T('routeTitle'));
+      const expand=open=>{
+        body.hidden=!open;toggle.textContent=open?'▾':'▴';
+        toggle.setAttribute('aria-expanded',String(open));
+      };
+      toggle.onclick=()=>expand(body.hidden);
+      expand(true);head.insertBefore(toggle,clear);
+    }
+    part.append(head,body);
+  }
   $('routebar').style.display = $('routebar').textContent ? 'block' : 'none';
 }
 let locationTimer;
@@ -4108,6 +4537,12 @@ function resolveRoutePlace(ref){
     return null;
   }
   if(typeof ref==='string')return facilities.find(f=>f.id===ref);
+  if(ref?.westRoom!=null){
+    const room=classrooms[ref.westRoom];
+    if(!room?.source?.endsWith('/west34.html') || ![167423390,10019151272].includes(ref.building))return null;
+    // 保留原目录记录及来源，仅这一次导航使用用户明确选取的楼栋。
+    return {...room,building:ref.building,westRoom:ref.westRoom};
+  }
   return ref?.building?ref:classrooms[ref];
 }
 /** 导航声明：选择出发点 / 目的地时弹出；勾选「以后不弹出」后写入 localStorage，不再提示 */
@@ -4117,17 +4552,17 @@ function showRouteDisclaimer(onAck) {
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.id = 'route-disclaimer';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);padding:20px;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:#142c2c88;padding:20px;';
     document.body.appendChild(overlay);
   }
   overlay.innerHTML = ''
-    + '<div style="background:#fff;border-radius:14px;max-width:340px;width:100%;padding:20px 18px;box-shadow:0 8px 30px rgba(0,0,0,0.3);font-family:system-ui,-apple-system,sans-serif;">'
-    +   '<div style="font-size:15px;font-weight:700;color:#8b1f41;margin-bottom:10px;">' + T('routeTitle') + '</div>'
+    + '<div style="background:#fff;border-radius:18px;max-width:340px;width:100%;padding:20px;box-shadow:var(--panel);font-family:system-ui,-apple-system,sans-serif;">'
+    +   '<div style="font-size:17px;font-weight:700;color:var(--ink);margin-bottom:10px;">' + T('routeTitle') + '</div>'
     +   '<div style="font-size:13px;line-height:1.6;color:#333;">' + T('routeNotice') + '</div>'
     +   '<label style="display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:13px;color:#444;cursor:pointer;">'
-    +     '<input type="checkbox" id="route-disclaimer-check" style="width:16px;height:16px;"> ' + T('remember')
+    +     '<input type="checkbox" id="route-disclaimer-check" style="width:16px;height:16px;accent-color:var(--sea);"> ' + T('remember')
     +   '</label>'
-    +   '<button id="route-disclaimer-ok" style="margin-top:14px;width:100%;border:none;border-radius:10px;padding:11px 0;background:#8b1f41;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">' + T('ack') + '</button>'
+    +   '<button id="route-disclaimer-ok" style="margin-top:14px;width:100%;border:none;border-radius:10px;padding:11px 0;background:var(--sea);color:#fff;font-size:15px;font-weight:600;cursor:pointer;">' + T('ack') + '</button>'
     + '</div>';
   overlay.style.display = 'flex';
   const check = overlay.querySelector('#route-disclaimer-check');
@@ -4142,8 +4577,7 @@ function showRouteDisclaimer(onAck) {
 function showPendingRoute() {
   const useLocation = routeTo && navigator.geolocation
     ? `<button onclick="routeFromMe()">${T('fromHere')}</button>` : '';
-  setBarPart('route-status',roomRouteHeader() + T(routeTo ? 'pickStart' : 'pickEnd') + useLocation
-    + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
+  setBarPart('route-status',roomRouteHeader() + T(routeTo ? 'pickStart' : 'pickEnd') + useLocation);
 }
 function routePlaceLabel(place){
   if(!place.code && !place.id){
@@ -4163,10 +4597,11 @@ function roomRouteHeader(){
   if(!places.length)return '';
   const labels=places.map(p=>{
     const building=buildings.find(f=>Number(f.properties.id)===Number(p.building));
-    return '<b>'+routePlaceLabel(p)+'</b> · '+roomBuilding(p,building);
+    const label=roomBuilding(p,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
+    return '<span class="waypoint'+(p===destinationPlace?' end':'')+'"><span><b>'+routePlaceLabel(p)+'</b> · '+label+'</span></span>';
   });
   const button=destinationPlace?.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
-  return '<div>'+labels.join(' → ')+button+'</div>';
+  return '<div class="route-endpoints">'+labels.join('')+button+'</div>';
 }
 function routeOptions(r,fromPlace=null,toPlace=null){
   const singleFloor=place=>{
@@ -4189,7 +4624,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
     for(const [place,first] of [[fromPlace,true],[toPlace,false]]){
       if(!place)continue;
       const at=first?0:points.length-1;
-      if(place.source?.endsWith('/west34.html'))points[at][0]='West 3 / 4';
+      if(place.westRoom==null && place.source?.endsWith('/west34.html'))points[at][0]='West 3 / 4';
       const floor=singleFloor(place);
       if(floor && points[at][1]!==floor){
         const stop=[points[at][0],floor];
@@ -4293,15 +4728,14 @@ let routePreference='shorter';
 function drawRoute(preference='shorter',fit=true) {
   routePreference=preference;
   clearRoute(false);
-  const sharedWest=[originPlace,destinationPlace].find(p=>p?.source?.endsWith('/west34.html'));
+  const sharedWest=[originPlace,destinationPlace].find(p=>p?.westRoom==null && p?.source?.endsWith('/west34.html'));
   const sameBuilding=originPlace?.building && destinationPlace?.building &&
     String(originPlace.building)===String(destinationPlace.building) && !sharedWest;
   const samePoint=routeFrom[0]===routeTo[0] && routeFrom[1]===routeTo[1];
-  const westPair=sharedWest && [originPlace,destinationPlace].every(p=>[167423390,10019151272].includes(Number(p?.building)));
-  if(sameBuilding || westPair || (samePoint && (originPlace || destinationPlace))){
+  if(sharedWest || sameBuilding || (samePoint && (originPlace || destinationPlace))){
     pendingRouteView=null;
     const pair=originPlace && destinationPlace;
-    const endpoints=pair?'<div>'+routePlaceLabel(originPlace)+' → '+routePlaceLabel(destinationPlace)+'</div>':roomRouteHeader();
+    const endpoints=pair?'<div class="route-endpoints">'+routePlaceLabel(originPlace)+' → '+routePlaceLabel(destinationPlace)+'</div>':roomRouteHeader();
     const detail=pair && destinationPlace.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
     const verify={
       zh:'目录将 West 3、4 号馆合列，请先确认具体楼栋。',
@@ -4313,10 +4747,10 @@ function drawRoute(preference='shorter',fit=true) {
       fr:'L’annuaire regroupe West 3 et 4. Vérifiez le bâtiment avant de partir.'
     };
     const note=sharedWest?verify[lang]:T('sameBuilding');
-    setBarPart('route-status',endpoints+note+detail+`<button onclick="clearRoute(true)">${T('clear')}</button>`);
+    setBarPart('route-status',endpoints+note+detail);
     return;
   }
-  const r=routeBetween(routeFrom,routeTo,preference);
+  const r=routeBetween(routeFrom,routeTo,preference,originPlace,destinationPlace);
   const currentView=()=>({center:map.getCenter(),zoom:map.getZoom(),angle:CampusAtlas.camera.angle,pitch:CampusAtlas.camera.pitch});
   let networkNote='';
   if(!adjIndex){
@@ -4327,18 +4761,18 @@ function drawRoute(preference='shorter',fit=true) {
   }
   if(r?.error==='networkMissing'){
     if(fit)pendingRouteView=currentView();
-    setBarPart('route-status',roomRouteHeader()+networkNote
-      +`<button onclick="clearRoute(true)">${T('clear')}</button>`);
+    setBarPart('route-status',roomRouteHeader()+networkNote);
     return;
   }
   if (!r || r.error) {
-    setBarPart('route-status',roomRouteHeader() + T(r ? r.error : 'uncovered') + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
+    setBarPart('route-status',roomRouteHeader() + T(r ? r.error : 'uncovered'));
     return;
   }
   const lls = r.lls, dist = r.dist;
   // 端点到路网的接驳段（虚线）
-  const head = [[routeFrom[1], routeFrom[0]], lls[0]];
-  const tail = [lls[lls.length - 1], [routeTo[1], routeTo[0]]];
+  const start=r.approaches?.[0]?.point || routeFrom,end=r.approaches?.[1]?.point || routeTo;
+  const head = [[start[1], start[0]], lls[0]];
+  const tail = [lls[lls.length - 1], [end[1], end[0]]];
   // 路线随道路贴地，白色边线提高可见度，露出的楼体仍可正常点选。
   if (!window.routeRenderer) window.routeRenderer = L.canvas({pane:'walkingRoute'});
   const RR = window.routeRenderer;
@@ -4358,25 +4792,42 @@ function drawRoute(preference='shorter',fit=true) {
     ...(r.stairs?.length?[L.polyline(r.stairs.map(terrainLine),{...streetStyle,color:'#edaa52',weight:4,dashArray:'2 4'})]:[])
   ]).addTo(map);
   routeMarks = [
-    L.marker([routeFrom[1], routeFrom[0]], { groundAnchor:true,
-    icon: L.divIcon({ className: '', html: '<div style="font-size:24px">📍</div>', iconSize: [24,24], iconAnchor: [12,24] })
+    L.marker(head[0], { groundAnchor:true,
+    icon: L.divIcon({ className:'route-marker', html:'', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
-    L.marker([routeTo[1], routeTo[0]], { groundAnchor:true,
-    icon: L.divIcon({ className: '', html: '<div style="font-size:24px">🏁</div>', iconSize: [24,24], iconAnchor: [12,24] })
+    L.marker(tail[1], { groundAnchor:true,
+    icon: L.divIcon({ className:'route-marker end', html:'', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
   ];
-  if(fit)map.fitBounds(L.latLngBounds([...head, ...lls, ...tail]).pad(0.2));
-  if(!adjIndex && fit)pendingRouteView=currentView();
+
   const total = Math.round(dist);
   const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied'};
   const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier'};
   const summary=r.floorGuide?indoorSummary[lang]:r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
-  setBarPart('route-status',roomRouteHeader() + summary
+  const approachLabel={
+    zh:['入口位置估算','楼旁步道，入口待核实'],ja:['入口位置は概算','建物付近の歩道・入口未確認'],
+    en:['Approximate entrance','Nearby path · entrance unverified'],ko:['추정 출입구','건물 근처 보도 · 출입구 미확인'],
+    hi:['अनुमानित प्रवेश','पास का पैदल मार्ग · प्रवेश अपुष्ट'],es:['Entrada aproximada','Sendero cercano · entrada sin verificar'],
+    fr:['Entrée approximative','Chemin proche · entrée à confirmer']
+  }[lang];
+  const approaches=r.approaches?.map((a,i)=>a?'<br><small class="approach'+(i?' end':'')+'">'+
+    (a.door?busEsc(facName(a.door))+' · '+approachLabel[0]:approachLabel[1])+'</small>':'').join('');
+  setBarPart('route-status',roomRouteHeader() + '<div class="route-summary"><span>'+summary+'</span></div>'
+    + (approaches||'')
     + routeOptions(r,originPlace,destinationPlace)
     + (networkNote?'<br><small>'+networkNote+'</small>':'')
     + stairRouteNote(r.stairs)
-    + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : '')
-    + `<button onclick="clearRoute(true)">${T('clear')}</button>`);
+    + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : ''));
+  if(fit){
+    const bounds=L.latLngBounds([...head,...lls,...tail,[routeFrom[1],routeFrom[0]],[routeTo[1],routeTo[0]]]);
+    const mobile=map.getSize().x<=700;
+    const top=Math.ceil($('chips').getBoundingClientRect().bottom)+30;
+    const bottom=$('routebar').offsetHeight+30;
+    const padding=mobile && top+bottom+80<map.getSize().y
+      ? {paddingTopLeft:[16,top],paddingBottomRight:[16,bottom]}:{};
+    map.fitBounds(bounds.pad(.12),padding);
+    if(!adjIndex)pendingRouteView=currentView();
+  }
 }
 function clearRoute(reset) {
   markWalkways(null);
@@ -4589,7 +5040,11 @@ function roomScope(query){
   const afterLevel=!wing && tail.match(wingLabel);
   if(afterLevel)tail=tail.slice(afterLevel[0].length);
   const letter=(wing || afterLevel)?.[1];
-  // 正式名称可能以「講義室」结尾，仅去掉数字房号边上的通用词。
+  // 「講義室1」本身可以是正式房号。先核对本楼的完整名称，再剥离通用词。
+  const literal=PlaceSearch.normalize(tail);
+  if(!letter && literal && roomsByBlock.get(block)?.some(row=>row.numbers.has(literal))){
+    return {block,floor:level?String(digit(level[1])):'',number:literal};
+  }
   tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室|演習室|演习室)(?=[a-z]?[- ]?\d)/,'')
     .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室|演習室|演习室)$/,'$1');
   if(letter){
@@ -4655,7 +5110,8 @@ function buildPlaceSearch(refreshFaculty=true) {
   for(const r of classrooms) {
     const a=annotations[r.building] || {};
     const labels=names(a).filter(Boolean);
-    if(r.source?.endsWith('/west34.html')) labels.push('West 3','ウエスト3号館');
+    if(r.source?.endsWith('/west34.html') && !classrooms.some(v=>v.building===167423390 && v.code===r.code))
+      labels.push('West 3','ウエスト3号館');
     indexClassroom(r,labels);
     const prefixes=labels.concat(shortCodes(labels.join(' ')),Object.values(I18N).map(d=>d.classroom),'room','講義室');
     const exact=prefixes.flatMap(label=>[label+r.code,r.code+label]);
@@ -4745,7 +5201,13 @@ function searchAll(input) {
   if(!rankedPlaces || !input.trim()) return [];
   let query=placeQuery(input);
   const rooms=findClassrooms(query);
-  if(rooms)return rooms;
+  if(rooms){
+    if(rooms.some(hit=>hit.obj.source?.endsWith('/west34.html'))){
+      const scopeBuilding=({w3:167423390,w4:10019151272})[roomScope(query)?.block];
+      if(scopeBuilding)for(const hit of rooms)hit.scopeBuilding=scopeBuilding;
+    }
+    return rooms;
+  }
   // 完整教室名只保留精确命中。同名楼栋（如大講義室Ⅰ）仍需用户选择。
   const name=PlaceSearch.normalize(query);
   if(roomsByNumber.get(name)?.some(r=>PlaceSearch.normalize(r.name_ja)===name)){
@@ -4784,7 +5246,7 @@ const searchDirectories=[
     if(!Array.isArray(data))throw Error('Invalid classrooms');
     classrooms=data;placeIndexDirty=true;
     const popup=map._popup,count=popup?.getElement()?.querySelector('[data-room-count]');
-    if(count){fillRoomCount(count);popup.update();}
+    if(count){fillRoomCount(count);fillFloorIndex(popup.getElement());popup.update();}
   }},
   {label:()=>T('office'),read:signal=>loadData('offices',{signal}),apply(data){
     if(!Array.isArray(data?.offices) || !Array.isArray(data.elsewhere))throw Error('Invalid offices');
@@ -4801,18 +5263,19 @@ const searchDirectories=[
 ];
 let directoryRefreshFrame=0;
 function refreshDirectoryResults(){
-  if(directoryRefreshFrame || !$('q').value || resultsDiv.style.display!=='block')return;
+  if(directoryRefreshFrame || !$('q').value || resultsDiv.style.display!=='block' || !buildingLayer)return;
   directoryRefreshFrame=requestAnimationFrame(()=>{
     directoryRefreshFrame=0;
     if($('q').value && resultsDiv.style.display==='block')$('q').dispatchEvent(new Event('input'));
   });
 }
-function loadSearchDirectories(){
-  return Promise.all(searchDirectories.filter(d=>!d.state || d.state==='failed').map(async d=>{
+function loadSearchDirectories(group=searchDirectories){
+  return Promise.all(group.filter(d=>!d.state || d.state==='failed').map(async d=>{
     d.state='loading';refreshDirectoryResults();
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
     try{
       d.apply(await d.read(controller.signal));
+      if(d.optional)placeIndexDirty=true;
       d.state='ready';
     }catch(error){
       d.state='failed';console.warn('[map] directory',d.label(),error);
@@ -4921,7 +5384,7 @@ $('q').addEventListener('input', () => {
     return;
   }
   if (activeCat) clearCategory();
-  const incomplete=searchDirectories.some(d=>d.state==='loading' || d.state==='failed');
+  const incomplete=searchDirectories.some(d=>!d.optional && (d.state==='loading' || d.state==='failed'));
   const scope = hits.length ? null : roomScope(placeQuery(raw));
   const suggest = !hits.length && !incomplete && !scope;
   const rs = scope ? alternateRoomFloors(scope) : suggest ? suggestedPlaces : hits;
@@ -4966,7 +5429,7 @@ $('q').addEventListener('input', () => {
       const b = buildings.find(f => f.properties.id === r.obj.building);
       const attr=r.alternate?'data-room-alternative':'data-i';
       return `<button type="button" class="result-item" ${attr}="${i}" data-room-index="${classrooms.indexOf(r.obj)}"${r.exact?' data-room-exact':''}>
-        <span class="r-name"><span class="r-tag">${T('classroom')}</span>${busEsc(r.obj.code)}${roomExtraName(r.obj)}${fz}</span>
+        <span class="r-name"><span class="r-tag">${r.obj.nonTeaching?T('facultyRoom'):T('classroom')}</span>${busEsc(r.obj.code)}${roomExtraName(r.obj)}${fz}</span>
         <span class="r-sub">${roomBuilding(r.obj, b)}</span>
         <span class="r-floor">${roomFloor(r.obj)}</span></button>`;
     }
@@ -4979,11 +5442,11 @@ $('q').addEventListener('input', () => {
       const meters=Math.round(distM(r.obj.lon,r.obj.lat,center.lng,center.lat));
       const sub = r.obj.building ? facilityWhere(r.obj) : c ? ((I18N[lang].chip || I18N.en.chip)[c] || c) : r.obj.type;
       return `<div class="result-item" data-i="${i}">
-        <div class="r-name">${c ? CATS[c].icon : '📍'} ${busEsc(facName(r.obj) || sub)}${fz}</div>
+        <div class="r-name">${c ? CATS[c].icon : '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'} ${busEsc(facName(r.obj) || sub)}${fz}</div>
         <div class="r-sub">${busEsc(sub)}${r.near ? '' : ' · ' + meters + ' m'}</div>${nearby}</div>`;
     }
     return `<div class="result-item" data-i="${i}">
-      <div class="r-name">${(POI_ICON[r.obj.type] || '📌')} ${poiName(r.obj)}${fz}</div></div>`;
+      <div class="r-name">${(POI_ICON[r.obj.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>')} ${poiName(r.obj)}${fz}</div></div>`;
   }).join('');
   showDirectoryStatus();
   if(saved){
@@ -5040,27 +5503,36 @@ function facultySources(person) {
 }
 
 function roomExtraName(room) {
-  const name = poiName(room);
+  const name=poiName(room);
+  // 课表用「房号／教室名」或括号补充名称，卡片和候选列表只显示一次房号。
+  if(name.startsWith(room.code)){
+    const suffix=name.slice(room.code.length).trim();
+    if(/^[／/]/.test(suffix))return ' · '+busEsc(suffix.slice(1).trim());
+    if(/^[（(]/.test(suffix))return busEsc(suffix);
+  }
   return name && !norm(name).includes(norm(room.code)) ? ' · ' + busEsc(name) : '';
 }
 
 function roomBuilding(room, building) {
   // 设施调查把 West 3、4 合并，不能仅凭该记录确定具体楼栋。
-  if (room.source && room.source.endsWith('/west34.html')) return 'West 3 / West 4';
+  if(room.source?.endsWith('/west34.html')){
+    if(room.westRoom==null)return 'West 3 / West 4';
+    return (room.building===167423390?'West 3':'West 4')+' · '+westChoiceText()[1];
+  }
   return building ? busEsc(nameOf(building)) : T('approx');
 }
 
 // 箭头遵循校方平面图的朝向，坐标只用于房号示意，不接入室外路网。
 const centerExitPlans={
   165694547:{page:202,floors:{3:[
-    {to:'Center 2',bridge:'1388121576',side:'court',near:'1302',arrow:'↑',x:206,y:12}
+    {to:'Center 2',bridge:'1388121576',side:'court',near:'1302',arrow:'↑',x:432,y:4}
   ]}},
   165694554:{page:203,floors:{
-    2:[{to:'Big Sand',bridge:'1388121668',side:'west',near:'2214',arrow:'→',x:292,y:60}],
+    2:[{to:'Big Sand',bridge:'1388121668',side:'west',near:'2214',arrow:'→',x:605,y:66}],
     3:[
-      {to:'Center 3',bridge:'1388121673',side:'east',near:'2301',arrow:'←',x:9,y:55},
-      {to:'Center 1',bridge:'1388121576',side:'court',near:'2306 / 2307',arrow:'↓',x:191,y:65},
-      {to:'West 1',side:'west',near:'2310',arrow:'→',x:292,y:55}
+      {to:'Center 3',bridge:'1388121673',side:'east',near:'2301',arrow:'←',x:100,y:77},
+      {to:'Center 1',bridge:'1388121576',side:'court',near:'2306 / 2307',arrow:'↓',x:421,y:82},
+      {to:'West 1',side:'west',near:'2310',arrow:'→',x:605,y:77}
     ]
   }}
 };
@@ -5077,29 +5549,311 @@ function buildingFloorExits(id){
   return `<details class="indoor-list floor-exit-guide"><summary>${title[lang]||title.en}</summary>${rows}
     <a class="room-plan-link" target="_blank" rel="noopener noreferrer" href="https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=${plan.page}">${T('officialPlan')} ↗</a></details>`;
 }
-// 房号点取自校方楼层图，仅表示同层相对位置，不参与室外寻路。
+// 校方楼层图仅表示同层相对位置，不参与室外寻路。
+// 西区只显示能在对应楼层图上核对的房间。坐标按图纸方向排列，与室外相机无关。
+function westFloorPlan(room,plan,full=false){
+  // West 1 采用校方图纸的相对坐标。小图截取 D、C 两翼，展开后沿同一坐标系显示整层。
+  const first=room.building===10012235450;
+  const copy=floorCopy();
+  const width=first?(full?1171:565):534,height=first?266:168;
+  const id='void-'+(full?'full':'card');
+  const hatch='<defs><pattern id="'+id+'" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 9L9 0M8 10L10 8" stroke="#d3cbb7" stroke-width="1.6"/></pattern></defs>';
+  const group=(fill,paths)=>'<path fill="'+fill+'" d="'+paths+'"/>';
+  const label=(x,y,text,style='')=>'<text x="'+x+'" y="'+y+'" class="'+style+'">'+text+'</text>';
+  const stair=(x,y,w,h)=>'<g transform="translate('+x+' '+y+')"><rect width="'+w+'" height="'+h+'"/>'+
+    '<path d="'+[1,2,3,4].map(i=>'M0 '+h*i/5+'h'+w).join('')+'"/></g>';
+  const voidFill='url(#'+id+')';
+  let drawing;
+  if(first){
+    const rooms=room.floor==='4'?'M144 183v67M347 193h154v57M501 173v77':
+      'M48 0v29M106 0v29M443 0v38M212 48v38M53 86h236M78 144v39M126 144v39M193 144v39M203 202v48M357 57v29M405 57v29M453 57v29M501 57v29M357 144v39M405 144v39M453 144v39M491 144v39M423 202v48M472 202v48';
+    // 走廊留白。吹抜只加斜线，电梯和楼梯按图纸中的竖向交通核心布置。
+    const voids=(room.floor==='4'?'M87 86H251V144H87Z':'M48 86H289V144H48Z')+
+      ' M347 86H549V144H347Z M607 86H848V144H607Z M906 86H1107V144H906Z';
+    drawing=group('var(--paper)','M0 0H1155V222H1107V250H578V231H549V250H10V212H20V86H0Z')+
+      group('var(--plan-roof)','M29 0H289V29H29Z M327 0H549V38H327Z M48 48H289V183H48Z M309 57H549V183H309Z M48 '+(room.floor==='4'?'183':'202')+'H289V250H48Z M347 '+(room.floor==='4'?'173':'202')+'H549V250H347Z M587 0H848V29H587Z M886 0H1136V29H886Z M568 48H848V183H607V106H568Z M867 57H1107V183H867Z M626 202H848V250H626Z M886 202H1107V250H886Z M1126 48H1155V183H1126Z')+
+      group('var(--plan-ground)',voids)+
+      group(voidFill,voids)+
+      group('none',rooms+' M309 77H347V144H309M309 115H347 M20 48V86M327 0V38M347 0V38M568 86H607V106M867 77H906V144H867M867 115H906M1087 48V86H1107')+
+      stair(29,0,19,29)+stair(327,212,20,38)+stair(587,0,20,29)+stair(867,211,19,39)+stair(1107,0,19,29)+
+      label(10,68,'EV','shaft')+label(337,20,'EV','shaft')+label(587,96,'EV','shaft')+label(1097,67,'EV','shaft')+
+      label(168,116,'D','wing')+label(448,116,'C','wing')+label(727,116,'B','wing')+label(1006,116,'A','wing');
+  }else{
+    const second=room.floor==='2';
+    drawing=group('var(--paper)','M16 18Q253 -10 510 18L506 61L496 61L490 141Q250 118 36 155L24 100L27 59H14Z')+
+      group('var(--plan-roof)','M28 18Q253 -9 510 18L506 54Q255 25 31 52Z M35 60L105 54L108 88L40 101Z M452 56L497 61L493 97L449 94Z')+
+      group('none','M78 13l4 33M129 10l4 33M193 5l2 34M251 4v34M302 4v34M350 7l-1 32M387 10l-2 33M412 10l-3 35M438 13l-2 34M468 15l-3 34 M109 53L111 69L145 66V51 M390 51L389 68L430 70L431 53')+
+      stair(134,53,14,12)+stair(251,46,17,12)+stair(376,52,14,12)+
+      label(121,62,'EV','shaft')+label(406,61,'EV','shaft')+
+      (second?
+        group(voidFill,'M34 18L98 11L101 44L36 51Z M204 6H257V37H204Z M301 6L350 8L349 39L301 37Z M350 57L405 91H349Z M412 98L467 100V119H412Z')+
+        group('none','M109 88Q256 58 406 93L409 135 M181 80v27Q184 122 207 108L232 106L236 92H304L308 106H334Q359 121 360 97L354 83')+
+        stair(420,121,20,12)+stair(16,76,10,22):
+        group(voidFill,'M44 60L81 57L84 96L45 102Z M131 67L185 52L188 88L131 94Z M200 49L323 49L320 83L201 84Z M355 52L405 77L405 91L358 84Z')+
+        group('var(--plan-roof)','M39 115Q252 74 492 98L490 141Q252 116 47 154Z')+
+        group('none','M84 108L91 147M150 99L154 138M190 96L193 134M260 91L262 130M309 91V130M360 91V130M421 94L419 135M457 95L456 138'));
+  }
+  // 房号热区为小屏阅读做了适当扩展，不用于推算房间尺寸。
+  const buttons=Object.entries(plan.rooms).map(([code,[x,y,w,h,angle=0]])=>{
+    const number=code.match(/\d{3}(?:-\d)?/)[0];
+    const text=first && plan.rooms['C-'+number] && plan.rooms['D-'+number] ? code[0]+number : number;
+    const active=code===room.code?' disabled aria-current="location"':'';
+    return '<button type="button" class="'+(text.length>3?'long-code':'')+'" data-floor-room="'+busEsc(code)+'" aria-label="'+busEsc(code)+'"'+active+
+      ' style="left:'+(x+8)*100/width+'%;top:'+(y+8)*100/height+'%;width:'+w*100/width+'%;height:'+h*100/height+'%;transform:rotate('+angle+'deg)">'+text+'</button>';
+  }).join('');
+  const note=!first && room.floor==='2' ? '<small>203-1 · '+copy[2]+'</small>' : '';
+  return '<div class="floor-map west-plan"><div class="plan-scroll"><div class="west-floor" style="aspect-ratio:'+width+'/'+height+'">'+
+    '<svg aria-hidden="true" viewBox="-8 -8 '+width+' '+height+'">'+hatch+'<g stroke="var(--plan-wall)" stroke-width="1.65" stroke-linejoin="round" fill="none">'+drawing+'</g></svg>'+buttons+'</div></div>'+
+    floorTools(plan.url,full,note)+'</div>';
+}
+
+function sheetCopy(){
+  return ({
+    zh:['楼层图','分区示意','白色为通道或开放空间，斜线为挑空'],
+    ja:['フロア図','エリア概略図','白は通路・広場、斜線は吹抜'],
+    en:['Floor plans','Area overview','White: circulation or open space · Hatching: void'],
+    ko:['층별 안내','구역 개요','흰색은 통로·공용 공간, 사선은 개방부'],
+    hi:['तल के नक्शे','क्षेत्र का नक्शा','सफ़ेद: रास्ते या खुली जगह · तिरछी रेखाएँ: खाली भाग'],
+    es:['Planos','Zonas','Blanco: paso o espacio abierto · Rayado: vacío'],
+    fr:['Plans','Vue des zones','Blanc : passage ou espace ouvert · Hachures : vide']
+  })[lang];
+}
+
+// 图纸各自保留原始坐标。房间轮廓同时用作触控区域，灰色参考房不绑定导航。
+function floorSheet(room,sheet,full=false){
+  const exits=centerExitPlans[room.building]?.floors[room.floor]||[];
+  const [,,width,height]=sheet.box;
+  const id=full?'sheet-full':'sheet-card';
+  const path=d=>'<path d="'+busEsc(d)+'"/>';
+  const label=(x,y,value,extra='')=>'<text x="'+x+'" y="'+y+'" '+extra+'>'+busEsc(value)+'</text>';
+  const stairs=(sheet.stairs||[]).map(([x,y,w,h])=>{
+    const steps=[1,2,3,4].map(i=>'M'+x+' '+(y+h*i/5)+'h'+w).join('');
+    return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>'+path(steps);
+  }).join('');
+  const labels=(sheet.labels||[]).map(([x,y,value])=>label(x,y,value)).join('');
+  const arrows=exits.map(e=>label(e.x,e.y,e.arrow,'class="bridge-mark"')).join('');
+  const doors=(sheet.doors||[]).map(([x,y,angle])=>
+    '<path class="door" transform="translate('+x+' '+y+') rotate('+angle+')" d="M-2 -3L3 0L-2 3Z"/>').join('');
+  const rooms=Object.entries(sheet.rooms).map(([code,[d,x,y,text,fontSize]])=>{
+    const active=room.code===code?' disabled aria-current="location" aria-disabled="true"':' tabindex="0"';
+    const angle=sheet.angles?.[code];
+    const font=fontSize || (text.length===1?23:angle?10:12);
+    const size=(angle?'transform="rotate('+angle+' '+x+' '+y+')" ':'')+'style="font-size:'+font+'px"';
+    const group=sheet.openRooms?.includes(code)?' class="open-room"':'';
+    return '<g role="button"'+group+' data-floor-room="'+busEsc(code)+'" aria-label="'+busEsc(code)+'"'+active+'>'+
+      path(d)+label(x,y,text,size)+'</g>';
+  }).join('');
+  const scale=full?sheet.scale:Math.min(sheet.scale,1.12);
+  const style='--fit-width:calc((58dvh - 32px) * '+width/height+');--detail-width:'+Math.round(width*scale)+'px;max-width:'+Math.round(width*sheet.scale*(height>200?1:1.35))+'px';
+  const hint=rooms?floorCopy()[4]:sheetCopy()[1];
+  let note=sheet.area?'<small>'+busEsc(sheet.area)+'</small>':'';
+  if(sheet.numberUrl){
+    const roomSource=room.source?.startsWith('https://ag.kyushu-u.ac.jp/')?room.source:sheet.numberUrl;
+    const numbers=({zh:'房号图',ja:'部屋番号',en:'Room IDs',ko:'호실 번호',hi:'कमरा नंबर',es:'Números',fr:'Numéros'})[lang];
+    note+='<a target="_blank" rel="noopener noreferrer" href="'+busEsc(roomSource)+'">'+numbers+' ↗</a>';
+  }
+  note+=full && sheet.voids && !sheet.library?'<small>'+sheetCopy()[2]+'</small>':'';
+  return '<div class="floor-map sheet-plan"><div class="plan-scroll"><div class="floor-drawing" style="'+style+'">'+
+    '<svg role="group" aria-label="'+sheetCopy()[0]+'" viewBox="'+sheet.box.join(' ')+'">'+
+    '<defs><pattern id="'+id+'" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 6L6 0M5 7L7 5"/></pattern></defs>'+
+    '<g fill="var(--paper)">'+path(sheet.outline)+'</g>'+
+    '<g fill="var(--plan-roof)">'+(sheet.blocks||[]).map(path).join('')+'</g>'+
+    '<g fill="url(#'+id+')">'+(sheet.voids||[]).map(path).join('')+'</g>'+
+    '<g fill="var(--paper)">'+stairs+'</g>'+labels+rooms+doors+arrows+'</svg></div></div>'+
+    floorTools(sheet.url,full,note,hint)+(exits.length?floorExitList(exits):'')+'</div>';
+}
+
+function bindFloorRooms(container,select){
+  for(const button of container.querySelectorAll('[data-floor-room]:not([disabled])')){
+    button.onclick=e=>select(button.dataset.floorRoom,e.detail===0);
+    if(button instanceof SVGElement)button.onkeydown=e=>{
+      if(e.key!=='Enter' && e.key!==' ')return;
+      e.preventDefault();
+      e.stopPropagation();
+      select(button.dataset.floorRoom,true);
+    };
+  }
+}
+
+function focusFloorRoom(scroll){
+  const target=scroll.querySelector('[aria-current]');
+  if(!target)return false;
+  const box=target.getBoundingClientRect(),view=scroll.getBoundingClientRect();
+  scroll.scrollLeft+=box.left-view.left+(box.width-scroll.clientWidth)/2;
+  scroll.scrollTop+=box.top-view.top+(box.height-scroll.clientHeight)/2;
+  return true;
+}
+
+function floorTools(url,full,note,hint=floorCopy()[4]){
+  const copy=floorCopy();
+  const action=full?'<span>'+hint+'</span>':'<button type="button" class="plan-expand"><span aria-hidden="true"></span>'+copy[0]+'</button>';
+  return '<div class="plan-tools">'+action+note+'<a target="_blank" rel="noopener noreferrer" title="'+busEsc(T('officialPlan'))+'" href="'+busEsc(url)+'">'+copy[1]+' ↗</a></div>';
+}
+
+function floorCopy(){
+  return ({
+    zh:['放大','校方原图','室外楼梯','关闭','点击房号切换房间','中部'],
+    ja:['拡大','大学の図面','外部階段','閉じる','部屋番号を選択','中央'],
+    en:['Expand','Official plan','Outside stairs','Close','Select a room number','Middle'],
+    ko:['확대','공식 도면','외부 계단','닫기','호실 번호 선택','중앙'],
+    hi:['बड़ा करें','आधिकारिक नक्शा','बाहरी सीढ़ियाँ','बंद करें','कमरा चुनें','मध्य'],
+    es:['Ampliar','Plano oficial','Escalera exterior','Cerrar','Elige una sala','Centro'],
+    fr:['Agrandir','Plan officiel','Escalier extérieur','Fermer','Choisir une salle','Milieu']
+  })[lang];
+}
+// 放大图只用于查房间。选择后回到同一地图锚点，沿用教室原有的路线绑定。
+function showFloorDialog(room,building,select){
+  const plans=classroomPlans[room.building];
+  const west=plans?.floors?.[room.floor],sheet=plans?.sheets?.[room.floor];
+  const guide=plans?.guides?.[room.floor || room.series];
+  if(!west && !sheet && !guide)return;
+  const dialog=document.createElement('dialog');
+  dialog.className=guide?'floor-dialog guide-dialog':'floor-dialog';
+  const name=roomBuilding(room,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
+  const caption=room.floor?room.floor+'F':room.series+'xx';
+  const title='<span class="room-level">'+caption+'</span>'+name+'<strong>'+busEsc(room.code)+'</strong>';
+  const first=!!west && room.building===10012235450;
+  // 区段中心使用整张图的归一坐标。East 的翼楼同时沿两个方向延伸。
+  let zones=[];
+  if(first)zones=[['D',.134,.5],['C',.374,.5],['B',.614,.5],['A',.866,.5]];
+  if(centerExitPlans[room.building])zones=[[T('eastSide'),.15,.5],[floorCopy()[5],.5,.5],[T('westSide'),.85,.5]];
+  if(sheet?.zones){
+    const [left,top,w,h]=sheet.box;
+    zones=sheet.zones.map(([label,x,y,width,height])=>[label,(x+width/2-left)/w,(y+height/2-top)/h]);
+  }
+  dialog.setAttribute('aria-labelledby','floor-caption');
+  dialog.innerHTML='<header><span id="floor-caption">'+title+'</span><button type="button" aria-label="'+floorCopy()[3]+'">×</button></header>'+
+    (zones.length?'<nav>'+zones.map(([name])=>'<button type="button">'+busEsc(name)+'</button>').join('')+'</nav>':'')+
+    (guide?floorGuide(room,guide,true):sheet?floorSheet(room,sheet,true):westFloorPlan(room,west,true));
+  const scroll=dialog.querySelector('.plan-scroll'),drawing=scroll?.firstElementChild;
+  const tabs=[...dialog.querySelectorAll('nav button')];
+  if(first)drawing.classList.add('all-wings');
+  dialog.querySelector('header button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom)dialog.close();
+  };
+  bindFloorRooms(dialog,(code,keyboard)=>{dialog.close();select(code,keyboard);});
+  document.body.append(dialog);
+  dialog.showModal();
+  if(guide)return;
+  const move=([,x,y])=>{
+    scroll.scrollLeft=x*drawing.offsetWidth+14-scroll.clientWidth/2;
+    scroll.scrollTop=y*drawing.offsetHeight+14-scroll.clientHeight/2;
+  };
+  if(sheet){
+    const fit=document.createElement('button');
+    fit.type='button';
+    fit.className='fit-floor';
+    const fitLabel=({zh:'看整层',ja:'全体図',en:'Full floor',ko:'전체 층',hi:'पूरा तल',es:'Toda la planta',fr:'Étage entier'})[lang];
+    fit.textContent=fitLabel;
+    fit.setAttribute('aria-pressed','false');
+    dialog.querySelector('header button').before(fit);
+    const resize=new ResizeObserver(()=>{
+      fit.hidden=!scroll.classList.contains('fit') && scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
+    });
+    resize.observe(scroll);
+    dialog.addEventListener('close',()=>resize.disconnect(),{once:true});
+    fit.onclick=()=>{
+      const on=scroll.classList.toggle('fit');
+      fit.setAttribute('aria-pressed',String(on));
+      fit.textContent=on?floorCopy()[0]:fitLabel;
+      if(!on && !focusFloorRoom(scroll) && zones.length)move(zones[0]);
+    };
+    if(!room.code && (scroll.scrollWidth>scroll.clientWidth || scroll.scrollHeight>scroll.clientHeight))fit.click();
+  }
+  if(zones.length){
+    const nav=dialog.querySelector('nav');
+    const indicate=()=>{
+      const x=scroll.scrollLeft+scroll.clientWidth/2-14;
+      const y=scroll.scrollTop+scroll.clientHeight/2-14;
+      const distances=zones.map(([,cx,cy])=>Math.hypot(
+        scroll.scrollWidth>scroll.clientWidth?cx*drawing.offsetWidth-x:0,
+        scroll.scrollHeight>scroll.clientHeight?cy*drawing.offsetHeight-y:0));
+      const nearest=distances.indexOf(Math.min(...distances));
+      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===nearest)));
+    };
+    tabs.forEach((tab,i)=>{tab.onclick=()=>move(zones[i]);});
+    const resize=new ResizeObserver(()=>{
+      nav.hidden=scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
+      indicate();
+    });
+    resize.observe(scroll);
+    dialog.addEventListener('close',()=>resize.disconnect(),{once:true});
+    scroll.onscroll=indicate;
+  }
+  if(first && scroll.clientWidth>=255)move(zones[room.code.startsWith('C')?1:0]);
+  else if(!scroll.classList.contains('fit') && !focusFloorRoom(scroll) && zones.length)move(zones[0]);
+}
+
+// 校方只公布房号或方位的楼层，与逐间绘制的平面图区分。问号条目不参与路线换层。
+function guideCopy(){
+  return ({
+    zh:['楼层指南','已收录房号','仅知房号，楼层待核实','按房号排序，不代表相邻关系','实验空间','光庭旁 · 研究生室等','研究室','楼栋分区概览','西翼 · 从巴士路面向大楼时在右手边','靠山侧走廊向西走，西端数第三间','西端','房号来源'],
+    ja:['フロア案内','掲載室番号','階数未確認','番号順・実際の並びとは異なります','実験スペース','光庭側・大学院生室等','研究室','建物のゾーニング','西ウイング・バス通りから見て右側','山側の廊下を西へ進み、西端から3室目','西端','部屋番号の出典'],
+    en:['Floor guide','Listed rooms','Floor unconfirmed','Sorted by number, not by position','Labs','Graduate rooms by the atrium','Research rooms','Building zones','West wing · right when facing the building from the bus road','Walk west along the hill-side corridor. Third room from the west end','West end','Room source'],
+    ko:['층별 안내','등록된 호실','층 미확인','호실 번호순 · 실제 배치와 다름','실험실','중정 옆 대학원생실 등','연구실','건물 구역','서관 · 버스 도로에서 건물을 바라볼 때 오른쪽','산쪽 복도를 따라 서쪽으로 이동, 서쪽 끝에서 세 번째 방','서쪽 끝','호실 출처'],
+    hi:['मंज़िल गाइड','कमरे','मंज़िल अपुष्ट','नंबर क्रम, वास्तविक स्थान नहीं','प्रयोगशाला','आँगन के पास छात्र कक्ष','शोध कक्ष','भवन के भाग','पश्चिमी भाग · बस मार्ग से देखने पर दाईं ओर','पहाड़ी वाले गलियारे में पश्चिम जाएँ। पश्चिमी छोर से तीसरा कमरा','पश्चिमी छोर','स्रोत'],
+    es:['Guía de planta','Salas','Planta sin confirmar','Orden numérico, no espacial','Laboratorios','Posgrado junto al patio','Investigación','Zonas del edificio','Ala oeste · a la derecha mirando desde la calle del autobús','Sigue el pasillo del lado del monte hacia el oeste. Tercera sala desde el extremo oeste','Oeste','Fuente'],
+    fr:['Guide par étage','Salles','Étage à confirmer','Par numéro, sans indication de proximité','Laboratoires','Étudiants près du patio','Recherche','Zones du bâtiment','Aile ouest · à droite depuis la rue du bus','Suivre le couloir côté colline vers l’ouest. Troisième salle depuis le bout ouest','Ouest','Source']
+  })[lang];
+}
+
+function guideSource(url,label){
+  return '<a href="'+busEsc(url)+'" target="_blank" rel="noopener noreferrer">'+busEsc(label)+' ↗</a>';
+}
+
+function floorGuide(room,kind,full=false){
+  const t=guideCopy(),level=room.floor || room.series;
+  const list=classrooms.filter(r=>r.building===room.building && (r.floor || r.series)===level &&
+    !r.source?.endsWith('/west34.html')).sort(compareRoomCodes);
+  const button=r=>'<button type="button" data-floor-room="'+busEsc(r.code)+'"'+
+    (room.code===r.code?' aria-current="location" disabled':'')+'>'+busEsc(r.code)+'</button>';
+  const group=(label,items)=>items.length?'<div class="guide-group"><span>'+busEsc(label)+'</span><div>'+items.map(button).join('')+'</div></div>':'';
+  const marker=list.find(r=>r.side==='westEnd');
+  const wing=list.filter(r=>r.side==='west');
+  let graphic='';
+  if(kind==='zone' && full){
+    graphic='<div class="guide-bands"><div>N ↑　'+t[4]+'</div><div>'+t[5]+'</div><div>S ↓　'+t[6]+'</div></div>'+
+      guideSource('https://campus.kyushu-u.ac.jp/showcase/photo/west/west34.html',t[7]);
+  }
+  if(kind==='corridor' && marker && (full || room.code===marker.code)){
+    graphic='<div class="guide-walk"><div><strong>'+t[10]+'</strong><i>1</i><i>2</i>'+button(marker)+'</div>'+
+      '<span>←　'+t[9]+'</span></div>';
+  }
+  const known=list.filter(r=>r.floor && !r.side);
+  if(marker && !graphic)known.push(marker);
+  const action=full?'<small>'+busEsc(t[3])+'</small>':'<button type="button" class="plan-expand">'+t[0]+'</button>';
+  return '<div class="room-guide">'+graphic+group(t[8],wing)+group(t[1],known.sort(compareRoomCodes))+
+    group(t[2],list.filter(r=>!r.floor))+'<div class="plan-tools">'+action+
+    (room.source?guideSource(room.source,t[11]):'')+'</div></div>';
+}
+
 function roomPlan(room) {
   const center = classroomPlans[room.building];
-  let url = '', sketch = '';
-  if (center && center.points[room.code]) {
-    url = 'https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=' + center.page;
-    const dots = Object.entries(center.points).filter(([code]) => code[1] === room.floor)
-      .map(([code, [x, y]]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#8c9294"><title>${code}</title></circle>`).join('');
-    const [x, y] = center.points[room.code];
-    const exits=centerExitPlans[room.building]?.floors[room.floor]||[];
-    const marks=exits.map(e=>`<text x="${e.x}" y="${e.y}" text-anchor="middle" fill="#276957" font-size="14" font-weight="bold">${e.arrow}<title>${e.to}</title></text>`).join('');
-    sketch = `<div class="room-plan"><small>${T('roomSketch')}</small>
-      <svg role="img" aria-label="${T('roomSketch')} · ${busEsc(room.code)}" viewBox="0 0 300 74">
-        ${marks}${dots}<circle cx="${x}" cy="${y}" r="5" fill="#8b1f41"/>
-        <text x="${Math.max(19, Math.min(281, x))}" y="${y < 24 ? y+18 : y-9}" text-anchor="middle" style="font:bold 12px system-ui;fill:#731731;stroke:#fff;stroke-width:3;paint-order:stroke">${busEsc(room.code)}</text>
-      </svg><small class="room-axis"><span>${T('eastSide')}</span><span>${T('westSide')}</span></small>${exits.length?floorExitList(exits):''}</div>`;
-  } else if (room.building === 617112195 && /^第[1-5]講義室$/.test(room.code)) {
+  let url = '';
+  if(room.source?.endsWith('/west34.html'))return '';
+  const guide=center?.guides?.[room.floor || room.series];
+  if(guide)return floorGuide(room,guide);
+  const west=center?.floors?.[room.floor];
+  if(west?.rooms[room.code]?.length>=4)return westFloorPlan(room,west);
+  const sheet=center?.sheets?.[room.floor];
+  if(sheet?.rooms[room.code])return floorSheet(room,sheet);
+  if(sheet){
+    const unknown=({zh:'房间位置待核实',ja:'部屋の位置は未確認',en:'Room location unverified',ko:'호실 위치 미확인',
+      hi:'कमरे का स्थान अपुष्ट है',es:'Ubicación sin confirmar',fr:'Emplacement à confirmer'})[lang];
+    return '<div class="plan-tools"><button type="button" class="plan-expand"><span aria-hidden="true"></span>'+
+      sheetCopy()[0]+'</button><small>'+unknown+'</small></div>';
+  }
+  if (room.building === 617112195 && /^第[1-5]講義室$/.test(room.code)) {
     url = 'https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=203';
   } else if (room.floor === '1' && [770575334, 770575335].includes(room.building)
       && /^(A-(10[1-5]|11[78])|B-(10[1-5]|112)|C-108)$/.test(room.code)) {
     url = 'https://www.education.kyushu-u.ac.jp/wp/wp-content/uploads/2020/10/98d663e280f2843bbe53902f9e8af7f1.pdf';
   }
-  return sketch + (url ? `<a class="room-plan-link" href="${url}" target="_blank" rel="noopener noreferrer">${T('officialPlan')} ↗</a>` : '');
+  return (url ? `<a class="room-plan-link" href="${url}" target="_blank" rel="noopener noreferrer">${T('officialPlan')} ↗</a>` : '');
 }
 
 // 弹窗只改变屏幕偏移，保留原始导航坐标。小屏要同时留出看楼和操作卡片的空间。
@@ -5216,24 +5970,78 @@ const RoomPopup=L.Popup.extend({
   }
 });
 
+function westChoiceText(){
+  return ({
+    zh:['目录合列两栋楼，请核对课表后选择导航楼栋。','自行选择','当前楼栋'],
+    ja:['資料は2棟を一括掲載しています。時間割を確認して建物を選んでください。','選択した建物','検索した建物'],
+    en:['Both buildings share a directory. Check your timetable and choose a building.','Your selection','Search building'],
+    ko:['두 건물의 목록이 통합되어 있습니다. 시간표를 확인하고 건물을 선택하세요.','직접 선택','검색한 건물'],
+    hi:['दोनों भवनों की साझा सूची है। समय सारिणी देखकर भवन चुनें।','आपका चयन','खोजा गया भवन'],
+    es:['La lista reúne ambos edificios. Consulta tu horario y elige uno.','Tu elección','Edificio buscado'],
+    fr:['Les deux bâtiments sont regroupés. Vérifiez votre emploi du temps et choisissez un bâtiment.','Votre choix','Bâtiment recherché']
+  })[lang];
+}
 function openRoom(room,source={}) {
   cameraControls.finish();
-  const building = buildings.find(f => f.properties.id === room.building);
-  const point = building ? centroidOf(building) : room.latlon;
+  const shared=room.source?.endsWith('/west34.html');
+  const index=room.westRoom??classrooms.indexOf(room);
+  const choices=[167423390,10019151272];
+  const choose=shared && room.westRoom==null;
+  const lookup=id=>buildings.find(f=>f.properties.id===id);
+  const building=choose?null:lookup(room.building);
+  let point=building?centroidOf(building):room.latlon;
+  if(choose){
+    const pair=choices.map(lookup).filter(Boolean).map(centroidOf);
+    if(!pair.length)return;
+    point=pair[0].map((v,i)=>(v+pair.at(-1)[i])/2);
+  }
   if (!point) return;
   const ll=source.anchor || [point[1],point[0]];
   if(!source.anchor)map.setView(ll,18,{animate:false});
-  const roomId=building && !room.source?.endsWith('/west34.html') ? String(room.building) : null;
-  const popup=new RoomPopup({roomId,room,roomBuilding:building,minWidth:220,className:'classroom-popup',...roomPopupArea()}).setLatLng(ll);
+  const roomId=building ? String(room.building) : null;
+  const popup=new RoomPopup({roomId,room,roomBuilding:building,minWidth:220,className:'classroom-popup',...roomPopupArea(true)}).setLatLng(ll);
   let expanded=true;
   popup.setContent(()=>{
     const content=document.createElement('div');
     const plan=roomPlan(room);
-    const actions=`<div class="popup-sub">${T('buildingEnd')}</div>
-      ${routeButtons(point[0], point[1], classrooms.indexOf(room))}`;
-    content.innerHTML=`<details ${expanded?'open':''}><summary><b class="popup-name">${T('classroom')} · ${busEsc(room.code)}${roomExtraName(room)}</b> · <span style="white-space:nowrap">${roomFloor(room)}</span>
-    <br>${roomBuilding(room, building)}</summary>
-    ${popup.options.maxHeight<360 ? actions+plan : plan+actions}</details>`;
+    const ref=shared?{westRoom:index,building:room.building}:index;
+    const actions=(shared?'<div class="popup-sub">'+westChoiceText()[0]+'</div><div class="west-choice"></div>':'')+
+      (choose?'':'<div class="popup-sub">'+T('buildingEnd')+'</div>'+routeButtons(point[0],point[1],ref));
+    const extra=roomExtraName(room).replace(/^ · /,'');
+    const name=roomBuilding(room,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
+    const floor=room.floor && /^\d+$/.test(room.floor)?room.floor+'F':roomFloor(room);
+    content.style.width=popup.options.maxWidth+'px';
+    content.innerHTML='<details '+(expanded?'open':'')+'><summary>'+
+      '<span class="room-heading"><span class="room-level">'+floor+'</span>'+name+'</span>'+
+      '<b class="popup-name">'+busEsc(room.code)+(extra?'<small>'+extra+'</small>':'')+'</b></summary>'+
+      (popup.options.maxHeight<285 ? actions+plan : plan+actions)+'</details>';
+    if(shared){
+      choices.forEach((id,i)=>{
+        const button=document.createElement('button');
+        button.type='button';button.textContent='West '+(i+3);
+        button.disabled=!lookup(id);
+        button.setAttribute('aria-pressed',String(!choose && id===room.building));
+        if(choose && id===source.scopeBuilding)button.textContent+=' · '+westChoiceText()[2];
+        button.onclick=()=>openRoom(resolveRoutePlace({westRoom:index,building:id}),{...source,anchor:null});
+        content.querySelector('.west-choice').append(button);
+      });
+    }
+    const selectRoom=(code,keyboard)=>{
+      const next=classrooms.find(r=>r.building===room.building && (r.floor || r.series)===(room.floor || room.series) && r.code===code);
+      if(!next)return;
+      openRoom(next,{...source,anchor:ll});
+      if(keyboard)map._popup?.getElement()?.querySelector('summary')?.focus({preventScroll:true});
+    };
+    bindFloorRooms(content,selectRoom);
+    const scroll=content.querySelector('.floor-map .plan-scroll');
+    if(scroll && expanded)requestAnimationFrame(()=>{
+      if(scroll.isConnected)focusFloorRoom(scroll);
+    });
+    const enlarge=content.querySelector('.plan-expand');
+    if(enlarge)enlarge.onclick=()=>{
+      const target=content.querySelector('[aria-current="location"]')?room:{...room,code:''};
+      showFloorDialog(target,building,selectRoom);
+    };
     const panel=content.querySelector('details');
     panel.ontoggle=()=>{
       if(!panel.isConnected || panel.open===expanded)return;
@@ -5241,6 +6049,7 @@ function openRoom(room,source={}) {
       const focused=panel.contains(document.activeElement);
       popup.update();
       if(!expanded)popup.revealBuilding();
+      else if(scroll)focusFloorRoom(scroll);
       if(focused)popup.getElement().querySelector('summary').focus({preventScroll:true});
     };
     if(source.back){
@@ -5452,7 +6261,7 @@ function applyLang() {
   $('atlas-fit').setAttribute('aria-label',$('atlas-fit').title);
   $('atlas-mode').title=controls[0]; $('atlas-mode').setAttribute('aria-label',controls[0]);
   cameraControls.setLanguage(lang);
-  $('q').placeholder = T('search');
+  setSearchHint();
   const sel = document.getElementById('langswitch');
   if (sel) { sel.value = lang; sel.setAttribute('aria-label', T('language')); }
   $('btn-locate').setAttribute('aria-label', T('locate'));
@@ -5470,14 +6279,6 @@ function applyLang() {
 // buildLangSwitch 在 DOMContentLoaded 中调用
 
 </script>
-
-
-
-
-
-
-
-
 
 </body>
 </html>

@@ -72,7 +72,7 @@ test('房号、楼层、楼栋换序及号室简写仍限定同一栋，楼层�
   }
   for(const q of ['305室','305号','３０５号教室']){
     const hits=ctx.searchAll(q);
-    assert.equal(hits.length,2,q);
+    assert.deepEqual(Array.from(hits,r=>r.obj.building).sort(),[10012235222,10019151271,10019151272],q);
     assert.ok(hits.every(r=>r.obj.code==='305' && r.exact),q);
   }
   assert.equal(ctx.searchAll('C210 E1')[0].obj.code,'C-210');
@@ -130,6 +130,21 @@ test('目录教室名和所在楼栋组合精确命中，保留同名楼栋和�
   assert.ok(ctx.searchAll('大講義室Ⅰ').some(r=>r.kind==='building' && r.exact));
 });
 
+test('课表里的讲义室和会议室可用中日文字形查询，结果保留房号之外的正式名称',()=>{
+  const codes=q=>Array.from(ctx.searchAll(q),r=>r.obj.code);
+  for(const q of ['W1 中讲义室','W1 5F 中講義室','西1号馆中讲义室'])assert.deepEqual(codes(q),['C-512','C-513'],q);
+  for(const q of ['W1 大会议室','W1 大會議室','W1 大会議室'])assert.deepEqual(codes(q),['C-408'],q);
+  assert.deepEqual(codes('W1 小会议室'),['C-409']);
+  assert.deepEqual(codes('W1 4F 中讲义室'),[]);
+  assert.deepEqual(codes('W2 大会议室'),[]);
+  assert.deepEqual(codes('W4 机械1'),['311講義室']);
+  const extra=vm.runInContext(section('function roomExtraName(room)', 'function roomBuilding(room,')+';roomExtraName',ctx);
+  for(const [code,caption] of [['C-512',' · 中講義室'],['C-408',' · 大会議室'],['311講義室','（機械1）'],['D-413',' · IMIオーディトリアム'],['A-101',''],['2304','']]){
+    assert.equal(extra(ctx.classrooms.find(room=>room.code===code)),caption,code);
+  }
+  assert.equal(extra({code:'C-501',name_ja:'C-501／A&B'}),' · A&amp;B');
+});
+
 test('教室卡片轻微越界时贴边，尖角可指向原位置，完全移出仍可找回',()=>{
   const shift=vm.runInNewContext(section('function roomCardShift(', 'const RoomPopup=')+';roomCardShift');
   assert.equal(shift(333,261,420),-53);
@@ -161,7 +176,7 @@ test('有楼栋限定时可省略房号字母，按已知楼层列全候选但�
   assert.deepEqual(codes('101 East 1 1F'),['A-101','B-101']);
   assert.deepEqual(codes('E2 103'),['D-103','E-103']);
   assert.deepEqual(codes('W1 2F 210'),['W1-B-210']);
-  assert.deepEqual(codes('W1 6F 516'),['C-516']);
+  assert.deepEqual(codes('W1 6F 615'),['C-615']);
   assert.deepEqual(codes('E1 2F 101'),[]);
   assert.deepEqual(codes('E1 1F 212'),[]);
   assert.deepEqual(codes('E1 2F 212'),['A-212','C-212']);
@@ -172,10 +187,10 @@ test('有楼栋限定时可省略房号字母，按已知楼层列全候选但�
     if(!match)continue;
     const block=ctx.shortCodes(ctx.annotations[room.building].name_ja).find(c=>/^[ewc][1-9]$/.test(c));
     for(const n of [1,2,3]){
-      const query=block+' '+room.floor+'F '+match[1].slice(0,n);
+      const query=block+' '+(room.floor?room.floor+'F ':'')+match[1].slice(0,n);
       const hits=ctx.searchAll(query);
       assert.ok(hits.some(r=>r.obj===room),query);
-      assert.ok(hits.every(r=>r.kind==='room' && r.obj.building===room.building && r.obj.floor===room.floor &&
+      assert.ok(hits.every(r=>r.kind==='room' && r.obj.building===room.building && (!room.floor || r.obj.floor===room.floor) &&
         !r.exact && !r.fuzzy),query);
     }
   }
@@ -194,8 +209,8 @@ test('楼层冲突需另行选择，仅提供同楼已录入的完整房号，�
   const options=q=>Array.from(ctx.alternateRoomFloors(ctx.roomScope(ctx.placeQuery(q))));
   for(const [q,expected] of [
     ['W2 5F 305',['W2 3F 305']],['E1 2F 101',['E1 1F A-101','E1 1F B-101']],
-    ['W1 5F C516',['W1 6F C-516']],['W2 2F 209',['W2 209']],
-    ['请问C2 2F 2304在哪里',['C2 3F 2304']],['W2 5F 2304',[]],['W2 4F 30',[]],['W2 4F',[]]
+    ['W1 5F C615',['W1 6F C-615']],['W1 5F C516',['W1 C-516']],['W2 3F 209',['W2 2F 209']],
+    ['请问C2 2F 2304在哪里',['C2 3F 2304']],['W2 5F 2304',[]],['W2 4F 30',[]],['W2 1F',[]]
   ]){
     assert.equal(ctx.searchAll(q).length,0,q);
     const items=options(q);
@@ -257,7 +272,7 @@ test('楼栋和楼层限制教室范围，房号相同也不跨楼推荐',()=>{
     assert.ok(hits[0].exact,q);
   }
   assert.equal(ctx.searchAll('2304').length,1);
-  assert.equal(ctx.searchAll('305').length,2);
+  assert.equal(ctx.searchAll('305').length,3);
   assert.equal(ctx.searchAll('W2-2304').length,0);
   assert.equal(ctx.searchAll('W2 5F 305').length,0);
   assert.equal(ctx.searchAll('W4 311')[0].obj.code,'311講義室');
@@ -292,7 +307,7 @@ test('按楼层列出全部教室，不推断缺失楼层或截断长列表',()=
     assert.equal(hits.length,rooms.length);
     assert.ok(hits.every(r=>rooms.includes(r.obj) && !r.exact && !r.fuzzy));
   }
-  assert.equal(ctx.searchAll('W2 2F 209').length,0);
+  for(const code of ['209','210'])assert.equal(ctx.searchAll('W2 2F '+code)[0].obj.code,code);
 });
 
 test('教室逐条按房号检索；同号必须保留所在楼',()=>{
@@ -535,7 +550,7 @@ test('搜索目录重试仅请求失败项，进行中的请求可独立完成',
     }});
   vm.runInContext('let classrooms=[],offices=[],elsewhere=[],facultyOffices=[],facultyUnlocated=[],facultyIndexDirty=false,placeIndexDirty=false;'+
     section('const searchDirectories=', 'let directoryRefreshFrame=')+
-    section('function loadSearchDirectories()', 'function showDirectoryStatus()'),app);
+    section('function loadSearchDirectories(', 'function showDirectoryStatus()'),app);
   const first=app.loadSearchDirectories();
   responses.get('classrooms').reject(Error('offline'));
   responses.get('offices').resolve({offices:[{id:'ok'}],elsewhere:[]});
@@ -550,4 +565,290 @@ test('搜索目录重试仅请求失败项，进行中的请求可独立完成',
   assert.equal(vm.runInContext("searchDirectories[3].state",app),'loading');
   responses.get('faculty-unlocated').resolve([]);await first;
   assert.equal(vm.runInContext("searchDirectories.every(d=>d.state==='ready')",app),true);
+});
+
+test('缺少楼名文件仍能按分区查教室，合列楼栋仅保留搜索提示',()=>{
+  const full=ctx.annotations;
+  try{
+    ctx.annotations=vm.runInNewContext(section('const teachingBlocks=',"document.addEventListener('DOMContentLoaded'")+';basicNames');
+    ctx.buildPlaceSearch();
+    for(const [q,code] of [['W2 305','305'],['E1 A区101','A-101'],['C2 2304','2304'],['W1 中讲义室','C-512']]){
+      assert.ok(ctx.searchAll(q).some(r=>r.obj.code===code),q);
+    }
+    for(const [query,id] of [['W3 200',167423390],['W4 200',10019151272],['200',undefined]]){
+      const r=ctx.searchAll(query).find(r=>r.obj.source?.endsWith('/west34.html'));
+      assert.equal(r.scopeBuilding,id);
+      assert.equal(r.obj.building,10019151272);
+    }
+  }finally{ctx.annotations=full;ctx.buildPlaceSearch();}
+});
+
+test('默认超时覆盖响应体，已有取消信号由调用方负责，离线内嵌无需请求',async()=>{
+  const calls=[],timers=[];
+  const app=vm.createContext({AbortController,document:{getElementById:key=>key==='data-inline'?{textContent:'[1]'}:null},
+    setTimeout(fn,ms){timers.push(ms);return setImmediate(fn);},clearTimeout:clearImmediate,
+    fetch:async(url,{signal})=>{calls.push(url);return {ok:true,json:()=>new Promise((resolve,reject)=>{
+      signal.addEventListener('abort',()=>reject(Error('aborted')));
+    })}}});
+  vm.runInContext("const DATA_V='',DATA_EXT={};"+section('async function loadData(', '/* ===== 设施类别体系'),app);
+  assert.equal((await app.loadData('inline'))[0],1);
+  await assert.rejects(app.loadData('osm-buildings'),/aborted/);
+  await assert.rejects(app.loadData('facilities'),/aborted/);
+  const controller=new AbortController();
+  const pending=app.loadData('classrooms',{signal:controller.signal});
+  setImmediate(()=>controller.abort());
+  await assert.rejects(pending,/aborted/);
+  assert.deepEqual(timers,[15000,6000]);
+  assert.equal(calls.length,3);
+});
+
+test('西区房号按平面图消歧，旧楼层和合列楼栋不能直接命中',()=>{
+  const first=q=>ctx.searchAll(q)[0]?.obj;
+  const middle=first('W4 202');
+  assert.equal(middle.code,'202');
+  for(const q of ['W4 中講義室','W4 工学部中講義室','W4 中讲义室']){
+    assert.equal(ctx.searchAll(q).length,1,q);
+    assert.equal(first(q),middle,q);
+  }
+  assert.equal(first('W3 202').building,167423390);
+  assert.notEqual(first('W3 202'),middle);
+  assert.equal(first('W4 制图室303').code,'製図室303');
+  assert.equal(first('W4 製図室301').code,'301');
+  assert.equal(first('W4 203-1').nonTeaching,true);
+  assert.equal(first('W1 D520').floor,'5');
+  assert.equal(first('W1 C516').floor,'');
+  for(const q of ['W1 6F D520','W1 6F C516'])assert.equal(first(q),undefined,q);
+});
+
+test('西区楼层图每个按钮对应唯一同楼同层记录，仅标亮当前房号',()=>{
+  const plans=read('classroom-plans.json');
+  const render=vm.runInNewContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移')+';roomPlan',
+    {classroomPlans:plans,lang:'zh',T:k=>k,busEsc:String});
+  for(const [building,count] of [[10012235450,16],[10019151272,23]]){
+    let total=0;
+    for(const [floor,plan] of Object.entries(plans[building].floors)){
+      const codes=Object.keys(plan.rooms);
+      for(const code of codes){
+        const rooms=ctx.classrooms.filter(r=>r.building===building && r.floor===floor && r.code===code);
+        assert.equal(rooms.length,1,code);
+        const card=render(rooms[0]);
+        assert.ok(card.includes('href="'+plan.url+'"'));
+        assert.ok(card.includes('class="plan-expand"'));
+        const [x,y,w,h]=plan.rooms[code];
+        assert.ok([x,y,w,h].every(Number.isFinite) && w>0 && h>0,code);
+        assert.ok(x>=0 && y>=0 && x+w<=(building===10012235450?549:518) &&
+          y+h<=(building===10012235450?250:152),code);
+        assert.deepEqual(Array.from(card.matchAll(/data-floor-room="([^"]+)"/g),m=>m[1]),codes);
+        assert.deepEqual(Array.from(card.matchAll(/data-floor-room="([^"]+)"[^>]*aria-current="location"/g),m=>m[1]),[code]);
+        if(code==='C-504'){assert.match(card,/>C504</);assert.match(card,/>D504</);}
+        if(code==='203-1')assert.match(card,/室外楼梯/);
+        total++;
+      }
+    }
+    assert.equal(total,count);
+  }
+  assert.equal(render(ctx.searchAll('W1 C516')[0].obj),'');
+  assert.equal(render({building:10019151272,code:'202',floor:'2',source:'/west34.html'}),'');
+});
+
+test('西区小图和放大图在七种语言下保持相同房号和焦点，整层图没有虚构的连桥入口',()=>{
+  const plans=read('classroom-plans.json');
+  const ctxPlan=vm.createContext({T:k=>k,busEsc:String});
+  const render=vm.runInContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移')+';westFloorPlan',ctxPlan);
+  for (const lang of ['zh','ja','en','ko','hi','es','fr']){
+    ctxPlan.lang=lang;
+    for (const q of ['W1 C512','W1 C615','W1 C408','W4 202','W4 311']){
+      const room=ctx.searchAll(q)[0].obj,plan=plans[room.building].floors[room.floor];
+      const compact=render(room,plan),full=render(room,plan,true);
+      assert.doesNotMatch(full,/undefined|NaN|West 2|plan-expand/);
+      assert.doesNotMatch(compact,/undefined|NaN|West 2/);
+      assert.deepEqual(full.match(/data-floor-room="[^"]+"/g),compact.match(/data-floor-room="[^"]+"/g));
+      assert.equal(full.match(/aria-current="location"/g).length,1);
+      if(q.startsWith('W1')){
+        assert.match(full,/aspect-ratio:1171\/266/);
+        assert.match(compact,/aspect-ratio:565\/266/);
+        for(const wing of ['D','C','B','A'])assert.ok(full.includes('class="wing">'+wing+'</text>'));
+      }
+    }
+  }
+});
+
+test('地图分类图标可离线引用，分类按钮的读屏状态和选中样式一致',()=>{
+  const keys=vm.runInContext('Object.keys(CATS)',ctx);
+  const buttons=keys.map(cat=>({dataset:{cat},classList:{toggle(_,on){this.on=on;}},
+    setAttribute(key,value){this[key]=value;}}));
+  const page=vm.createContext({document:{querySelectorAll:()=>buttons},activeCat:null});
+  vm.runInContext(section('function syncCategoryButtons()', 'function updateChipEdges()'),page);
+  for(const key of keys){
+    const icon=vm.runInContext('CATS['+JSON.stringify(key)+'].icon',ctx);
+    const ref=icon.match(/href="#(ui-[a-z]+)"/);
+    assert.ok(ref && html.includes('id="'+ref[1]+'"'),key);
+  }
+  for(const key of ['eat','parking',null]){
+    page.activeCat=key;
+    page.syncCategoryButtons();
+    for(const b of buttons){
+      assert.equal(b.classList.on,b.dataset.cat===key);
+      assert.equal(b['aria-pressed'],String(b.classList.on));
+    }
+  }
+});
+
+test('分类栏按实际滚动范围提示向后或回到开头，兼容小数像素和语言切换',()=>{
+  const edges=new Set();
+  const chips={scrollWidth:620,clientWidth:310,scrollLeft:0,
+    classList:{toggle(key,on){if(on)edges.add(key);else edges.delete(key);}}};
+  const arrow={getAttribute(key){return this[key];},setAttribute(key,value){this[key]=value;}};
+  const page=vm.createContext({lang:'zh',$:id=>id==='chips'?chips:arrow});
+  vm.runInContext(section('function updateChipEdges()', "$('more-chips').onclick"),page);
+  page.updateChipEdges();
+  assert.deepEqual([...edges],['more-right']);
+  assert.equal(arrow['aria-label'],'更多分类');
+  chips.scrollLeft=309.4; page.updateChipEdges();
+  assert.deepEqual([...edges],['more-left']);
+  assert.equal(arrow['aria-label'],'返回首组分类');
+  page.lang='en'; page.updateChipEdges();
+  assert.equal(arrow['aria-label'],'First categories');
+});
+
+test('各层的房间多边形逐间对应目录和官方图页，七种语言共享同一选区',()=>{
+  const plans=read('classroom-plans.json');
+  const page=vm.createContext({classroomPlans:plans,lang:'zh',T:k=>k,busEsc:String});
+  vm.runInContext(section('const centerExitPlans=', '// 弹窗只改变屏幕偏移'),page);
+  let sheets=0,total=0,center=0;
+  for(const [id,building] of Object.entries(plans)){
+    for(const [floor,sheet] of Object.entries(building.sheets||{})){
+      sheets++;
+      assert.match(sheet.url,/^https:\/\/[\w.]+\.kyushu-u\.ac\.jp\//);
+      assert.match(sheet.outline,/^M.+Z$/);
+      if(building.page)assert.ok(sheet.url.endsWith('#page='+building.page));
+      const codes=Object.keys(sheet.rooms);
+      const [left,top,width,height]=sheet.box;
+      const empty=page.floorSheet({building:+id,floor,code:''},sheet,true);
+      assert.doesNotMatch(empty,/undefined|NaN|aria-current/);
+      assert.equal(empty.includes('data-floor-room='),!!codes.length);
+      for(const code of codes){
+        total++;
+        if(building.points)center++;
+        const matches=ctx.classrooms.filter(r=>r.building===+id && r.floor===floor && r.code===code);
+        assert.equal(matches.length,1,code);
+        const [outline,x,y]=sheet.rooms[code];
+        assert.match(outline,/^M.+Z$/);
+        assert.ok(x>left && x<left+width && y>top && y<top+height,code);
+        for(const lang of ['zh','ja','en','ko','hi','es','fr']){
+          page.lang=lang;
+          for(const full of [false,true]){
+            const card=full?page.floorSheet(matches[0],sheet,true):page.roomPlan(matches[0]);
+            assert.equal(card.includes('class="plan-expand"'),!full);
+            assert.ok(card.includes('href="'+sheet.url+'"'));
+            assert.doesNotMatch(card,/undefined|NaN|point-floor/);
+            assert.ok(card.includes('d="'+outline+'"'));
+            assert.deepEqual(Array.from(card.matchAll(/data-floor-room="([^"]+)"/g),m=>m[1]),codes);
+            assert.deepEqual(Array.from(card.matchAll(/data-floor-room="([^"]+)"[^>]*aria-current="location"/g),m=>m[1]),[code]);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual([sheets,total,center],[52,652,53]);
+  assert.doesNotMatch(page.roomPlan(ctx.classrooms.find(r=>r.code==='2304')),/data-floor-room="2307"/);
+  page.lang='zh';
+  const unlocated=page.roomPlan(ctx.classrooms.find(r=>r.code==='1209'));
+  assert.match(unlocated,/房间位置待核实/);
+  assert.doesNotMatch(unlocated,/aria-current|data-floor-room/);
+});
+
+test('Center 5 支持楼号与房号组合检索，椎木讲堂五间讲义室在三楼',()=>{
+  for(const query of ['C5 5209','センター5号館 5209','Center 5 2F 5209']){
+    const result=ctx.searchAll(query)[0];
+    assert.equal(result.kind,'room',query);
+    assert.equal(result.obj.code,'5209',query);
+    assert.equal(result.obj.building,165694577);
+    assert.equal(result.obj.floor,'2');
+  }
+  const hall=ctx.classrooms.filter(r=>r.building===617112195);
+  assert.equal(hall.length,5);
+  assert.ok(hall.every(r=>r.floor==='3'));
+  for(const query of ['W5 講義室1','W5 L1','W5 2F 讲义室1']){
+    const hit=ctx.searchAll(query)[0];
+    assert.ok(hit?.exact && hit.obj.code==='222',query);
+  }
+});
+
+test('West 5 讲义室序号和三位数房号打开同一条记录，保留屋外平台两侧的分隔',()=>{
+  const sheets=read('classroom-plans.json')[10012235222].sheets;
+  for(let i=1;i<=13;i++){
+    const code=String(i+(i<10?221:317)),floor=i<10?'2':'3';
+    const target=ctx.searchAll('W5 '+code)[0].obj;
+    assert.equal(target.code,code);
+    assert.equal(target.floor,floor);
+    assert.equal(sheets[floor].rooms[code][3],code);
+    assert.equal(sheets[floor].numberUrl,target.source);
+    for(const alias of ['L'+i,'講義室'+i,'讲义室'+i]){
+      const hits=ctx.searchAll('W5 '+alias);
+      assert.equal(hits.length,1,alias);
+      assert.equal(hits[0].obj,target,alias);
+    }
+  }
+  assert.ok(sheets[3].rooms[328][1]<sheets[3].rooms[329][1]);
+  assert.equal(ctx.searchAll('W5 220-a')[0].obj.code,'220-a');
+  assert.equal(ctx.searchAll('W5 220')[0].obj.code,'220');
+  assert.ok(sheets[2].rooms['220-a']);
+  assert.ok(!sheets[2].rooms[220] && !sheets[6].rooms[620] && !sheets[6].rooms[621]);
+});
+
+test('West 3 测定室与 West 4 分栋检索，未确认楼栋的旧目录不能套用图纸',()=>{
+  const plans=read('classroom-plans.json');
+  assert.deepEqual(Object.keys(plans[167423390].sheets),['1','2']);
+  for(const [block,floor,code] of [['W3',1,'110'],['W3',1,'106-2'],['W3',2,'207-3'],['W4',3,'318'],['W4',8,'850'],['W2',6,'644']]){
+    const hit=ctx.searchAll(block+' '+floor+'F '+code)[0];
+    assert.equal(hit?.obj.code,code);
+    assert.ok(!hit.obj.source.endsWith('/west34.html'));
+    assert.equal(hit.obj.building,({W3:167423390,W2:10019151271,W4:10019151272})[block]);
+  }
+  assert.equal(ctx.searchAll('W4 110').length,0);
+  const render=vm.runInNewContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移')+';roomPlan',
+    {classroomPlans:plans,lang:'zh',T:k=>k,busEsc:String});
+  assert.equal(render({building:167423390,floor:'2',code:'200',source:'/west34.html'}),'');
+});
+
+test('西区楼层指南单列，未确认楼层的房号不能作为该楼层的精确结果',()=>{
+  const plans=read('classroom-plans.json');
+  const page=vm.createContext({classroomPlans:plans,classrooms:ctx.classrooms,lang:'zh',T:k=>k,busEsc:String,
+    compareRoomCodes:(a,b)=>a.code.localeCompare(b.code)});
+  vm.runInContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移'),page);
+  let total=0;
+  for(const [b,building] of Object.entries(plans)){
+    for(const [f,kind] of Object.entries(building.guides||{})){
+      total++;
+      assert.ok(!building.floors?.[f] && !building.sheets?.[f]);
+      const rooms=ctx.classrooms.filter(r=>r.building===+b && (r.floor||r.series)===f && !r.source.endsWith('/west34.html'));
+      assert.ok(rooms.length);
+      for(const lang of ['zh','ja','en','ko','hi','es','fr']){
+        page.lang=lang;
+        for(const r of rooms){
+          for(const html of [page.roomPlan(r),page.floorGuide(r,kind,true)]){
+            assert.doesNotMatch(html,/undefined|NaN|<svg/);
+            assert.ok(html.includes('href="'+r.source+'"'));
+            const codes=Array.from(html.matchAll(/data-floor-room="([^"]+)"/g),m=>m[1]);
+            assert.deepEqual(codes.sort(),rooms.map(x=>x.code).sort());
+            assert.deepEqual(Array.from(html.matchAll(/data-floor-room="([^"]+)"[^>]*aria-current="location"/g),m=>m[1]),[r.code]);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(total,18);
+  for(const q of ['W3 506','W3 511','W3 803','W3 811']){
+    const results=ctx.searchAll(q);
+    assert.equal(results.length,1,q);
+    assert.equal(results[0].obj.building,167423390);
+  }
+  assert.deepEqual(Array.from(ctx.searchAll('W2 4F'),hit=>hit.obj.code),['428']);
+  assert.equal(ctx.searchAll('W5 728')[0].obj.floor,'');
+  assert.equal(ctx.searchAll('W5 7F 728').length,0);
+  assert.equal(ctx.searchAll('W5 7F 743')[0].obj.side,'westEnd');
+  assert.equal(ctx.searchAll('W5 5F 556')[0].obj.side,'west');
+  assert.equal(ctx.searchAll('W3 6F 605')[0].obj.code,'605');
+  assert.equal(ctx.searchAll('W5 322')[0].obj.building,10012235222);
 });
