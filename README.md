@@ -4,6 +4,8 @@
 
 九州大学伊都校区的非官方 H5 地图。可以按楼名、教室号或设施搜索，在倾斜视图中辨认楼栋和连廊，查询步行路线、停车区和公交班次。
 
+- 界面提供中文、日语、英语、韩语、印地语、西班牙语、法语、越南语、印度尼西亚语和泰语。首次访问按浏览器语言选择，未支持的语言使用英语。搜索栏旁可切换，浏览器允许时会记住选择。楼名以中日英数据为主，其他语言优先显示英文，搜索结果和建筑卡保留日文标牌名。建筑外观提供中文资料和日英摘要，部分设施说明沿用英文。无名称的点按类型显示，英文显示名用于辅助辨认。
+- 教室搜索可按当前界面的词输入楼层和房号。例如 `C2 Floor 3 Classroom 2304`、`C2 tầng 3 phòng 2304`、`C2 lantai 3 ruang 2304`、`C2 ชั้น 3 ห้อง 2304` 指向同一教室。只输入楼栋和楼层可查看该层目录。也可搜 `toilet dekat perpustakaan pusat` 查看中央图书馆附近的洗手间。
 - 在桌面用滚轮缩放指针所在位置，用右键拖动或 Ctrl 加拖动旋转视角。在手机上用双指旋转、捏合或上下滑动。
 - 搜索栏下方可按类别查看地点。手机上左右滑动分类栏，或点右侧箭头切换。选中类别后再点一次可查看距离列表。点开楼栋、设施或教室时，手机工具栏移到底部。路线卡中的青绿色圆点对应起点，酒红色方块对应终点。有备选方案时，可在距离旁切换走连廊或走室外。
 - 连续滚轮缩放时，焦点跟随鼠标位置。双指上下滑动后可接着捏合或旋转。抬起一指后可以继续单指平移，也可以重新放下第二指接着缩放。全部松手时以双指中点为中心平滑落到整数档，开启系统减少动态效果后立即落档。
@@ -47,7 +49,7 @@ GitHub Pages 与离线版按时刻表推算车位。点 🚌 后可通过昭和�
 
 ## 测试与离线版
 
-    node --test tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js tools/test_map_benchmark.js
+    node --test tools/test_map_i18n.js tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js tools/test_map_benchmark.js
     python tools/test_map_positions.py  # 需要 gtfs-realtime-bindings
     python tools/build_offline.py
 

@@ -5,7 +5,7 @@
   "lon": 130.2271361,
   "lat": 33.5954384,
   "name": "○勝",
-  "name_en": ""
+  "name_en": "Restaurant (○勝)"
  },
  {
   "id": "n1764937675",
@@ -13,7 +13,7 @@
   "lon": 130.2264813,
   "lat": 33.5949742,
   "name": "家又家",
-  "name_en": ""
+  "name_en": "Restaurant (家又家)"
  },
  {
   "id": "n1764937808",
@@ -21,7 +21,7 @@
   "lon": 130.2275709,
   "lat": 33.5950589,
   "name": "西消防署元岡出張所前",
-  "name_en": "",
+  "name_en": "Nishi Fire Station – Motooka Branch",
   "bus_dir": "town"
  },
  {
@@ -30,7 +30,7 @@
   "lon": 130.2220789,
   "lat": 33.5977768,
   "name": "九大ビッグオレンジ",
-  "name_en": "",
+  "name_en": "Kyudai Big Orange",
   "bus_dir": "town"
  },
  {
@@ -39,7 +39,7 @@
   "lon": 130.2235515,
   "lat": 33.5982287,
   "name": "九大ビックオレンジ",
-  "name_en": "",
+  "name_en": "Kyudai Big Orange",
   "bus_name": "九大ビッグオレンジ",
   "bus_dir": "campus"
  },
@@ -49,7 +49,7 @@
   "lon": 130.2102508,
   "lat": 33.5994013,
   "name": "九大総合グラウンド",
-  "name_en": "",
+  "name_en": "Kyudai Sports Field",
   "bus_dir": "town"
  },
  {
@@ -162,7 +162,7 @@
   "lon": 130.2292628,
   "lat": 33.59391,
   "name": "産学連携交流センター",
-  "name_en": "",
+  "name_en": "Industry–University Collaboration Center",
   "bus_dir": "town"
  },
  {
@@ -171,7 +171,7 @@
   "lon": 130.2261836,
   "lat": 33.5949891,
   "name": "山手",
-  "name_en": "",
+  "name_en": "Yamate",
   "bus_name": "山手（福岡市西区）"
  },
  {
@@ -196,7 +196,7 @@
   "lon": 130.2293116,
   "lat": 33.5936092,
   "name": "産学連携交流センター",
-  "name_en": "",
+  "name_en": "Industry–University Collaboration Center",
   "bus_dir": "campus"
  },
  {
@@ -205,7 +205,7 @@
   "lon": 130.2195231,
   "lat": 33.5979631,
   "name": "KIHACHI",
-  "name_en": ""
+  "name_en": "KIHACHI"
  },
  {
   "id": "n2334294372",
@@ -213,7 +213,7 @@
   "lon": 130.214916,
   "lat": 33.5952823,
   "name": "童夢カフェinOPERA",
-  "name_en": "",
+  "name_en": "Doumu Cafe in OPERA",
   "aliases": [
    "童夢 OPERA",
    "童梦 OPERA",
@@ -238,7 +238,7 @@
   "lon": 130.2275868,
   "lat": 33.5942401,
   "name": "Estate Blu",
-  "name_en": ""
+  "name_en": "Estate Blu"
  },
  {
   "id": "n2334985725",
@@ -246,7 +246,7 @@
   "lon": 130.2276498,
   "lat": 33.59432,
   "name": "一番うどん",
-  "name_en": ""
+  "name_en": "Ichiban Udon"
  },
  {
   "id": "n2335024105",
@@ -254,7 +254,7 @@
   "lon": 130.216346,
   "lat": 33.596576,
   "name": "九大工学部",
-  "name_en": "",
+  "name_en": "Kyudai Engineering",
   "bus_dir": "town"
  },
  {
@@ -287,7 +287,7 @@
   "lon": 130.2268247,
   "lat": 33.5952179,
   "name": "西消防署元岡出張所前",
-  "name_en": "",
+  "name_en": "Nishi Fire Station – Motooka Branch",
   "bus_dir": "campus"
  },
  {
@@ -312,7 +312,7 @@
   "lon": 130.2252898,
   "lat": 33.599178,
   "name": "Itri Ito",
-  "name_en": ""
+  "name_en": "Itri Ito"
  },
  {
   "id": "n3362715094",
@@ -368,7 +368,7 @@
   "lon": 130.2242569,
   "lat": 33.5971643,
   "name": "福祉型お手洗い",
-  "name_en": ""
+  "name_en": "Accessible restroom"
  },
  {
   "id": "n3362881383",
@@ -376,7 +376,7 @@
   "lon": 130.2243242,
   "lat": 33.5970897,
   "name": "サークルカフェ",
-  "name_en": ""
+  "name_en": "Circle Cafe"
  },
  {
   "id": "n4689738989",
@@ -392,7 +392,7 @@
   "lon": 130.2225111,
   "lat": 33.5962901,
   "name": "福岡銀行ATM",
-  "name_en": ""
+  "name_en": "Bank of Fukuoka ATM"
  },
  {
   "id": "n6355559487",
@@ -400,7 +400,7 @@
   "lon": 130.2258813,
   "lat": 33.5982675,
   "name": "九大中央図書館",
-  "name_en": "",
+  "name_en": "Kyudai Central Library",
   "bus_dir": "campus"
  },
  {
@@ -409,7 +409,7 @@
   "lon": 130.2266443,
   "lat": 33.5973965,
   "name": "九大中央図書館",
-  "name_en": "",
+  "name_en": "Kyudai Central Library",
   "bus_dir": "town"
  },
  {
@@ -418,7 +418,7 @@
   "lon": 130.2195874,
   "lat": 33.5975373,
   "name": "九大理学部",
-  "name_en": "",
+  "name_en": "Kyudai Science",
   "bus_dir": "campus"
  },
  {
@@ -427,7 +427,7 @@
   "lon": 130.2171358,
   "lat": 33.5969899,
   "name": "九大工学部",
-  "name_en": "",
+  "name_en": "Kyudai Engineering",
   "bus_dir": "campus"
  },
  {
@@ -436,7 +436,7 @@
   "lon": 130.2129541,
   "lat": 33.594637,
   "name": "九大農学部",
-  "name_en": "",
+  "name_en": "Kyudai Agriculture",
   "bus_dir": "town"
  },
  {
@@ -445,7 +445,7 @@
   "lon": 130.2137616,
   "lat": 33.5943893,
   "name": "九大農学部",
-  "name_en": "",
+  "name_en": "Kyudai Agriculture",
   "bus_dir": "campus"
  },
  {
@@ -454,7 +454,7 @@
   "lon": 130.2116346,
   "lat": 33.5974323,
   "name": "九大船舶・航空実験棟",
-  "name_en": "",
+  "name_en": "Kyudai Naval and Aerospace Engineering Laboratory",
   "bus_dir": "campus"
  },
  {
@@ -463,7 +463,7 @@
   "lon": 130.2118921,
   "lat": 33.5973407,
   "name": "九大船舶・航空実験棟",
-  "name_en": "",
+  "name_en": "Kyudai Naval and Aerospace Engineering Laboratory",
   "bus_dir": "town"
  },
  {
@@ -472,7 +472,7 @@
   "lon": 130.2100763,
   "lat": 33.5993804,
   "name": "九大総合グラウンド",
-  "name_en": "",
+  "name_en": "Kyudai Sports Field",
   "bus_dir": "campus"
  },
  {
@@ -481,7 +481,7 @@
   "lon": 130.228221,
   "lat": 33.5995152,
   "name": "九大イーストゾーン",
-  "name_en": "",
+  "name_en": "Kyudai East Zone",
   "bus_dir": "campus"
  },
  {
@@ -490,7 +490,7 @@
   "lon": 130.2288082,
   "lat": 33.5989806,
   "name": "九大イーストゾーン",
-  "name_en": "",
+  "name_en": "Kyudai East Zone",
   "bus_dir": "town"
  },
  {
@@ -499,7 +499,7 @@
   "lon": 130.2294269,
   "lat": 33.6013538,
   "name": "九大東ゲート",
-  "name_en": "",
+  "name_en": "Kyudai East Gate",
   "bus_dir": "campus"
  },
  {
@@ -508,7 +508,7 @@
   "lon": 130.2294069,
   "lat": 33.601162,
   "name": "九大東ゲート",
-  "name_en": "",
+  "name_en": "Kyudai East Gate",
   "bus_dir": "town"
  },
  {
@@ -517,7 +517,7 @@
   "lon": 130.224587,
   "lat": 33.5978679,
   "name": "九大センターゾーン入口",
-  "name_en": ""
+  "name_en": "Kyudai Center Zone Entrance"
  },
  {
   "id": "n6849320892",
@@ -533,7 +533,7 @@
   "lon": 130.2226634,
   "lat": 33.6026043,
   "name": "桑原西",
-  "name_en": ""
+  "name_en": "Kuwabara West"
  },
  {
   "id": "n7254938514",
@@ -541,7 +541,7 @@
   "lon": 130.2248125,
   "lat": 33.6037681,
   "name": "桑原公民館",
-  "name_en": "",
+  "name_en": "Kuwabara Community Center",
   "bus_name": "桑原公民館（福岡県）"
  },
  {
@@ -550,7 +550,7 @@
   "lon": 130.2277848,
   "lat": 33.6049437,
   "name": "桑原東",
-  "name_en": ""
+  "name_en": "Kuwabara East"
  },
  {
   "id": "n7254938526",
@@ -558,7 +558,7 @@
   "lon": 130.2286574,
   "lat": 33.6032838,
   "name": "九大伊都協奏館",
-  "name_en": ""
+  "name_en": "Ito Harmony House"
  },
  {
   "id": "n8363633747",
@@ -566,7 +566,7 @@
   "lon": 130.2234864,
   "lat": 33.591075,
   "name": "元岡",
-  "name_en": ""
+  "name_en": "Motooka"
  },
  {
   "id": "n12881221535",
@@ -582,7 +582,7 @@
   "lon": 130.2296185,
   "lat": 33.5941596,
   "name": "TSUTAYA",
-  "name_en": ""
+  "name_en": "TSUTAYA"
  },
  {
   "id": "n13805237545",
@@ -638,7 +638,7 @@
   "lon": 130.2163676,
   "lat": 33.5944312,
   "name": "書店",
-  "name_en": ""
+  "name_en": "Bookstore"
  },
  {
   "id": "w494148473",
@@ -1676,7 +1676,7 @@
   "lon": 130.215086,
   "lat": 33.584877,
   "name": "泊北口",
-  "name_en": "",
+  "name_en": "Tomari North Entrance",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1685,7 +1685,7 @@
   "lon": 130.215236,
   "lat": 33.584793,
   "name": "泊北口",
-  "name_en": "",
+  "name_en": "Tomari North Entrance",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1694,7 +1694,7 @@
   "lon": 130.213196,
   "lat": 33.584058,
   "name": "国際村前",
-  "name_en": "",
+  "name_en": "International Village",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1703,7 +1703,7 @@
   "lon": 130.212984,
   "lat": 33.583921,
   "name": "国際村前",
-  "name_en": "",
+  "name_en": "International Village",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1712,7 +1712,7 @@
   "lon": 130.223863,
   "lat": 33.564616,
   "name": "産の宮",
-  "name_en": "",
+  "name_en": "Sannomiya",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1721,7 +1721,7 @@
   "lon": 130.223273,
   "lat": 33.564563,
   "name": "産の宮",
-  "name_en": "",
+  "name_en": "Sannomiya",
   "src": "google-maps-2026-08-16"
  },
  {
@@ -1730,7 +1730,7 @@
   "lon": 130.224189,
   "lat": 33.565757,
   "name": "産の宮北",
-  "name_en": "",
+  "name_en": "Sannomiya North",
   "src": "google-maps-2026-08-16"
  },
  {

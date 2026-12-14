@@ -47,6 +47,40 @@ vm.runInContext([
   "let lang='zh'; const T=k=>I18N[lang][k]; buildPlaceSearch();"
 ].join('\n'),ctx);
 
+test('十种界面的楼层和教室名称可以直接用于查询，写错层时只展示备选',()=>{
+  for(const d of Object.values(vm.runInContext('I18N',ctx))){
+    const level=n=>d.floorPattern.replace('{n}',n);
+    const room=d.classroom+' 2304';
+    for(const q of ['C2 '+level(3)+' '+room,room+' C2 '+level(3),'C2 '+room+' '+level(3)]){
+      const rows=ctx.searchAll(q);
+      assert.equal(rows.length,1,q);
+      assert.equal(rows[0].obj.code,'2304',q);
+      assert.equal(rows[0].exact,true,q);
+    }
+    const q='C2 '+level(2)+' '+room;
+    assert.equal(ctx.searchAll(q).length,0,q);
+    assert.deepEqual(Array.from(ctx.alternateRoomFloors(ctx.roomScope(q)),r=>r.obj.code),['2304'],q);
+    const floor=ctx.searchAll('C2 '+level(3));
+    assert.ok(floor.length>1 && floor.every(r=>r.obj.floor==='3' && r.obj.building===165694554),d.self);
+  }
+});
+
+test('越南语、印尼语、泰语常用问法及本地数字能找到实际房间',()=>{
+  for(const q of ['phòng 2304','phong hoc 2304','ruang 2304','ห้อง ๒๓๐๔','C2 ชั้น ๓ ห้องเรียน ๒๓๐๔','C2 तल ३ कक्षा २३०४','C2 etage 3 salle 2304','C2 tang 3 phong 2304']){
+    const hits=ctx.searchAll(q);
+    assert.ok(hits.length===1 && hits[0].kind==='room' && hits[0].exact && hits[0].obj.code==='2304',q);
+  }
+  for(const q of ['trạm xe buýt','halte bus','ป้ายรถเมล์']){
+    const hit=ctx.searchAll(q)[0];
+    assert.ok(hit?.kind==='category' && hit.obj==='bus' && hit.exact,q);
+  }
+  for(const q of ['nhà vệ sinh gần thư viện trung tâm','toilet dekat perpustakaan pusat','ห้องน้ำใกล้ห้องสมุดกลาง']){
+    const rows=ctx.searchAll(q);
+    assert.ok(rows.length && rows.every(r=>r.near && r.cat==='toilet'),q);
+    assert.ok(rows.every((r,i)=>!i || rows[i-1].d<=r.d),q);
+  }
+});
+
 test('教室卡片为楼顶留空间，旋转后不越过顶部栏，紧凑屏不产生负偏移',()=>{
   const lift=vm.runInNewContext(section('function roomLift(', 'const RoomPopup=')+';roomLift');
   assert.equal(lift(86.7,400),86);
@@ -375,7 +409,7 @@ test('按教师全名、倒序英文、假名和带称谓的姓氏查找，忽�
 
 test('七语结果和弹窗分别标注两类地点，独立显示楼层、房号和可打开的来源',()=>{
   const hits = ctx.searchAll('例野').filter(r=>r.kind==='faculty');
-  for (const lang of ['zh','ja','en','ko','hi','es','fr']) {
+  for (const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']) {
     const dict = vm.runInContext(`lang='${lang}'; I18N[lang]`,ctx);
     assert.ok(dict.facultyOffice && dict.facultyContact && dict.facultySource && dict.facultyRoom && dict.facultyPick);
     assert.ok(dict.facultyUnverified && dict.facultyProfile);
@@ -422,7 +456,7 @@ test('来源别名、假名和新旧汉字含简体可匹配，错字只标为�
     assert.ok(ctx.searchAll('孙琳').some(r=>r.obj===shared && !r.exact));
     assert.ok(ctx.searchAll('孫林浄').some(r=>r.obj===shared && !r.exact && r.fuzzy));
     const hit=ctx.searchAll('孫琳浄')[0];
-    for (const lang of ['zh','ja','en','ko','hi','es','fr']) {
+    for (const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']) {
       const dict=vm.runInContext(`lang='${lang}'; I18N[lang]`,ctx);
       assert.ok(dict.facultyShared && dict.facultyShared!==dict.facultyContact && dict.facultyShared!==dict.facultyOffice);
       assert.ok(ctx.facultyDetails(hit).includes(dict.facultyShared));
@@ -651,11 +685,11 @@ test('西区楼层图每个按钮对应唯一同楼同层记录，仅标亮当�
   assert.equal(render({building:10019151272,code:'202',floor:'2',source:'/west34.html'}),'');
 });
 
-test('西区小图和放大图在七种语言下保持相同房号和焦点，整层图没有虚构的连桥入口',()=>{
+test('西区小图和放大图在十种语言下保持相同房号和焦点，整层图没有虚构的连桥入口',()=>{
   const plans=read('classroom-plans.json');
   const ctxPlan=vm.createContext({T:k=>k,busEsc:String});
   const render=vm.runInContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移')+';westFloorPlan',ctxPlan);
-  for (const lang of ['zh','ja','en','ko','hi','es','fr']){
+  for (const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']){
     ctxPlan.lang=lang;
     for (const q of ['W1 C512','W1 C615','W1 C408','W4 202','W4 311']){
       const room=ctx.searchAll(q)[0].obj,plan=plans[room.building].floors[room.floor];
@@ -711,7 +745,7 @@ test('分类栏按实际滚动范围提示向后或回到开头，兼容小数�
   assert.equal(arrow['aria-label'],'First categories');
 });
 
-test('各层的房间多边形逐间对应目录和官方图页，七种语言共享同一选区',()=>{
+test('各层的房间多边形逐间对应目录和官方图页，十种语言共享同一选区',()=>{
   const plans=read('classroom-plans.json');
   const page=vm.createContext({classroomPlans:plans,lang:'zh',T:k=>k,busEsc:String});
   vm.runInContext(section('const centerExitPlans=', '// 弹窗只改变屏幕偏移'),page);
@@ -735,7 +769,7 @@ test('各层的房间多边形逐间对应目录和官方图页，七种语言�
         const [outline,x,y]=sheet.rooms[code];
         assert.match(outline,/^M.+Z$/);
         assert.ok(x>left && x<left+width && y>top && y<top+height,code);
-        for(const lang of ['zh','ja','en','ko','hi','es','fr']){
+        for(const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']){
           page.lang=lang;
           for(const full of [false,true]){
             const card=full?page.floorSheet(matches[0],sheet,true):page.roomPlan(matches[0]);

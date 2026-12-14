@@ -381,12 +381,7 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     }
   };
   function setLanguage(lang){
-    const help={
-      zh:['点按回正，拖动指南针转动视角','右键或 Ctrl＋拖动可左右旋转、上下调俯仰','双指转动或捏合缩放，双指上下滑动调俯仰'],
-      ja:['北向きと傾きを戻す','右ドラッグまたは Ctrl＋ドラッグで回転・傾斜','2本指で回転・ズーム、上下にスライドして傾斜'],
-      en:['Reset north and tilt','Right-drag or Ctrl-drag to rotate and tilt','Twist to rotate, pinch to zoom, slide two fingers vertically to tilt']
-    };
-    const [reset,mouse,touch]=help[lang]||help.en;
+    const {reset,mouse,touch}=MapUI[lang] || MapUI.en;
     hint.textContent=matchMedia('(pointer: coarse)').matches?touch:mouse;
     compass.title=reset+' · '+hint.textContent;compass.setAttribute('aria-label',reset);
     clearTimeout(hintTimer);

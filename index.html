@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>九大伊都校区地图 Kyudai Ito Map</title>
+<title>Kyushu University Ito Campus Map</title>
 <style>
 /**
  * Minified by jsDelivr using clean-css v5.3.3.
@@ -597,7 +597,10 @@
     #more-chips::before { content:""; width:7px; height:7px; margin-right:3px; transform:rotate(45deg); border:solid currentColor; border-width:1.7px 1.7px 0 0; }
     #chips:not(.more-right)+#more-chips::before { transform:rotate(225deg); margin:0 0 0 3px; }
     #searchbox input { font-size:16px; }
-    #langswitch { width:73px; padding:0 5px; }
+    #langswitch { width:88px; padding:0 5px; }
+    html[lang=id] #langswitch { width:141px; }
+    html[lang=vi] #langswitch { width:96px; }
+    html:is([lang=zh],[lang=ja],[lang=ko],[lang=hi],[lang=th]) #langswitch { width:73px; }
     #ctrl { left:10px; }
     #legend { bottom:calc(46px + env(safe-area-inset-bottom,0px)); right:10px; }
     body:has(.bus-estimate-note) #legend { bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
@@ -609,6 +612,7 @@
   }
   @media (max-width:355px) {
     html:is([lang=zh],[lang=ja]) #chips button { flex-basis:calc((100% - 10px)/3); }
+    html:not([lang=zh],[lang=ja]) #chips button { flex-basis:calc((100% - 5px)/2); }
   }
   @media (max-height:490px) {
     #ctrl { top:auto; bottom:24px; transform:none; }
@@ -682,16 +686,16 @@
     <div class="dl-b" style="width:40%;height:30px"></div>
     <div class="dl-b" style="width:30%;height:18px"></div>
   </div>
-  <div class="dl-t">正在载入校园数据</div>
-  <div class="dl-s">首次打开要下载一次，之后走缓存会快很多</div>
+  <div class="dl-t">Loading campus map</div>
+  <div class="dl-s"></div>
   <!-- 失败态。默认隐藏，由 Promise.all 的 catch 打开。
        在这之前，任何一个数据文件加载失败都会让整条 .then 不执行 ——
        加载层永远不撤，用户盯着骨架屏，没有错误、没有重试、没有解释。
        而最可能失败的恰好是最大的那个（osm-buildings 1.5MB，无压缩无 CDN）。 -->
   <div class="dl-err">
-    <div class="dl-et">校园数据没能载入</div>
-    <div class="dl-es">请检查网络连接，再重新载入地图。</div>
-    <button type="button" class="dl-retry" onclick="location.reload()">重新载入</button>
+    <div class="dl-et">Map data unavailable</div>
+    <div class="dl-es">Check your connection and reload the map.</div>
+    <button type="button" class="dl-retry" onclick="location.reload()">Reload</button>
   </div>
 </div>
 
@@ -702,25 +706,26 @@ function showMapScriptError(event) {
 }
 window.addEventListener('error',showMapScriptError,true);
 </script>
+<script src="js/map-ui.js"></script>
 <script src="js/place-search.js"></script>
 <div id="map" class="atlas-active"></div>
 <div id="he10-drag" hidden></div>
 <section id="he10-controls" aria-label="HE10" hidden>
-  <header><strong>HE10 · 建筑构造实验楼</strong><button type="button" id="he10-exit">返回地图</button></header>
-  <small id="he10-sources">主体 52.50 × 20.00 m · <a href="https://www.kyushu-u.ac.jp/f/55679/33_kyushu-busan_R5_9.pdf#page=38" target="_blank" rel="noopener">一层平面图</a> · <a href="https://guides.lib.kyushu-u.ac.jp/architecture/architecture" target="_blank" rel="noopener">实拍</a></small>
-  <div id="gym-sources" hidden><small>地上 1 层、地下 1 层 · <a href="https://shisetsu.jimu.kyushu-u.ac.jp/ippan/saikin/data/H20/ito_gym.pdf" target="_blank" rel="noopener">校方竣工照</a> · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">福冈市模型</a></small>
-  <label><span>显示</span><select id="gym-version"><option value="detail">按照片分段的屋面</option><option value="lod1">市模型 LOD1 · 顶底差 22.24 m</option></select></label>
-  <small>主厅以市模型标高为参照。低翼、平台及弧面尺寸按照片估算。</small></div>
+  <header><strong>HE10</strong><button type="button" id="he10-exit">Map</button></header>
+  <small id="he10-sources">52.50 × 20.00 m · <a href="https://www.kyushu-u.ac.jp/f/55679/33_kyushu-busan_R5_9.pdf#page=38" target="_blank" rel="noopener">1F</a> · <a href="https://guides.lib.kyushu-u.ac.jp/architecture/architecture" target="_blank" rel="noopener" data-model-text="photos">Photos</a></small>
+  <div id="gym-sources" hidden><small>1F / B1F · <a href="https://shisetsu.jimu.kyushu-u.ac.jp/ippan/saikin/data/H20/ito_gym.pdf" target="_blank" rel="noopener" data-model-text="photos">Photos</a> · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener" data-model-text="model">Fukuoka</a></small>
+  <label><span data-model-text="display">View</span><select id="gym-version"><option value="detail" data-model-text="roof">Roof</option><option value="lod1">LOD1 · Δ 22.24 m</option></select></label>
+  <small data-model-text="photoNote"></small></div>
   <small id="part-sources" hidden></small>
-  <label>旋转<input id="he10-bearing" type="range" min="-180" max="180" value="110"></label>
-  <label>俯仰<input id="he10-pitch" type="range" min="1" max="40" value="8"></label>
+  <label>Rotate<input id="he10-bearing" type="range" min="-180" max="180" value="110"></label>
+  <label>Tilt<input id="he10-pitch" type="range" min="1" max="40" value="8"></label>
 </section>
 
 
 <div id="topbar">
   <div id="searchbox">
     <svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-search"/></svg>
-    <input id="q" type="search" enterkeyhint="search" aria-controls="results" placeholder="搜索建筑 / 设施 / 教室…" autocomplete="off">
+    <input id="q" type="search" enterkeyhint="search" aria-controls="results" placeholder="Search campus" autocomplete="off">
     <select id="langswitch"></select>
   </div>
   <div class="category-strip"><div id="chips"></div><button id="more-chips" type="button" aria-controls="chips"></button></div>
@@ -732,7 +737,7 @@ window.addEventListener('error',showMapScriptError,true);
 
 <!-- 手机展开地点卡片后，工具栏移至底部。 -->
 <div id="ctrl">
-  <button id="atlas-bus-fleet" type="button" hidden aria-label="查看公交班次"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bus"/></svg></button>
+  <button id="atlas-bus-fleet" type="button" hidden aria-label="Buses"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bus"/></svg></button>
   <button id="atlas-fit" type="button" aria-label="Campus overview"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-fit"/></svg></button>
   <button id="atlas-mode" type="button" aria-pressed="true">3D</button>
   <button id="atlas-turn" type="button" aria-label="North up" aria-describedby="camera-hint"><span aria-hidden="true"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-north"/></svg></span></button>
@@ -757,6 +762,7 @@ window.addEventListener('error',showMapScriptError,true);
 </script>
 <script src="campus-levels.js"></script>
 <script src="facade-survey.js"></script>
+<script src="js/facade-notes.js"></script>
 <script src="pixel-building.js"></script>
 <script src="campus-parts.js"></script>
 <script src="timber-pavilions.js"></script>
@@ -793,7 +799,7 @@ for(const [name,z] of [['parkingAreas',340],['campusBoundary',365],['walkingRout
   const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';
 }
 L.control.attribution({ prefix: false, position: 'bottomleft' })
-  .addAttribution('© OpenStreetMap contributors · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">PLATEAU 福岡市</a> · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地形・航片：国土地理院</a>').addTo(map);
+  .addAttribution('© OpenStreetMap contributors · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">PLATEAU 福岡市</a> · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan</a>').addTo(map);
 // 离线底图：矢量道路/水体/绿地（在线版 tileLayer 已被本块替换）
 // 长线段沿地势分段投影，道路和导航共用同一采样间距。
 function terrainLine(points) {
@@ -985,7 +991,7 @@ const I18N = {
     route: (d, t) => `徒歩約 <b>${t} 分</b>（${d} m）`,
     clear: 'クリア',
     pickStart: '目的地を設定しました。出発地を選んでください（建物タップ or 📍現在地）',
-    floor: '階', inBuilding: '',
+    floor: '階', inBuilding: '館内',
     nearAed: '最寄りのAED',
     approx: '（おおよその位置）', legend: '凡例', offCampus: '学外',
     cat: { teaching:'教育', research:'研究', library:'図書館', dining:'食堂', admin:'管理', dorm:'寮', sports:'体育', clinic:'医療', other:'その他' },
@@ -1081,7 +1087,7 @@ const I18N = {
     route: (d, t) => `도보 약 <b>${t} 분</b> (${d} m)`,
     clear: '지우기',
     pickStart: '목적지가 설정되었습니다. 출발지를 선택하세요 (건물 탭 또는 📍)',
-    floor: '층', inBuilding: '',
+    floor: '층', inBuilding: '건물 내',
     nearAed: '가장 가까운 AED',
     approx: ' (대략)', legend: '범례', offCampus: '교외',
     cat: { teaching:'강의', research:'연구', library:'도서관', dining:'식당', admin:'행정', dorm:'기숙사', sports:'스포츠', clinic:'의료', other:'기타' },
@@ -1129,7 +1135,7 @@ const I18N = {
     route: (d, t) => `पैदल लगभग <b>${t} मिनट</b> (${d} मी)`,
     clear: 'हटाएं',
     pickStart: 'गंतव्य सेट हो गया। अब प्रारंभ बिंदु चुनें (भवन टैप करें या 📍)',
-    floor: 'मंज़िल', inBuilding: '',
+    floor: 'मंज़िल', inBuilding: 'भवन में',
     nearAed: 'निकटतम एईडी',
     approx: ' (लगभग)', legend: 'सूची', offCampus: 'परिसर से बाहर',
     cat: { teaching:'शिक्षण', research:'शोध', library:'पुस्तकालय', dining:'भोजन', admin:'प्रशासन', dorm:'छात्रावास', sports:'खेल', clinic:'चिकित्सा', other:'अन्य' },
@@ -1177,7 +1183,7 @@ const I18N = {
     route: (d, t) => `~<b>${t} min</b> a pie (${d} m)`,
     clear: 'Limpiar',
     pickStart: 'Destino fijado. Elija un punto de partida (toque un edificio o 📍)',
-    floor: 'Piso', inBuilding: '',
+    floor: 'Piso', inBuilding: 'En',
     nearAed: 'DEA más cercano',
     approx: ' (aprox.)', legend: 'Leyenda', offCampus: 'Fuera del campus',
     cat: { teaching:'Docencia', research:'Investigación', library:'Biblioteca', dining:'Comedor', admin:'Admin.', dorm:'Residencia', sports:'Deportes', clinic:'Clínica', other:'Otro' },
@@ -1225,17 +1231,225 @@ const I18N = {
     route: (d, t) => `~<b>${t} min</b> à pied (${d} m)`,
     clear: 'Effacer',
     pickStart: 'Destination définie. Choisissez un point de départ (tapez un bâtiment ou 📍)',
-    floor: 'Étage', inBuilding: '',
+    floor: 'Étage', inBuilding: 'Dans',
     nearAed: 'DAE le plus proche',
     approx: ' (approx.)', legend: 'Légende', offCampus: 'Hors campus',
     cat: { teaching:'Enseignement', research:'Recherche', library:'Bibliothèque', dining:'Restauration', admin:'Admin.', dorm:'Résidence', sports:'Sports', clinic:'Clinique', other:'Autre' },
     chip: { indoor:'Services intérieurs', eat:'Repas', shop:'Boutiques', toilet:'Toilettes', bus:'Bus', atm:'DAB', health:'Santé', aed:'DAE', gate:'Portail', parking:'Parking' },
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
+  vi: {
+    facultyShared: "Điểm liên hệ chung của phòng thí nghiệm",
+    facultyUnverified: "Chưa xác minh vị trí văn phòng tại cơ sở Ito",
+    facultyProfile: "Hồ sơ của trường",
+    vending: "Máy bán hàng tự động",
+    directoryStatus: ["Đang tải","Không tải được","Điểm liên hệ giảng viên","Giảng viên chưa rõ vị trí"],
+    browseInstead: "Không tìm thấy kết quả phù hợp. Xem các địa điểm sau",
+    holidaysThrough: "Dữ liệu ngày lễ đến",
+    loading: "Đang tải bản đồ",
+    language: "Ngôn ngữ",
+    emptySearch: "Không tìm thấy. Hãy thử số phòng hoặc tên tòa nhà.",
+    classroom: "Phòng học",
+    similar: "Gần đúng",
+    office: "Văn phòng",
+    otherCampus: "Cơ sở khác",
+    floorUnknown: "Chưa rõ tầng",
+    checkRoomFloor: "Không có phòng khớp ở tầng này. Hãy kiểm tra các phòng sau.",
+    indoorPlanNotice: "Vui lòng xem sơ đồ bên trong tòa nhà.",
+    buildingEnd: "Lộ trình đi bộ kết thúc gần tòa nhà. Hãy xem biển chỉ dẫn bên trong.",
+    officialPlan: "Sơ đồ chính thức (trực tuyến)",
+    roomSketch: "Vị trí phòng trên tầng",
+    eastSide: "Phía khu Đông",
+    westSide: "Phía khu Tây",
+    showRoom: "Xem phòng học",
+    backToRooms: "Về danh sách",
+    sameBuilding: "Hai điểm cùng tòa nhà. Hãy xem biển chỉ dẫn bên trong.",
+    floorPattern: "Tầng {n}",
+    pickEnd: "Đã chọn điểm đi. Hãy chọn điểm đến.",
+    uncovered: "Không có đường đi bộ gần đây.",
+    networkMissing: "Không có dữ liệu đường đi ngoài trời.",
+    networkLoading: "Đang tải đường đi bộ…",
+    retryRoute: "Thử lại",
+    connector: "Đoạn nét đứt ước tính",
+    routeTitle: "Chỉ đường đi bộ",
+    routeNotice: "Lộ trình chỉ mang tính ước tính. Hãy kiểm tra biển báo, lối vào và quyền ra vào tại chỗ.",
+    remember: "Không hiện lại",
+    ack: "Đã hiểu",
+    self: "Tiếng Việt",
+    locate: "Vị trí của tôi",
+    locating: "Đang định vị…",
+    meHere: "Bạn ở đây",
+    fromHere: "Đi từ đây",
+    locDenied: "Hãy cho phép trình duyệt truy cập vị trí rồi thử lại.",
+    locFail: "Không thể định vị. Có thể do ở trong nhà hoặc tín hiệu yếu.",
+    locOff: "Trình duyệt không hỗ trợ định vị",
+    locFar: km => `Bạn cách cơ sở Ito khoảng ${km} km`,
+    accuracy: "độ chính xác",
+    search: "Tìm tòa nhà, tiện ích, phòng học hoặc giảng viên…",
+    facultyOffice: "Văn phòng riêng",
+    facultyContact: "Điểm liên hệ công khai",
+    facultyPick: "Chọn giảng viên",
+    facultySource: "Nguồn",
+    facultyRoom: "Phòng",
+    from: "Đi từ đây",
+    to: "Đến đây",
+    route: (d,t) => `Đi bộ khoảng <b>${t} phút</b> (${d} m)`,
+    clear: "Xóa",
+    pickStart: "Đã chọn điểm đến. Chọn điểm đi (tòa nhà hoặc 📍)",
+    floor: "Tầng",
+    inBuilding: "Trong",
+    nearAed: "AED gần nhất",
+    approx: " (ước tính)",
+    legend: "Chú giải",
+    offCampus: "Ngoài trường",
+    cat: { teaching: "Giảng dạy", research: "Nghiên cứu", library: "Thư viện", dining: "Ăn uống", admin: "Hành chính", dorm: "Ký túc xá", sports: "Thể thao", clinic: "Y tế", other: "Khác" },
+    chip: { indoor: "Trong tòa nhà", eat: "Ăn uống", shop: "Cửa hàng", toilet: "Vệ sinh", bus: "Xe buýt", atm: "ATM", health: "Y tế", aed: "AED", gate: "Cổng", parking: "Đỗ xe" },
+    nameFallback: ['name_en', 'name_ja', 'name_zh'],
+  },
+  id: {
+    facultyShared: "Kontak bersama laboratorium",
+    facultyUnverified: "Lokasi kantor di Kampus Ito belum terverifikasi",
+    facultyProfile: "Profil universitas",
+    vending: "Mesin penjual otomatis",
+    directoryStatus: ["Memuat","Gagal memuat","Lokasi kontak dosen","Dosen dengan lokasi belum pasti"],
+    browseInstead: "Tidak ada hasil yang cocok. Lihat tempat berikut",
+    holidaysThrough: "Data hari libur hingga",
+    loading: "Memuat peta kampus",
+    language: "Bahasa",
+    emptySearch: "Tidak ditemukan. Coba nomor ruang atau nama gedung.",
+    classroom: "Ruang kuliah",
+    similar: "Mirip",
+    office: "Kantor",
+    otherCampus: "Kampus lain",
+    floorUnknown: "Lantai belum pasti",
+    checkRoomFloor: "Tidak ada hasil di lantai itu. Periksa ruang berikut sebelum memilih.",
+    indoorPlanNotice: "Silakan lihat denah di dalam gedung.",
+    buildingEnd: "Rute jalan kaki berakhir di dekat gedung. Ikuti petunjuk ruang di dalam.",
+    officialPlan: "Denah resmi (daring)",
+    roomSketch: "Letak ruang di lantai ini",
+    eastSide: "Sisi Zona Timur",
+    westSide: "Sisi Zona Barat",
+    showRoom: "Lihat ruang",
+    backToRooms: "Kembali ke daftar",
+    sameBuilding: "Kedua lokasi di gedung yang sama. Ikuti petunjuk di dalam.",
+    floorPattern: "Lantai {n}",
+    pickEnd: "Titik awal dipilih. Pilih tujuan.",
+    uncovered: "Rute jalan kaki tidak tersedia di dekat sini.",
+    networkMissing: "Jaringan jalur luar ruang tidak tersedia.",
+    networkLoading: "Memuat jalur luar ruang…",
+    retryRoute: "Coba lagi",
+    connector: "Perkiraan segmen putus-putus",
+    routeTitle: "Rute jalan kaki",
+    routeNotice: "Rute ini berupa perkiraan. Periksa rambu, pintu masuk, dan akses di lokasi.",
+    remember: "Jangan tampilkan lagi",
+    ack: "Mengerti",
+    self: "Bahasa Indonesia",
+    locate: "Lokasi saya",
+    locating: "Mencari lokasi…",
+    meHere: "Anda di sini",
+    fromHere: "Mulai di sini",
+    locDenied: "Izinkan akses lokasi di peramban lalu coba lagi.",
+    locFail: "Lokasi tidak ditemukan. Sinyal mungkin lemah atau Anda di dalam ruangan.",
+    locOff: "Peramban ini tidak mendukung lokasi",
+    locFar: km => `Anda sekitar ${km} km dari Kampus Ito`,
+    accuracy: "akurasi",
+    search: "Cari gedung, fasilitas, ruang atau dosen…",
+    facultyOffice: "Kantor pribadi",
+    facultyContact: "Lokasi kontak publik",
+    facultyPick: "Pilih dosen",
+    facultySource: "Sumber",
+    facultyRoom: "Ruang",
+    from: "Dari sini",
+    to: "Ke sini",
+    route: (d,t) => `Jalan kaki ±<b>${t} menit</b> (${d} m)`,
+    clear: "Hapus",
+    pickStart: "Tujuan dipilih. Pilih titik awal (gedung atau 📍)",
+    floor: "Lt.",
+    inBuilding: "Di",
+    nearAed: "AED terdekat",
+    approx: " (perkiraan)",
+    legend: "Legenda",
+    offCampus: "Luar kampus",
+    cat: { teaching: "Perkuliahan", research: "Riset", library: "Perpustakaan", dining: "Makan", admin: "Administrasi", dorm: "Asrama", sports: "Olahraga", clinic: "Klinik", other: "Lainnya" },
+    chip: { indoor: "Dalam gedung", eat: "Makan", shop: "Toko", toilet: "Toilet", bus: "Bus", atm: "ATM", health: "Klinik", aed: "AED", gate: "Gerbang", parking: "Parkir" },
+    nameFallback: ['name_en', 'name_ja', 'name_zh'],
+  },
+  th: {
+    facultyShared: "จุดติดต่อร่วมของห้องปฏิบัติการ",
+    facultyUnverified: "ยังไม่ได้ยืนยันที่ตั้งสำนักงานในวิทยาเขตอิโตะ",
+    facultyProfile: "ประวัติจากมหาวิทยาลัย",
+    vending: "ตู้จำหน่ายสินค้า",
+    directoryStatus: ["กำลังโหลด","โหลดไม่ได้","จุดติดต่ออาจารย์","อาจารย์ที่ยังไม่ยืนยันสถานที่"],
+    browseInstead: "ไม่พบข้อมูลที่ตรงกัน ลองดูสถานที่เหล่านี้",
+    holidaysThrough: "ข้อมูลวันหยุดถึง",
+    loading: "กำลังโหลดแผนที่",
+    language: "ภาษา",
+    emptySearch: "ไม่พบสถานที่ ลองค้นหาด้วยเลขห้องหรือชื่ออาคาร",
+    classroom: "ห้องเรียน",
+    similar: "ใกล้เคียง",
+    office: "สำนักงาน",
+    otherCampus: "วิทยาเขตอื่น",
+    floorUnknown: "ยังไม่ยืนยันชั้น",
+    checkRoomFloor: "ไม่พบห้องบนชั้นนี้ โปรดตรวจสอบห้องต่อไปนี้ก่อนเลือก",
+    indoorPlanNotice: "โปรดดูแผนผังภายในอาคาร",
+    buildingEnd: "เส้นทางเดินสิ้นสุดใกล้อาคาร โปรดดูป้ายห้องภายในอาคาร",
+    officialPlan: "แผนผังของมหาวิทยาลัย (ออนไลน์)",
+    roomSketch: "ตำแหน่งห้องในชั้นนี้",
+    eastSide: "ฝั่งตะวันออก",
+    westSide: "ฝั่งตะวันตก",
+    showRoom: "ดูห้องเรียน",
+    backToRooms: "กลับไปที่รายการ",
+    sameBuilding: "ทั้งสองจุดอยู่ในอาคารเดียวกัน โปรดดูป้ายภายในอาคาร",
+    floorPattern: "ชั้น {n}",
+    pickEnd: "เลือกต้นทางแล้ว โปรดเลือกปลายทาง",
+    uncovered: "ไม่มีเส้นทางเดินใกล้จุดนี้",
+    networkMissing: "ไม่มีข้อมูลทางเดินกลางแจ้ง",
+    networkLoading: "กำลังโหลดทางเดินกลางแจ้ง…",
+    retryRoute: "ลองอีกครั้ง",
+    connector: "ช่วงเส้นประเป็นค่าประมาณ",
+    routeTitle: "เส้นทางเดิน",
+    routeNotice: "เส้นทางเป็นค่าประมาณ โปรดตรวจสอบป้าย ทางเข้า และข้อจำกัดการเข้าออก ณ สถานที่จริง",
+    remember: "ไม่ต้องแสดงอีก",
+    ack: "เข้าใจแล้ว",
+    self: "ไทย",
+    locate: "ตำแหน่งของฉัน",
+    locating: "กำลังหาตำแหน่ง…",
+    meHere: "คุณอยู่ที่นี่",
+    fromHere: "เริ่มที่นี่",
+    locDenied: "โปรดอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองอีกครั้ง",
+    locFail: "หาตำแหน่งไม่ได้ อาจอยู่ในอาคารหรือสัญญาณอ่อน",
+    locOff: "เบราว์เซอร์ไม่รองรับการระบุตำแหน่ง",
+    locFar: km => `คุณอยู่ห่างจากวิทยาเขตอิโตะประมาณ ${km} กม.`,
+    accuracy: "ความแม่นยำ",
+    search: "ค้นหาอาคาร สิ่งอำนวยความสะดวก ห้อง หรืออาจารย์…",
+    facultyOffice: "สำนักงานส่วนตัว",
+    facultyContact: "จุดติดต่อสาธารณะ",
+    facultyPick: "เลือกอาจารย์",
+    facultySource: "แหล่งข้อมูล",
+    facultyRoom: "ห้อง",
+    from: "จากที่นี่",
+    to: "ไปที่นี่",
+    route: (d,t) => `เดินประมาณ <b>${t} นาที</b> (${d} ม.)`,
+    clear: "ล้าง",
+    pickStart: "เลือกปลายทางแล้ว เลือกต้นทาง (อาคารหรือ 📍)",
+    floor: "ชั้น",
+    inBuilding: "ใน",
+    nearAed: "AED ใกล้ที่สุด",
+    approx: " (โดยประมาณ)",
+    legend: "คำอธิบาย",
+    offCampus: "นอกวิทยาเขต",
+    cat: { teaching: "การเรียน", research: "วิจัย", library: "ห้องสมุด", dining: "อาหาร", admin: "บริหาร", dorm: "หอพัก", sports: "กีฬา", clinic: "คลินิก", other: "อื่น ๆ" },
+    chip: { indoor: "ในอาคาร", eat: "อาหาร", shop: "ร้านค้า", toilet: "ห้องน้ำ", bus: "รถบัส", atm: "ATM", health: "คลินิก", aed: "AED", gate: "ประตู", parking: "ที่จอดรถ" },
+    nameFallback: ['name_en', 'name_ja', 'name_zh'],
+  },
 };
-let lang = (navigator.language || 'zh').split('-')[0];
-try { lang = localStorage.getItem('kyudai-lang') || lang; } catch (_) { /* 离线预览可能禁用存储 */ }
-if (!I18N[lang]) lang = 'zh';  // 兼容已删除语言
+function mapLanguage(browser, saved) {
+  const code=String(saved || browser || 'en').toLowerCase().split(/[-_]/)[0];
+  return Object.hasOwn(I18N,code) ? code : 'en';
+}
+let lang = mapLanguage(navigator.language);
+try { lang = mapLanguage(navigator.language,localStorage.getItem('kyudai-lang')); } catch (_) { /* 离线预览可能禁用存储 */ }
+
 const T = (key) => {
   const v = I18N[lang][key];
   if (v !== undefined) return v;
@@ -1244,12 +1458,19 @@ const T = (key) => {
   return key;
 };
 
-document.querySelector('.dl-t').textContent = T('loading');
+function localizeLoading() {
+  document.title=MapUI[lang].mapTitle;
+  document.querySelector('.dl-t').textContent=T('loading');
+  for(const [selector,key] of [['dl-s','cache'],['dl-et','failed'],['dl-es','retry'],['dl-retry','reload']]){
+    document.querySelector('.'+selector).textContent=MapUI[lang][key];
+  }
+}
+localizeLoading();
 document.documentElement.lang=lang;
 function setSearchHint(){
   const input=document.getElementById('q');
-  const short={zh:'搜索楼名、教室或教师',ja:'建物・教室・施設・教員',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus'};
-  const tiny={zh:'搜索地点或教师',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher'};
+  const short={zh:'搜索楼名、教室或教师',ja:'建物・教室・施設・教員',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus',vi:"Tìm trong trường",id:"Cari di kampus",th:"ค้นหาในวิทยาเขต"};
+  const tiny={zh:'搜索地点或教师',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher',vi:"Tìm kiếm",id:"Cari",th:"ค้นหา"};
   input.placeholder=(innerWidth<=360 && tiny[lang]) || (innerWidth<=540 && short[lang]) || T('search');
   input.setAttribute('aria-label',T('search'));
 }
@@ -1442,15 +1663,16 @@ const teachingBlocks={
 const basicNames=Object.fromEntries(Object.entries(teachingBlocks).map(([id,name_en])=>[id,{name_en}]));
 document.addEventListener('DOMContentLoaded', () => {
 const extras=[
-  {label:()=>({zh:'楼名',ja:'建物名'})[lang]||'Building names',read:signal=>loadData('annotations-claude',{signal}),apply(data){
+  {label:()=>MapUI[lang].buildings,read:signal=>loadData('annotations-claude',{signal}),apply(data){
     if(!data || !Object.keys(data).length || Array.isArray(data))throw Error('Invalid annotations');
     annotations={...basicNames,...data};
     if(buildingLayer){
       renderBuildings();
+      if(studyView)localizeModel(studyView.model);
       if(map._popup?.isOpen() && map._popup.options.room)map._popup.update();
     }
   }},
-  {label:()=>({zh:'地图点位',ja:'地図の地点'})[lang]||'Map points',read:signal=>loadData('poi-points',{signal}),apply(data){
+  {label:()=>MapUI[lang].points,read:signal=>loadData('poi-points',{signal}),apply(data){
     if(!Array.isArray(data))throw Error('Invalid POIs');
     pois=data;
     if(buildingLayer)renderPois();
@@ -1926,7 +2148,7 @@ function renderBuildings() {
       layer.on('click', e => {
         if (!n) return;
         if (!CampusAtlas.camera.active && !offCampus.has(id)) showHalo(layer, feature);
-        openFeaturePopup(e.latlng, n, id, centroidOf(feature===bridge ? west : feature));
+        openFeaturePopup(e.latlng, () => nameOf(feature), id, centroidOf(feature===bridge ? west : feature));
       });
     }
   }).addTo(map);
@@ -2131,7 +2353,7 @@ function renderPois() {
       icon: L.divIcon({className:'landmark-pin',iconSize:[20,20],iconAnchor:[10,10],html:POI_ICON[p.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'}),
       interactive: true, keyboard: false,
     });
-    m.on('click', e => openFeaturePopup(e.latlng, poiName(p), null, [p.lon, p.lat]));
+    m.on('click', e => openFeaturePopup(e.latlng, () => poiName(p), null, [p.lon, p.lat]));
     return m;
   })).addTo(map);
 }
@@ -2152,7 +2374,12 @@ function facName(f) {
   if (lang === 'zh' && f.name_zh) return f.name_zh;
   if (lang === 'ja' && f.name_ja) return f.name_ja;
   if (lang === 'en' && f.name_en) return f.name_en;
-  if (!f.name && !f.name_en && f.type === 'vending_machine') return T('vending');
+  if(!f.name && !f.name_en){
+    if(f.type==='vending_machine')return T('vending');
+    if(f.type==='entrance'||f.type==='exit')return MapUI[lang][f.type];
+    const category=catOfType(f.type);
+    if(category)return T('chip')[category];
+  }
   if (!['zh','ja'].includes(lang) && f.name_en) return f.name_en;
   // name 为空时回退到 name_en。官方图提取出来的那批点（AED / 校门）只有 name_en，
   // 里面装的正是「在哪栋楼」「哪个门」—— 不回退的话，中文和日文用户看到的是
@@ -2166,16 +2393,11 @@ function facilityWhere(f) {
   return [b ? nameOf(b) : '', f.floor, f.room].filter(Boolean).join(' · ');
 }
 function indoorText(key) {
-  const text = {
-    zh: { list: '楼内设施', checked: '资料核对', precision: '定位到所属建筑；不提供室内路线，进楼后请看楼层指示。', sources: '官方资料', floorUnknown: '楼层未确认' },
-    ja: { list: '建物内の施設', checked: '確認日', precision: '建物単位の位置です。屋内経路ではありません。入館後は館内案内を確認してください。', sources: '公式情報', floorUnknown: '階は未確認' },
-    en: { list: 'Facilities in this building', checked: 'Checked', precision: 'Building-level location, not an indoor route. Follow floor signs after entering.', sources: 'Official information', floorUnknown: 'Floor unconfirmed' }
-  };
-  return (text[lang] || text.en)[key];
+  return key==='floorUnknown'?T(key):MapUI[lang][key];
 }
 /** 搜索、分类列表和楼内目录统一进入这一张卡片。巴士仍由原时刻表入口处理。 */
 function openFacilityPopup(f) {
-  openFeaturePopup(L.latLng(f.lat, f.lon), facName(f), null, [f.lon, f.lat], f);
+  openFeaturePopup(L.latLng(f.lat, f.lon), () => facName(f), null, [f.lon, f.lat], f);
 }
 /** 一个类别的全部条目：设施点 + 名称匹配的已标注建筑，按距地图中心排序 */
 function catItems(key, c = map.getCenter()) {
@@ -2243,7 +2465,7 @@ function updateChipEdges(){
   const more=bar.scrollWidth-bar.clientWidth-bar.scrollLeft>2;
   bar.classList.toggle('more-right',more);
   const text={zh:['更多分类','返回首组分类'],ja:['次のカテゴリ','最初のカテゴリ'],en:['More categories','First categories'],
-    fr:['Autres catégories','Premières catégories'],es:['Más categorías','Primeras categorías'],ko:['더 많은 분류','처음 분류'],hi:['और श्रेणियाँ','पहली श्रेणियाँ']};
+    fr:['Autres catégories','Premières catégories'],es:['Más categorías','Primeras categorías'],ko:['더 많은 분류','처음 분류'],hi:['और श्रेणियाँ','पहली श्रेणियाँ'],vi:["Thêm nhóm","Nhóm đầu"],id:["Kategori lain","Kategori awal"],th:["หมวดเพิ่มเติม","หมวดแรก"]};
   const arrow=$('more-chips'),label=(text[lang]||text.en)[more?0:1];
   if(arrow.getAttribute('aria-label')!==label)arrow.setAttribute('aria-label',label);
 }
@@ -2344,8 +2566,8 @@ function nearbyRoofReference(id) {
   }
   if(rows.length<2)return '';
   const min=Math.min(...rows.map(r=>r.src.base)),max=Math.max(...rows.map(r=>r.src.roof)),span=max-min;
-  return '<p>附近 LOD1 屋面（同一标高基准）</p><div class="roof-comparison">'+rows.map(({b,d,src})=>
-    '<div><small>'+busEsc(nameOf(b))+(d?' · 相距 '+Math.round(d)+' m':'')+'</small><span><i style="left:'+((src.base-min)/span*100)+'%;width:'+((src.roof-src.base)/span*100)+'%"></i></span><small>'+src.base.toFixed(1)+' → '+src.roof.toFixed(1)+' m</small></div>'
+  return '<p>'+MapUI[lang].nearby+'</p><div class="roof-comparison">'+rows.map(({b,d,src})=>
+    '<div><small>'+busEsc(nameOf(b))+(d?' · '+Math.round(d)+' m':'')+'</small><span><i style="left:'+((src.base-min)/span*100)+'%;width:'+((src.roof-src.base)/span*100)+'%"></i></span><small>'+src.base.toFixed(1)+' → '+src.roof.toFixed(1)+' m</small></div>'
   ).join('')+'</div>';
 
 }
@@ -2440,28 +2662,30 @@ function fillRoomCount(node) {
 
 function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) {
   const pt = lonlat || [latlng.lng, latlng.lat];
-  const ann = annotations[osmId] || {};
+  const ann = annotations[osmId] || CampusAtlas.bridgeProfiles[osmId] || {};
+  const displayTitle = typeof title==='function' ? title() : title;
   const survey = !facility && CampusFacades[osmId];
   const site=mainBuildingLayers.get(String(osmId))?.atlasLevels;
-  const sourceLabel = ({zh:'建筑外观资料',ja:'建物外観の資料',en:'Exterior reference',ko:'건물 외관 자료',hi:'भवन के बाहरी दृश्य का स्रोत',es:'Referencia de la fachada',fr:'Source sur la façade'})[lang] || 'Exterior reference';
+  const sourceLabel = ({zh:'建筑外观资料',ja:'建物外観の資料',en:'Exterior reference',ko:'건물 외관 자료',hi:'भवन के बाहरी दृश्य का स्रोत',es:'Referencia de la fachada',fr:'Source sur la façade',vi:"Tư liệu mặt ngoài",id:"Referensi fasad",th:"แหล่งข้อมูลภายนอกอาคาร"})[lang] || 'Exterior reference';
+  const ui=MapUI[lang];
+  const noteLang=lang==='zh'||lang==='ja'?lang:'en';
+  const facadeNote=noteLang==='zh'?survey?.note:FacadeNotes[osmId]?.[noteLang];
   const surveyHtml = survey ? `<details class="indoor-list"><summary>${sourceLabel}</summary><div class="indoor-body">
-    <p lang="zh">${busEsc(survey.note)}</p>
-    ${['10012235450','10019151271'].includes(String(osmId)) ? '<p>连桥通往西1号馆9楼、西2号馆7楼。桥面标高依两侧楼层估算。<a href="https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304" target="_blank" rel="noopener">校方校园导览</a></p>' : ''}
-    ${site ? '<p>'+ (String(osmId)==='770575330'?'外墙旁地面标高约 ':'轮廓边缘地形标高约 ')+Math.round(site.low)+'–'+Math.round(site.high)+' m · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院 DEM</a></p>' : ''}
-    ${site?.estimated ? '<p lang="zh">屋面高度参考校内同类低层建筑估算，层数待核实。</p>' : ''}
-    ${String(osmId)==='770575330' ? '<p>屋顶连接东区校园平台，模型按约 41 m 放置。<a href="https://www.kyushu-u.ac.jp/f/48647/freewalkmap.pdf#page=3" target="_blank" rel="noopener">校方导览</a></p>' : ''}
-    ${survey.school ? '<p>校方资料 · 地上 '+survey.school.above+' 层'+(survey.school.note?'，'+busEsc(survey.school.note):'')+' · <a target="_blank" rel="noopener" href="'+busEsc(survey.school.url)+'">层数出处</a></p>' : ''}
-    ${CampusParts[osmId] ? '<p>市模型分段，底面 → 屋面标高（m）<br>'+CampusParts[osmId].parts.map(p=>p.base.toFixed(2)+' → '+p.roof.toFixed(2)).join('<br>')+'</p>' : ''}
-    ${survey.heightSource ? `<p lang="zh">${survey.heightSource.scope ? survey.heightSource.scope+'。' : ''}LOD1 底面标高 ${survey.heightSource.base.toFixed(2)} m，顶面标高 ${survey.heightSource.roof.toFixed(2)} m，高差 ${survey.height.toFixed(2)} m。建筑高度属性 ${survey.heightSource.attribute ?? '—'} m · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">福冈市 PLATEAU 2024</a></p>` : ''}
-    ${['167423390','10019151271','10019151272'].includes(String(osmId)) ? '<p>西 2 号馆 8 楼与西 3、4 号馆 7 楼平接。<a href="https://www.eng.kyushu-u.ac.jp/about/facilities/" target="_blank" rel="noopener">工学部设施说明</a></p>' : ''}
+    ${facadeNote ? '<p lang="'+noteLang+'">'+busEsc(facadeNote)+'</p>':''}
+    ${['10012235450','10019151271'].includes(String(osmId)) ? '<p>'+ui.bridge12+' <a href="https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304" target="_blank" rel="noopener">'+ui.sources+'</a></p>' : ''}
+    ${site ? '<p>'+ ui.terrain+' '+Math.round(site.low)+'–'+Math.round(site.high)+' m · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI DEM</a></p>' : ''}
+    ${site?.estimated ? '<p>'+ui.estimate+'</p>' : ''}
+    ${String(osmId)==='770575330' ? '<p>East · ≈ 41 m · <a href="https://www.kyushu-u.ac.jp/f/48647/freewalkmap.pdf#page=3" target="_blank" rel="noopener">'+ui.sources+'</a></p>' : ''}
+    ${survey.school ? '<p>'+ui.levels+' · '+survey.school.above+(lang==='zh' && survey.school.note?'，'+busEsc(survey.school.note):'')+' · <a target="_blank" rel="noopener" href="'+busEsc(survey.school.url)+'">'+ui.sources+'</a></p>' : ''}
+    ${CampusParts[osmId] ? '<p>'+ui.base+' (m)<br>'+CampusParts[osmId].parts.map(p=>p.base.toFixed(2)+' → '+p.roof.toFixed(2)).join('<br>')+'</p>' : ''}
+    ${survey.heightSource ? `<p>${lang==='zh' && survey.heightSource.scope ? survey.heightSource.scope+'。' : ''}LOD1 ${ui.base} ${survey.heightSource.base.toFixed(2)} m → ${survey.heightSource.roof.toFixed(2)} m · Δ ${survey.height.toFixed(2)} m · PLATEAU H ${survey.heightSource.attribute ?? '—'} m · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">Fukuoka PLATEAU 2024</a></p>` : ''}
+    ${['167423390','10019151271','10019151272'].includes(String(osmId)) ? '<p>'+ui.bridge23+' <a href="https://www.eng.kyushu-u.ac.jp/about/facilities/" target="_blank" rel="noopener">'+ui.sources+'</a></p>' : ''}
     ${nearbyRoofReference(osmId)}
     <a href="${busEsc(survey.url)}" target="_blank" rel="noopener noreferrer">${sourceLabel} ↗</a></div></details>` : '';
   const cat = ann.cat || 'other';
   const catName = I18N[lang].cat[cat] || cat;
   const catColor = CAT_COLORS[cat] || CAT_COLORS.other;
-  const secondName = lang === 'zh' ? (ann.name_ja || ann.name_en)
-    : lang === 'ja' ? (ann.name_en || ann.name_zh)
-    : (ann.name_ja || ann.name_zh);
+  const secondName = lang === 'ja' ? ann.name_en : ann.name_ja;
 
   // 教室列表
   const roomHtml = osmId ? `<details class="indoor-list" hidden data-room-count="${Number(osmId)}"><summary></summary></details>` : '';
@@ -2496,18 +2720,19 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
     const words=({
       zh:['校图标示车位','特别许可车辆专用','区内使用条件以现场标识为准','九大设施部停车场图'],
       ja:['図面上の台数','特別許可車両専用','利用条件は現地の表示をご確認ください','九州大学施設部 駐車場配置図'],
-      en:['Spaces on plan','Special permit vehicles only','Check local signs for access restrictions','University parking plan']
+      en:['Spaces on plan','Special permit vehicles only','Check local signs for access restrictions','University parking plan'],
+      ko:["도면상 주차 대수","특별 허가 차량 전용","현장 이용 안내를 확인하세요","대학 주차장 안내도"],hi:["मानचित्र पर स्थान","केवल विशेष अनुमति वाले वाहन","स्थानीय संकेत देखें","विश्वविद्यालय पार्किंग मानचित्र"],es:["Plazas en plano","Solo con permiso especial","Consulte las señales de acceso","Plano de aparcamiento"],fr:["Places sur le plan","Permis spécial requis","Vérifiez les panneaux sur place","Plan des parkings"],vi:["Số chỗ trên bản đồ","Chỉ xe có giấy phép đặc biệt","Xem biển tại chỗ","Sơ đồ đỗ xe"],id:["Tempat di peta","Khusus izin khusus","Periksa rambu setempat","Denah parkir"],th:["ช่องจอดในแผนผัง","เฉพาะรถที่ได้รับอนุญาตพิเศษ","โปรดดูป้ายในพื้นที่","แผนผังที่จอดรถ"]
     });
     const w=words[lang]||words.en;
     indoorHtml='<div class="indoor-body">'+(facility.capacity?w[0]+' · '+facility.capacity+'<br>':'')
       +(facility.restricted?w[1]:w[2])+'<br><a target="_blank" rel="noopener" href="https://shisetsu.jimu.kyushu-u.ac.jp/ippan/ito/data/2026_parking_lot.pdf">'+w[3]+' · 2026-03-01</a></div>';
   } else if (facility && facility.building) {
-    const note = (facility.notes || {})[lang] || (facility.notes || {}).en || '';
+    const note = facility.notes?.[lang] || facility.notes?.en || '';
     indoorHtml = `<div class="indoor-body"><div>${busEsc(facilityWhere(facility))}</div>
       <p>${busEsc(note)}</p>${facility.position_precision==='facade_estimate'?'':'<p style="color:#777">'+busEsc(indoorText('precision'))+'</p>'}
       <div style="color:#777">${indoorText('checked')}: ${busEsc(facility.checked)}</div>
       <div class="indoor-sources">${(facility.sources || []).map(s =>
-        `<a href="${busEsc(s.url)}" target="_blank" rel="noopener noreferrer">${indoorText('sources')}: ${busEsc(s.label)} ↗</a>`).join('')}</div></div>`;
+        `<a href="${busEsc(s.url)}" target="_blank" rel="noopener noreferrer">${indoorText('sources')} · ${lang==='zh' && s.label ? busEsc(s.label):busEsc(new URL(s.url,document.baseURI).hostname)} ↗</a>`).join('')}</div></div>`;
   } else if (children.length) {
     indoorHtml = `<details class="indoor-list"><summary>${indoorText('list')} · ${children.length}</summary><div class="indoor-body">`
       + children.map(f => `<button data-indoor-id="${busEsc(f.id)}">${busEsc(facName(f))}<br><small>${busEsc(f.floor || indoorText('floorUnknown'))} ›</small></button>`).join('') + '</div></details>';
@@ -2515,18 +2740,18 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   const indoor=facility?.building && (facility.position_precision==='building' || facility.type==='entrance');
   const placeRef=directoryRef ?? (indoor?facility.id:osmId?{building:osmId}:-1);
   const html = `
-    <div class="place-heading">${CATS[catOfType(facility?.type)]?.icon || `<i style="background:${catColor}"></i>`}<span class="popup-name">${busEsc(title)}${offlineTag}</span></div>
-    ${secondName ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${secondName} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
+    <div class="place-heading">${CATS[catOfType(facility?.type)]?.icon || `<i style="background:${catColor}"></i>`}<span class="popup-name">${busEsc(displayTitle)}${offlineTag}</span></div>
+    ${secondName && secondName!==displayTitle ? `<div class="popup-sub">${ann.num ? '#' + ann.num + ' · ' : ''}${busEsc(secondName)} <span style="background:${catColor}22;color:${catColor};padding:0 5px;border-radius:3px;font-size:10px">${catName}</span></div>` : ''}
     ${osmId && !facility ? '<div hidden class="floor-index" data-floor-index="'+Number(osmId)+'"></div>' : ''}
     ${roomHtml}
     ${buildingFloorExits(osmId)}
     ${aedHtml}
     ${indoorHtml}
     ${surveyHtml}
-    ${String(osmId)===HE10.id && !facility ? '<button type="button" onclick="enterHE10()">旋转查看 HE10</button>' : ''}
-    ${TimberPavilions.models[osmId] && !facility ? '<button type="button" onclick="enterHE10(TimberPavilions.models['+osmId+'])">旋转查看木构建筑</button>' : ''}
-    ${CompoundBuildings[osmId] && !facility ? '<button type="button" onclick="enterHE10(CompoundBuildings['+osmId+'])">旋转查看分栋模型</button>' : ''}
-    ${String(osmId)===Gym.id && !facility ? '<button type="button" onclick="enterHE10(Gym)">旋转查看综合体育馆</button>' : ''}
+    ${String(osmId)===HE10.id && !facility ? '<button type="button" onclick="enterHE10()">'+ui.spin+'</button>' : ''}
+    ${TimberPavilions.models[osmId] && !facility ? '<button type="button" onclick="enterHE10(TimberPavilions.models['+osmId+'])">'+ui.spin+'</button>' : ''}
+    ${CompoundBuildings[osmId] && !facility ? '<button type="button" onclick="enterHE10(CompoundBuildings['+osmId+'])">'+ui.spin+'</button>' : ''}
+    ${String(osmId)===Gym.id && !facility ? '<button type="button" onclick="enterHE10(Gym)">'+ui.spin+'</button>' : ''}
     ${routeButtons(pt[0], pt[1], placeRef)}`;
   // 用 DOM 内容保留 details 的展开状态与监听器；popup.update() 不能重新写 HTML。
   const content = document.createElement('div');
@@ -2535,6 +2760,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
   if(count)fillRoomCount(count);
   fillFloorIndex(content);
   const popup = L.popup({...roomPopupArea(),className:'place-popup',minWidth:Math.min(282,map.getSize().x-56)}).setLatLng(latlng).setContent(content).openOn(map);
+  popup.options.refreshPlace=()=>openFeaturePopup(latlng,title,osmId,lonlat,facility,directoryRef);
   popup.getElement().querySelectorAll('details.indoor-list:not([data-room-count])').forEach(panel=>panel.addEventListener('toggle',()=>popup.update()));
   popup.getElement().querySelectorAll('[data-indoor-id]').forEach(button => {
     button.addEventListener('click', () => {
@@ -2575,7 +2801,7 @@ let busLayer = null, busTimer = null, busNoteEl = null;
 let busStopNames = new Set();   // 有时刻表数据的站名（8 个校内站）
 
 /* 巴士文案独立成表，不并进 I18N。
-   理由：这样整个巴士功能是一块可整体摘除的代码，不在 7 个语言块里留下 7 处残留；
+   理由：这样整个巴士功能是一块可整体摘除的代码，不在 各语言块里留下 7 处残留；
    且缺键时回退英文，不会像 chip 那样直接渲染出 undefined。 */
 const BUS_I18N = {
   zh: { datasets:{"schedule":"时刻表","routes":"线路","holidays":"节假日日历","platforms":"站牌","showa":"昭和巴士行驶轨迹"},
@@ -2662,6 +2888,96 @@ const BUS_I18N = {
         obon:'Obon (13–15 août) : horaire dim./férié',
         aimoFree:'Navette du campus · Gratuit · Réservation via l’app', aimoDropOnly:'Terminus, descente uniquement', aimoOff:'Pas de service aujourd’hui · en semaine pendant le semestre',
         day:{weekday:'Semaine',saturday:'Samedi',holiday:'Dim./Férié'} },
+  vi: {
+    datasets: { schedule: "lịch xe", routes: "tuyến", holidays: "ngày lễ", platforms: "điểm đón", showa: "lộ trình Showa" },
+    gpsStatus: { schedule: "Vị trí ước tính theo lịch. Dùng PINA hoặc quét mã QR tại trạm để xem trực tiếp.", loading: "Đang kiểm tra xe Showa…", empty: "Chưa có vị trí mới quanh trường.", failed: "Không thể cập nhật vị trí. Sau khi dữ liệu cũ hết hạn, bản đồ sẽ dùng lịch xe." },
+    loading: "Đang tải dữ liệu xe…",
+    failed: "Không tải được dữ liệu xe",
+    partial: "Một số dữ liệu xe không tải được",
+    toward: "Ga → Trường",
+    arrive: "đến",
+    next: "Tiếp theo",
+    inMin: n => `sau ${n} phút`,
+    soon: "sắp đến",
+    none: "Hôm nay đã hết chuyến",
+    noData: "Chưa có lịch tại trạm này",
+    toCampus: "Đến trường",
+    toTown: "Rời trường",
+    noService: "Không có chuyến hướng này",
+    twoPole: "Ở Nhật xe đi bên trái. Nhìn về hướng đi và chờ tại trạm bên <b>trái</b>. Trạm đối diện có thể lệch vài chục mét.",
+    unknownPole: "Chưa rõ điểm đón",
+    thisPole: "điểm đón này",
+    otherPole: "điểm đối diện",
+    bound: "đi",
+    est: "Ước tính theo lịch, không phải GPS trực tiếp",
+    depart: "đi",
+    updated: "Cập nhật lịch",
+    obon: "Obon (13–15/8) áp dụng lịch chủ nhật và ngày lễ",
+    aimoFree: "Xe nội bộ miễn phí, đặt qua ứng dụng",
+    aimoDropOnly: "Bến cuối, chỉ trả khách",
+    aimoOff: "Hôm nay nghỉ, chỉ chạy ngày thường trong học kỳ",
+    day: { weekday: "Ngày thường", saturday: "Thứ bảy", holiday: "Chủ nhật/ngày lễ" },
+  },
+  id: {
+    datasets: { schedule: "jadwal", routes: "rute", holidays: "hari libur", platforms: "halte", showa: "lintasan Showa" },
+    gpsStatus: { schedule: "Posisi diperkirakan dari jadwal. Gunakan PINA atau pindai kode QR di halte untuk lokasi langsung.", loading: "Memeriksa posisi bus Showa…", empty: "Belum ada laporan lokasi baru di sekitar kampus.", failed: "Pembaruan lokasi terhenti. Setelah laporan terakhir kedaluwarsa, perkiraan jadwal digunakan kembali." },
+    loading: "Memuat data bus…",
+    failed: "Gagal memuat data bus",
+    partial: "Sebagian data bus gagal dimuat",
+    toward: "Stasiun → Kampus",
+    arrive: "tiba",
+    next: "Berikutnya",
+    inMin: n => `${n} menit lagi`,
+    soon: "segera tiba",
+    none: "Bus hari ini sudah habis",
+    noData: "Tidak ada jadwal untuk halte ini",
+    toCampus: "Ke kampus",
+    toTown: "Dari kampus",
+    noService: "Tidak ada bus ke arah ini",
+    twoPole: "Di Jepang kendaraan berjalan di kiri. Hadap ke arah tujuan dan tunggu di halte sebelah <b>kiri</b>. Halte seberang bisa bergeser puluhan meter.",
+    unknownPole: "Halte belum pasti",
+    thisPole: "halte ini",
+    otherPole: "halte seberang",
+    bound: "tujuan",
+    est: "Perkiraan jadwal, bukan GPS langsung",
+    depart: "berangkat",
+    updated: "Pembaruan jadwal",
+    obon: "Obon (13–15 Agustus) mengikuti jadwal Minggu/libur",
+    aimoFree: "Bus kampus gratis, pesan lewat aplikasi",
+    aimoDropOnly: "Halte akhir, hanya turun",
+    aimoOff: "Libur hari ini, hanya hari kerja saat perkuliahan",
+    day: { weekday: "Hari kerja", saturday: "Sabtu", holiday: "Minggu/libur" },
+  },
+  th: {
+    datasets: { schedule: "ตารางเวลา", routes: "เส้นทาง", holidays: "วันหยุด", platforms: "ป้ายรถ", showa: "เส้นทางรถโชวะ" },
+    gpsStatus: { schedule: "ตำแหน่งประมาณจากตารางเวลา ดูตำแหน่งจริงผ่าน PINA หรือสแกน QR ที่ป้ายรถ", loading: "กำลังตรวจสอบตำแหน่งรถโชวะ…", empty: "ไม่มีรายงานตำแหน่งล่าสุดใกล้วิทยาเขต", failed: "อัปเดตตำแหน่งไม่ได้ เมื่อข้อมูลเดิมหมดอายุจะกลับไปประมาณจากตารางเวลา" },
+    loading: "กำลังโหลดข้อมูลรถ…",
+    failed: "โหลดข้อมูลรถไม่ได้",
+    partial: "โหลดข้อมูลรถบางส่วนไม่ได้",
+    toward: "สถานี → วิทยาเขต",
+    arrive: "ถึง",
+    next: "เที่ยวถัดไป",
+    inMin: n => `อีก ${n} นาที`,
+    soon: "ใกล้ถึง",
+    none: "หมดเที่ยววันนี้แล้ว",
+    noData: "ไม่มีตารางเวลาที่ป้ายนี้",
+    toCampus: "เข้าวิทยาเขต",
+    toTown: "ออกจากวิทยาเขต",
+    noService: "ไม่มีเที่ยวในทิศนี้",
+    twoPole: "ญี่ปุ่นขับชิดซ้าย หันหน้าไปทางปลายทางแล้วรอที่ป้ายด้าน<b>ซ้าย</b> ป้ายฝั่งตรงข้ามอาจเยื้องไปหลายสิบเมตร",
+    unknownPole: "ยังไม่ยืนยันป้าย",
+    thisPole: "ป้ายนี้",
+    otherPole: "ป้ายตรงข้าม",
+    bound: "ไปยัง",
+    est: "ประมาณจากตารางเวลา ไม่ใช่ GPS สด",
+    depart: "ออก",
+    updated: "อัปเดตตารางเวลา",
+    obon: "โอบง (13–15 ส.ค.) ใช้ตารางวันอาทิตย์และวันหยุด",
+    aimoFree: "รถรับส่งฟรี จองผ่านแอป",
+    aimoDropOnly: "ป้ายสุดท้าย ลงเท่านั้น",
+    aimoOff: "วันนี้งดบริการ วิ่งเฉพาะวันธรรมดาในภาคเรียน",
+    day: { weekday: "วันธรรมดา", saturday: "วันเสาร์", holiday: "วันอาทิตย์และวันหยุด" },
+  },
 };
 const TB = (k) => (BUS_I18N[lang] && BUS_I18N[lang][k] !== undefined) ? BUS_I18N[lang][k] : BUS_I18N.en[k];
 const busEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c =>
@@ -3034,9 +3350,27 @@ function busLineName(line) {
 /* 该班次开往哪儿。
    ⚠️ 不要再用一句写死的「駅 → 九大 方向」—— 现在两个方向的车都在图上跑，
    写死的那句会让一半的车带着相反的说明。数据里每条「线路-方向」自带 direction_zh。 */
+// 仅翻译显示名。时刻表匹配、站牌方向和车辆轨迹仍使用数据源中的日文标识。
+const busPlaceNames={
+  '九大':'Kyudai','九大キャンパス':'Kyudai','九大東ゲート':'Kyudai East Gate',
+  '九大総合グラウンド':'Kyudai Sports Field','伊都営業所':'Ito Depot',
+  '学研都市駅':'Kyudai-Gakkentoshi Sta.','九大学研都市駅':'Kyudai-Gakkentoshi Sta.',
+  '横浜西':'Yokohama-nishi','九大工学部前':'Kyudai Engineering','九大工学部':'Kyudai Engineering',
+  '仏青寮前':'Bussei-ryo-mae','周船寺':'Susenji','九大伊都協奏館':'Ito Harmony House',
+  '九大ビッグオレンジ':'Kyudai Big Orange','山崎（福岡県）':'Yamazaki (Fukuoka)',
+  '周船寺小学校前':'Susenji Elementary School','前原駅北口':'Maebaru Sta. North',
+  '博多駅':'Hakata Sta.','博多駅センタービル前Ｅ':'Hakata Sta. Center Building E'
+};
+function busDestinationLabel(name) {
+  if(!name || lang==='ja' || lang==='zh')return name;
+  return name.replace(/方面$/,'').split(/[/／]/).map(stop=>busPlaceNames[stop]||stop).join(' / ');
+}
 function busLineDir(line) {
   if (!line) return '';
-  return (lang === 'zh' ? line.direction_zh : line.direction) || line.direction || '';
+  if(lang==='zh')return line.direction_zh || line.direction || '';
+  const dest=(line.direction || '').replace(/^往\s*/, '');
+  if(!dest)return '';
+  return lang==='ja' ? dest+'方面' : TB('bound')+' '+busDestinationLabel(dest);
 }
 /* 只要终点站名，不要整句。
    direction_zh 是「往 前原駅北口（出校园）」这种完整说法，适合车辆弹窗；
@@ -3046,7 +3380,7 @@ function busLineDest(line) {
     const stops = busRoutes.routes[line.id].stops;
     if (stops.length) return stops[stops.length - 1].name;
   }
-  const d = busLineDir(line).replace(/^往\s*/, '')
+  const d = (line.direction || '').replace(/^往\s*/, '')
     .replace(/[（(][^）)]*[）)]\s*$/, '').trim();
   /* 校内方向的 direction 写的是笼统的「九大」，在一个本来就叫「九大◯◯」的
      站上显示「开往 九大」等于没说。这时退回线路真正的终点站
@@ -3247,7 +3581,7 @@ function busMarkerId(bus){
 function busPopupContent(b){
   return `<div class="popup-name">🚌 ${busEsc(busLineName(b.line))}</div>
     <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
-    <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(b.station)+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`;
+    <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(busDestinationLabel(b.station))+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`;
 }
 // 随车卡片和车标使用相同的亚像素投影，卡片尺寸和尖角偏移沿用 Leaflet 的布局。
 const VehiclePopup=L.Popup.extend({
@@ -3358,7 +3692,7 @@ function updateVehicleFacing(marker,heading) {
   sprite.style.backgroundPosition=(frame*100/3)+'% center';
 }
 const SHOWA_ICON='<span class="showa-sprite" role="img" aria-label="昭和バス"></span>';
-const busText=()=>({ja:['キャンパス内の運行便','時刻表上の発車','車両画像'],en:['Current campus buses','Scheduled departure','Vehicle artwork']})[lang]||['校区当前公交班次','本站计划发车','车图参考'];
+const busText=()=>({zh:['校区当前公交班次','本站计划发车','车图参考'],ja:['キャンパス内の運行便','時刻表上の発車','車両画像'],en:['Current campus buses','Scheduled departure','Vehicle artwork'],ko:["교내 운행 버스","출발 예정","차량 이미지"],hi:["परिसर की बसें","निर्धारित प्रस्थान","बस चित्र"],es:["Autobuses del campus","Salida prevista","Imagen del bus"],fr:["Bus sur le campus","Départ prévu","Image du bus"],vi:["Xe trong trường","Giờ đi dự kiến","Hình xe"],id:["Bus kampus","Jadwal berangkat","Gambar bus"],th:["รถในวิทยาเขต","กำหนดออก","ภาพรถ"]})[lang];
 const photoCredit='<a href="https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg" target="_blank" rel="noopener">F.Kana0217 · CC BY-SA 4.0</a>';
 function roadHeading(a,b) {return Math.atan2((b[0]-a[0])*MLON,(b[1]-a[1])*MLAT)*180/Math.PI;}
 // 只采用同线路、有序站名和相邻站均能对上的 OSM platform 节点。
@@ -3479,6 +3813,7 @@ function openBusDataPopup(latlng,content,options){
     popup.options.autoPan=false;
     popup.setContent(build());
   };
+  popup.options.refreshPlace=refresh;
   map.on('busdatachange',refresh);
   popup.once('remove',()=>map.off('busdatachange',refresh));
   return {popup,refresh};
@@ -3512,7 +3847,7 @@ function busFleetContent(){
     if(region==='campus')campus.push(bus);
     else if(region)nearby.push(bus);
   }
-  const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。'})[lang]||'No scheduled buses on campus now.';
+  const empty=({zh:'目前校区内没有计划运行的班次',ja:'現在、キャンパス内に運行予定の便はありません。',ko:"현재 교내 운행 예정인 버스가 없습니다.",hi:"अभी परिसर में कोई निर्धारित बस नहीं है।",es:"No hay autobuses previstos ahora.",fr:"Aucun bus prévu actuellement.",vi:"Chưa có chuyến trong trường lúc này.",id:"Saat ini tidak ada bus terjadwal di kampus.",th:"ขณะนี้ไม่มีเที่ยวรถในวิทยาเขต"})[lang]||'No scheduled buses on campus now.';
   const box=document.createElement('div');
   const head=document.createElement('strong');head.textContent=busText()[0];box.append(head);
   const gpsStatus=showaFeedState==='ready' ? (buses.some(b=>b.stamp)?null:'empty') : showaFeedState;
@@ -3524,7 +3859,7 @@ function busFleetContent(){
     const label=busHHMM(b.dep)+' · '+busLineDir(b.line)+' · '+positionLabel(b);
     if(fleetRegion(b)==='outside'){
       const row=document.createElement('div');
-      const outside=({zh:'地图范围外',ja:'地図の範囲外'})[lang]||'Outside map area';
+      const outside=({zh:'地图范围外',ja:'地図の範囲外',ko:"지도 밖",hi:"मानचित्र से बाहर",es:"Fuera del mapa",fr:"Hors carte",vi:"Ngoài bản đồ",id:"Di luar peta",th:"นอกแผนที่"})[lang]||'Outside map area';
       row.textContent=label+' · '+outside;box.append(row);return;
     }
     const row=document.createElement('button');row.type='button';row.style.display='block';
@@ -3542,11 +3877,11 @@ function busFleetContent(){
   campus.forEach(appendBus);
   if(nearby.length){
     const group=document.createElement('strong');
-    group.textContent=({zh:'校区附近的 GPS 班次',ja:'キャンパス周辺の GPS 運行便'})[lang]||'GPS buses near campus';
+    group.textContent=({zh:'校区附近的 GPS 班次',ja:'キャンパス周辺の GPS 運行便',ko:"캠퍼스 인근 GPS 버스",hi:"परिसर के पास GPS बसें",es:"Buses con GPS cercanos",fr:"Bus GPS à proximité",vi:"Xe có GPS gần trường",id:"Bus GPS dekat kampus",th:"รถ GPS ใกล้วิทยาเขต"})[lang]||'GPS buses near campus';
     box.append(document.createElement('br'),group);nearby.forEach(appendBus);
   }
   const locator=document.createElement('a');locator.href='https://www.showa-bus.jp/2022/04/25/バスロケーションシステム本格運用開始！%EF%BC%88福岡/';
-  locator.target='_blank';locator.rel='noopener';locator.textContent=({zh:'昭和巴士官方实时查询说明',ja:'昭和バスのバスロケーション案内'})[lang]||'Official live bus locator information';
+  locator.target='_blank';locator.rel='noopener';locator.textContent=({zh:'昭和巴士官方实时查询说明',ja:'昭和バスのバスロケーション案内',ko:"쇼와 버스 실시간 위치 안내",hi:"शोवा बस की लाइव जानकारी",es:"Localizador oficial de Showa",fr:"Suivi officiel Showa",vi:"Tra cứu trực tiếp của Showa",id:"Pelacak resmi Showa",th:"ข้อมูลติดตามรถโชวะ"})[lang]||'Official live bus locator information';
   box.append(document.createElement('br'),locator);
   return box;
 }
@@ -3917,9 +4252,11 @@ function openBusStopPopup(latlng, f) {
      以前直接拿 name 去查，这三根点开一律显示「本站未收录时刻表」。
      bus_name 由 scripts/filter_bus_stops.js 在同步后盖上，前端不自带映射表。 */
   const name = f.bus_name || f.name || '';
-  const head = `<div class="popup-name">🚌 ${busEsc(facName(f) || f.name || '')}</div>`;
-  const btns = routeButtons(f.lon, f.lat);
   openBusDataPopup(latlng,()=>{
+    const label=facName(f)||f.name||'';
+    const sign=f.name && f.name!==label && !label.includes(f.name) ? '<div class="popup-sub" lang="ja">'+busEsc(f.name)+'</div>' : '';
+    const head=`<div class="popup-name">🚌 ${busEsc(label)}</div>`+sign;
+    const btns=routeButtons(f.lon, f.lat);
     if(!busRoutes || !busHolidaySet)return head+btns;
     if(!busStopNames.has(name))return head+`<div class="popup-sub">${busEsc(TB('noData'))}</div>`+btns;
     return renderBusStopBoard(f,name,head,btns);
@@ -3938,7 +4275,7 @@ function renderBusStopBoard(f, name, head, btns) {
     const list=board[dirKey],has=dirKey==='campus'?board.hasCampus:board.hasTown;
     if(!has)return '';
     const dests=board[dirKey+'Dest'];
-    const destLine=dests.length ? '<div style="font-size:10px;color:#777">'+busEsc(TB('bound'))+' '+busEsc(dests.slice(0,3).join(' / '))+'</div>' : '';
+    const destLine=dests.length ? '<div style="font-size:10px;color:#777">'+busEsc(TB('bound'))+' '+busEsc(dests.slice(0,3).map(busDestinationLabel).join(' · '))+'</div>' : '';
     const badge='<small style="margin-left:5px">'+busEsc(TB(poleLabel))+'</small>';
     let inner;
     const missing = board.missing[dirKey];
@@ -4003,7 +4340,7 @@ function renderBusStopBoard(f, name, head, btns) {
     `<div class="popup-sub">${busEsc(dayName)}</div>` +
     obonTip + (sections || busEsc(TB('noData'))) +
     r.sources.map(source => '<div><a target="_blank" rel="noopener" href="' + busEsc(source.url) + '">' +
-      busEsc(source.label) + ' · 公式時刻表 ↗</a></div>').join('') + stale + btns;
+      busEsc(source.label) + ' · '+MapUI[lang].officialTimes+' ↗</a></div>').join('') + stale + btns;
 }
 
 /* ================= A* 导航 ================= */
@@ -4387,7 +4724,7 @@ function drawMe(lon, lat, acc) {
                       iconSize: [16, 16], iconAnchor: [8, 8] })
   }).addTo(map);
   myMark.on('click', () => {
-    L.popup().setLatLng([lat, lon]).setContent(
+    L.popup().setLatLng([lat, lon]).setContent(() =>
       '<div class="popup-name">' + T('meHere') + '</div>'
       + (acc ? '<div class="popup-sub">' + T('accuracy') + ' ±' + Math.round(acc) + ' m</div>' : '')
       + '<div class="popup-btns"><button class="primary" onclick="routeFromMe()">'
@@ -4441,19 +4778,24 @@ function setBarPart(id, html) {
   }
   $('routebar').style.display = $('routebar').textContent ? 'block' : 'none';
 }
-let locationTimer;
-function locSay(html, ms) {
+let locationTimer,locationMessage=null;
+// 换语言只重绘当前提示，保持原定的消失时间，也不重新请求定位。
+function refreshLocationStatus(){
+  setBarPart('location-status',locationMessage ? locationMessage() : '');
+}
+function locSay(render, ms) {
   clearTimeout(locationTimer);
-  setBarPart('location-status',html);
-  if (ms) locationTimer=setTimeout(()=>setBarPart('location-status',''),ms);
+  locationMessage=render;
+  refreshLocationStatus();
+  if(ms)locationTimer=setTimeout(()=>locSay(null),ms);
 }
 
 let locationRequest=0,routeRevision=0;
 function locateMe(fromPopup) {
-  if (!navigator.geolocation) { locSay(T('locOff'), 4000); return; }
+  if (!navigator.geolocation) { locSay(()=>T('locOff'), 4000); return; }
   const request=++locationRequest,revision=routeRevision;
   locBtn('busy');
-  locSay(T('locating'));
+  locSay(()=>T('locating'));
   navigator.geolocation.getCurrentPosition(function (p) {
     if(request!==locationRequest)return;
     const lon = p.coords.longitude, lat = p.coords.latitude, acc = p.coords.accuracy;
@@ -4462,16 +4804,16 @@ function locateMe(fromPopup) {
        校园变成一个点 —— 而用户只是想看看自己在校内哪儿。 */
     if (km > 5) {
       locBtn('');
-      locSay(T('locFar')(km.toFixed(0)), 5000);
+      locSay(()=>T('locFar')(km.toFixed(0)), 5000);
       return;
     }
     locBtn('ok');
     drawMe(lon, lat, acc);
-    if(fromPopup===true && revision!==routeRevision){locSay('');return;}
+    if(fromPopup===true && revision!==routeRevision){locSay(null);return;}
     // 定位只移动一次，随后搜索或拖图时由用户决定视野。
     const wantZoom = Math.max(map.getZoom(), 17);
     map.setView([lat, lon], wantZoom, { animate: false });
-    locSay('<b>' + T('meHere') + '</b>'
+    locSay(()=>'<b>' + T('meHere') + '</b>'
       + (acc ? ' <span style="color:#888">±' + Math.round(acc) + ' m</span>' : '')
       + '<button onclick="routeFromMe()">' + T('fromHere') + '</button>', 6000);
     if (fromPopup === true) routeFromMe();
@@ -4479,7 +4821,7 @@ function locateMe(fromPopup) {
     if(request!==locationRequest)return;
     locBtn('');
     // 1 = PERMISSION_DENIED。这一类要单独说，因为解决办法完全不同。
-    locSay(err && err.code === 1 ? T('locDenied') : T('locFail'), 5000);
+    locSay(()=>err && err.code === 1 ? T('locDenied') : T('locFail'), 5000);
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 
@@ -4571,7 +4913,7 @@ function routePlaceLabel(place){
   const n=/^(\d+)F?$/.exec(place.floor);
   const floor=n?T('floorPattern').replace('{n}',n[1]):busEsc(place.floor)||T('floorUnknown');
   const name=place.buildingId
-    ? busEsc((lang==='en' && place.english)||place.name)+' · '+facultyPlaceType(place)
+    ? busEsc((!['zh','ja'].includes(lang) && place.english)||place.name)+' · '+facultyPlaceType(place)
     : busEsc(place.code||facName(place));
   const room=place.room && T('facultyRoom')+' '+busEsc(place.room);
   return [name,floor,room].filter(Boolean).join(' · ');
@@ -4599,10 +4941,11 @@ function routeOptions(r,fromPlace=null,toPlace=null){
     ko:['연결 통로','실외 경로','실내 점선 구간은 추정치입니다. 층간 이동은 제외됩니다. 개방 시간을 확인하세요.'],
     hi:['संपर्क पुल','बाहरी मार्ग','अंदर की दूरी अनुमानित है। मंज़िल बदलना शामिल नहीं है। खुलने का समय जाँचें।'],
     es:['Pasarelas','Exterior','Tramos interiores estimados, sin cambios de planta. Consulte los horarios.'],
-    fr:['Passerelles','Extérieur','Trajets intérieurs estimés, hors changements d’étage. Vérifiez les horaires.']
+    fr:['Passerelles','Extérieur','Trajets intérieurs estimés, hors changements d’étage. Vérifiez les horaires.'],
+    vi:["Cầu nối","Ngoài trời","Đoạn trong nhà là ước tính, chưa tính đổi tầng. Hãy kiểm tra giờ mở cửa."],id:["Jembatan","Luar gedung","Jarak dalam gedung diperkirakan tanpa perpindahan lantai. Periksa jam buka."],th:["สะพานเชื่อม","กลางแจ้ง","ระยะในอาคารเป็นค่าประมาณ ไม่รวมการเปลี่ยนชั้น โปรดตรวจสอบเวลาเปิด"]
   }[lang];
   let html='';
-  const indoorLabel={zh:'馆内走法',ja:'館内経路',en:'Indoor directions',ko:'건물 내부 경로',hi:'भवन के अंदर का मार्ग',es:'Ruta interior',fr:'Itinéraire intérieur'}[lang];
+  const indoorLabel={zh:'馆内走法',ja:'館内経路',en:'Indoor directions',ko:'건물 내부 경로',hi:'भवन के अंदर का मार्ग',es:'Ruta interior',fr:'Itinéraire intérieur',vi:"Đường trong nhà",id:"Rute dalam gedung",th:"เส้นทางในอาคาร"}[lang];
   if(r.floorGuide){
     const points=r.floorGuide.map(([building,floor])=>['West '+building,floor+'F']);
     for(const [place,first] of [[fromPlace,true],[toPlace,false]]){
@@ -4615,14 +4958,14 @@ function routeOptions(r,fromPlace=null,toPlace=null){
         if(first)points.unshift(stop);else points.push(stop);
       }
     }
-    const change={zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'}[lang];
+    const change={zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage',vi:"Đổi tầng",id:"Pindah lantai",th:"เปลี่ยนชั้น"}[lang];
     const legs=points.slice(1).map(([name,floor],i)=>{
       const [prev,level]=points[i];
       if(prev===name)return level===floor?name+' '+floor:'<span class="floor-change">'+change+' · '+name+' '+level+' → '+floor+'</span>';
       const via=prev==='West 1' || name==='West 1' ? bridge+' · ' : '';
       return via+prev+' '+level+' → '+name+' '+floor;
     });
-    const source={zh:'工学部设施说明',ja:'工学部施設紹介',en:'School of Engineering facilities',ko:'공학부 시설 안내',hi:'इंजीनियरिंग संकाय की सुविधाएँ',es:'Instalaciones de Ingeniería',fr:'Installations de la faculté de génie'}[lang];
+    const source={zh:'工学部设施说明',ja:'工学部施設紹介',en:'School of Engineering facilities',ko:'공학부 시설 안내',hi:'इंजीनियरिंग संकाय की सुविधाएँ',es:'Instalaciones de Ingeniería',fr:'Installations de la faculté de génie',vi:"Cơ sở khoa Kỹ thuật",id:"Fasilitas Fakultas Teknik",th:"อาคารคณะวิศวกรรมศาสตร์"}[lang];
     html='<ol class="route-steps">'+legs.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
       +'<small><a href="https://www.eng.kyushu-u.ac.jp/about/facilities/" target="_blank" rel="noopener">'+source+' ↗</a>'
       +(r.bridges.length?' · <a href="https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304" target="_blank" rel="noopener">'+bridge+' ↗</a>':'')+'</small>';
@@ -4633,7 +4976,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
       return floor?{building:Number(place.building),floor}:null;
     };
     let previous=floorStop(r.fromStreet?r.entry:(fromPlace||r.entry));
-    const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage'})[lang];
+    const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage',vi:"Đổi tầng",id:"Pindah lantai",th:"เปลี่ยนชั้น"})[lang];
     function transfer(next){
       if(!previous?.floor || !next?.floor || previous.building!==next.building || previous.floor===next.floor)return '';
       const a=annotations[next.building]||{};
@@ -4653,12 +4996,12 @@ function routeOptions(r,fromPlace=null,toPlace=null){
         const a=annotations[p.walk[k]]||{};
         return busEsc(a['name_'+lang]||a.name_en||a.name_ja)+(p.endFloors[k]?' '+p.endFloors[k]:'');
       });
-      const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire'})[lang]||'University guide';
+      const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire',vi:"Hướng dẫn của trường",id:"Panduan kampus",th:"คู่มือมหาวิทยาลัย"})[lang]||'University guide';
       if(change)steps.push(change);
       const bridgeName=p.endFloors.includes(null)?busEsc(name)+' · ':'';
       const departure=stop(order[0]);
       const near=centerExitPlans[departure.building]?.floors[parseInt(departure.floor,10)]?.find(e=>e.bridge===id);
-      const nearbyLabel={zh:'桥口附近房号',ja:'通路口近くの部屋',en:'Rooms by the walkway entrance',ko:'연결 통로 입구 근처 호실',hi:'पुल के प्रवेश के पास के कमरे',es:'Aulas junto a la entrada de la pasarela',fr:'Salles près de l’entrée de la passerelle'};
+      const nearbyLabel={zh:'桥口附近房号',ja:'通路口近くの部屋',en:'Rooms by the walkway entrance',ko:'연결 통로 입구 근처 호실',hi:'पुल के प्रवेश के पास के कमरे',es:'Aulas junto a la entrada de la pasarela',fr:'Salles près de l’entrée de la passerelle',vi:"Phòng gần đầu cầu",id:"Ruang dekat jembatan",th:"ห้องใกล้สะพาน"};
       const landmark=near?'<small class="bridge-landmark">'+(nearbyLabel[lang]||nearbyLabel.en)+' · '+near.near+'</small>':'';
       steps.push(bridgeName+stops.join(' → ')+' <a target="_blank" rel="noopener" href="'+p.floorSource+'">'+source+'</a>'+landmark);
       if(id!=='west12' && id!=='1388121576')return;
@@ -4666,14 +5009,22 @@ function routeOptions(r,fromPlace=null,toPlace=null){
       const approach=west ? ({
         zh:forward?'West 1 东侧阶梯入口在中央区一侧。进楼后找 9F 西侧连桥。过桥到 West 2 的 7F；往工学部前站，从 2F 自动门一侧出楼。':'从工学部前站往南穿过架空层，左转，黑色台阶后是 West 2 的自动门。这里是 2F，进楼后按 7F 连桥指示前往 West 1。',
         ja:forward?'センター地区側の東階段入口からウエスト1号館へ。9階西側の連絡橋を渡ると2号館7階です。工学部前バス停へは2階の自動ドア側へ。':'工学部前から南のピロティを抜けて左折。黒い階段の先の自動ドアが2号館2階の入口です。館内では7階の連絡橋へ。',
-        en:forward?'From the Center Zone, enter West 1 by the east steps. Find the west-side bridge on 9F to reach West 2 on 7F. For the Engineering bus stop, exit West 2 on 2F.':'From the Engineering bus stop, head south through the open ground floor and turn left. The automatic door beyond the black steps opens onto West 2 on 2F. Follow signs to the bridge on 7F.'
+        en:forward?'From the Center Zone, enter West 1 by the east steps. Find the west-side bridge on 9F to reach West 2 on 7F. For the Engineering bus stop, exit West 2 on 2F.':'From the Engineering bus stop, head south through the open ground floor and turn left. The automatic door beyond the black steps opens onto West 2 on 2F. Follow signs to the bridge on 7F.',
+        ko:forward?"중앙 구역에서 West 1 동쪽 계단으로 들어가 9층 서쪽 연결 통로로 West 2의 7층에 도착합니다. 공학부 정류장은 2층 자동문으로 나가세요.":"공학부 정류장에서 남쪽 필로티를 지나 좌회전하세요. 검은 계단 너머 자동문이 West 2의 2층입니다. 7층에서 West 1 연결 통로를 이용하세요.",
+        hi:forward?"Center Zone से पूर्वी सीढ़ियों द्वारा West 1 में प्रवेश करें। 9F के पश्चिमी पुल से West 2 के 7F पर जाएँ। इंजीनियरिंग बस स्टॉप के लिए 2F से निकलें।":"इंजीनियरिंग बस स्टॉप से खुले भूतल से दक्षिण जाकर बाएँ मुड़ें। काली सीढ़ियों के आगे स्वचालित दरवाज़ा West 2 के 2F पर है। 7F से West 1 का पुल लें।",
+        es:forward?"Desde Center, entre por las escaleras este de West 1. El puente oeste del 9F llega al 7F de West 2. Salga por el 2F para la parada de Ingeniería.":"Desde la parada de Ingeniería, cruce la planta abierta hacia el sur y gire a la izquierda. La puerta automática tras los escalones negros da al 2F de West 2. Suba al 7F para el puente a West 1.",
+        fr:forward?"Depuis Center, entrez dans West 1 par les marches à l’est. La passerelle ouest du 9F mène au 7F de West 2. Sortez au 2F pour l’arrêt Ingénierie.":"Depuis l’arrêt Ingénierie, traversez le préau vers le sud et tournez à gauche. La porte automatique après les marches noires mène au 2F de West 2. Rejoignez la passerelle vers West 1 au 7F.",
+        vi:forward?"Từ Center vào West 1 bằng thang phía đông. Qua cầu phía tây ở 9F đến 7F West 2. Ra cửa 2F để đến trạm Kỹ thuật.":"Từ trạm Kỹ thuật đi về nam qua tầng trống rồi rẽ trái. Cửa tự động sau bậc thang đen dẫn vào 2F West 2. Lên 7F qua cầu đến West 1.",
+        id:forward?"Dari Center masuk West 1 lewat tangga timur. Jembatan barat di 9F menuju 7F West 2. Keluar di 2F untuk halte Teknik.":"Dari halte Teknik ke selatan melalui kolong gedung lalu belok kiri. Pintu otomatis setelah tangga hitam menuju 2F West 2. Naik ke 7F untuk jembatan ke West 1.",
+        th:forward?"จาก Center ขึ้นบันไดฝั่งตะวันออกเข้า West 1 ใช้สะพานฝั่งตะวันตกชั้น 9 ไปชั้น 7 ของ West 2 ออกชั้น 2 เพื่อไปป้ายวิศวกรรมศาสตร์":"จากป้ายวิศวกรรมศาสตร์ผ่านใต้ถุนไปทางใต้แล้วเลี้ยวซ้าย ประตูอัตโนมัติหลังบันไดสีดำคือชั้น 2 ของ West 2 ขึ้นชั้น 7 เพื่อข้ามไป West 1"
       }) : ({
         zh:'桥头在两馆的中庭侧。Center 1 正门在 Big Orange 一侧的 1F；Center 2 的 3F 桥头靠近电梯与楼梯。',
         ja:'渡り廊下は両館の中庭側です。1号館の正面玄関はビッグオレンジ側の1階、2号館の3階橋口は階段・EVの近くです。',
-        en:'Both ends face the courtyard. Center 1 has its main entrance on 1F on the Big Orange side. The Center 2 bridge end is by the stairs and lift on 3F.'
+        en:'Both ends face the courtyard. Center 1 has its main entrance on 1F on the Big Orange side. The Center 2 bridge end is by the stairs and lift on 3F.',
+        ko:"양쪽 모두 안뜰을 향합니다. Center 1 정문은 Big Orange 쪽 1층에 있고 Center 2의 3층 연결 통로는 계단과 엘리베이터 옆입니다.",hi:"दोनों सिरे आँगन की ओर हैं। Center 1 का मुख्य द्वार Big Orange की ओर 1F पर है। Center 2 में पुल 3F पर सीढ़ियों और लिफ्ट के पास है।",es:"Ambos extremos dan al patio. La entrada de Center 1 está en 1F hacia Big Orange. En Center 2 el puente está junto a la escalera y el ascensor en 3F.",fr:"Les deux accès donnent sur la cour. Entrée de Center 1 au 1F côté Big Orange. Côté Center 2, la passerelle est près des escaliers et de l’ascenseur au 3F.",vi:"Hai đầu cầu hướng vào sân trong. Cửa chính Center 1 ở 1F phía Big Orange. Đầu cầu Center 2 ở 3F gần thang bộ và thang máy.",id:"Kedua ujung menghadap halaman dalam. Pintu utama Center 1 di 1F sisi Big Orange. Di Center 2 jembatan dekat tangga dan lift 3F.",th:"ทั้งสองฝั่งหันเข้าลานใน ทางเข้า Center 1 อยู่ชั้น 1 ฝั่ง Big Orange ฝั่ง Center 2 อยู่ชั้น 3 ใกล้บันไดและลิฟต์"
       });
       const entrySource=west?'http://qu-concrete.com/access/west2/':p.floorSource.replace('#page=202','#page=203');
-      const entryLabel=({zh:'入口指引',ja:'入口案内',en:'Entrance guide'})[lang]||'Entrance guide';
+      const entryLabel=({zh:'入口指引',ja:'入口案内',en:'Entrance guide',ko:"입구 안내",hi:"प्रवेश मार्ग",es:"Guía de entrada",fr:"Accès",vi:"Lối vào",id:"Petunjuk masuk",th:"ทางเข้า"})[lang]||'Entrance guide';
       guides.push('<details><summary>'+entryLabel+' · '+busEsc(name)+'</summary>'+busEsc(approach[lang]||approach.en)
         +' <a target="_blank" rel="noopener" href="'+entrySource+'">'+entryLabel+' ↗</a></details>');
     });
@@ -4694,7 +5045,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
 function stairRouteNote(stairs){
   if(!stairs?.length)return '';
   const metres=stairs.reduce((sum,[a,b])=>sum+Math.hypot((b[1]-a[1])*MLON,(b[0]-a[0])*MLAT),0);
-  const label=({zh:'已标注的室外台阶',ja:'地図に記載の屋外階段',en:'Mapped outdoor stairs',ko:'지도에 표시된 야외 계단',hi:'मानचित्र पर चिह्नित बाहरी सीढ़ियाँ',es:'Escaleras exteriores cartografiadas',fr:'Escaliers extérieurs cartographiés'})[lang];
+  const label=({zh:'已标注的室外台阶',ja:'地図に記載の屋外階段',en:'Mapped outdoor stairs',ko:'지도에 표시된 야외 계단',hi:'मानचित्र पर चिह्नित बाहरी सीढ़ियाँ',es:'Escaleras exteriores cartografiadas',fr:'Escaliers extérieurs cartographiés',vi:"Cầu thang ngoài trời trên bản đồ",id:"Tangga luar di peta",th:"บันไดกลางแจ้งบนแผนที่"})[lang];
   return '<br><small>'+label+' · '+(metres<1?'&lt;1':Math.round(metres))+' m</small>';
 }
 function markWalkways(ids){
@@ -4728,7 +5079,8 @@ function drawRoute(preference='shorter',fit=true) {
       ko:'안내 자료에는 West 3·4가 함께 표시되어 있습니다. 이용할 건물을 확인하세요.',
       hi:'निर्देशिका में West 3 और 4 एक साथ हैं। पहले सही भवन की पुष्टि करें।',
       es:'El directorio agrupa West 3 y 4. Confirma el edificio antes de salir.',
-      fr:'L’annuaire regroupe West 3 et 4. Vérifiez le bâtiment avant de partir.'
+      fr:'L’annuaire regroupe West 3 et 4. Vérifiez le bâtiment avant de partir.',
+      vi:"Danh mục gộp West 3 và 4. Hãy xác nhận tòa nhà.",id:"Direktori menggabungkan West 3 dan 4. Pastikan gedung tujuan.",th:"รายชื่อรวม West 3 และ 4 โปรดตรวจสอบอาคาร"
     };
     const note=sharedWest?verify[lang]:T('sameBuilding');
     setBarPart('route-status',endpoints+note+detail);
@@ -4785,14 +5137,15 @@ function drawRoute(preference='shorter',fit=true) {
   ];
 
   const total = Math.round(dist);
-  const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied'};
-  const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier'};
+  const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied',vi:"Quãng đường đi bộ theo phương ngang",id:"Jarak jalan kaki horizontal",th:"ระยะเดินแนวราบ"};
+  const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier',vi:"Đường trong nhà · chưa rõ chiều dài hành lang",id:"Dalam gedung · jarak koridor belum pasti",th:"ในอาคาร · ยังไม่ยืนยันระยะทางเดิน"};
   const summary=r.floorGuide?indoorSummary[lang]:r.bridges?(distanceLabel[lang]||distanceLabel.en)+' · '+total+' m':T('route')(total, Math.max(1, Math.round(total / 80)));
   const approachLabel={
     zh:['入口位置估算','楼旁步道，入口待核实'],ja:['入口位置は概算','建物付近の歩道・入口未確認'],
     en:['Approximate entrance','Nearby path · entrance unverified'],ko:['추정 출입구','건물 근처 보도 · 출입구 미확인'],
     hi:['अनुमानित प्रवेश','पास का पैदल मार्ग · प्रवेश अपुष्ट'],es:['Entrada aproximada','Sendero cercano · entrada sin verificar'],
-    fr:['Entrée approximative','Chemin proche · entrée à confirmer']
+    fr:['Entrée approximative','Chemin proche · entrée à confirmer'],
+    vi:["Lối vào ước tính","Lối đi gần tòa nhà · chưa rõ lối vào"],id:["Perkiraan pintu masuk","Jalur terdekat · pintu belum pasti"],th:["ทางเข้าโดยประมาณ","ทางเดินใกล้อาคาร · ยังไม่ยืนยันทางเข้า"]
   }[lang];
   const approaches=r.approaches?.map((a,i)=>a?'<br><small class="approach'+(i?' end':'')+'">'+
     (a.door?busEsc(facName(a.door))+' · '+approachLabel[0]:approachLabel[1])+'</small>':'').join('');
@@ -4874,20 +5227,20 @@ const officeTerms = {
   certificate: '证明打印机|打印在学证明|certificate machine|enrollment certificate|증명서 발급기|प्रमाणपत्र मशीन|máquina de certificados|borne de certificats'
 };
 const typeTerms = {
-  vending_machine: '自动售货机|自动贩卖机|自販機|vending machine|자판기|स्वचालित बिक्री मशीन|वेंडिंग मशीन|máquina expendedora|distributeur automatique',
-  convenience: '便利店|コンビニ|convenience store|편의점|सुविधा स्टोर|tienda de conveniencia|supérette',
-  books: '书店|書店|bookstore|bookshop|서점|किताब की दुकान|librería|librairie',
-  cafe: '咖啡店|カフェ|coffee shop|café|카페|कैफ़े|café-bar',
-  library: '图书馆|図書館|library|도서관|पुस्तकालय|biblioteca|bibliothèque|tushuguan|toshokan'
+  vending_machine: '自动售货机|自动贩卖机|自販機|vending machine|자판기|स्वचालित बिक्री मशीन|वेंडिंग मशीन|máquina expendedora|distributeur automatique|máy bán hàng tự động|mesin penjual otomatis|ตู้จำหน่ายสินค้า',
+  convenience: '便利店|コンビニ|convenience store|편의점|सुविधा स्टोर|tienda de conveniencia|supérette|cửa hàng tiện lợi|minimarket|ร้านสะดวกซื้อ',
+  books: '书店|書店|bookstore|bookshop|서점|किताब की दुकान|librería|librairie|nhà sách|toko buku|ร้านหนังสือ',
+  cafe: '咖啡店|カフェ|coffee shop|café|카페|कैफ़े|café-bar|quán cà phê|kedai kopi|ร้านกาแฟ',
+  library: '图书馆|図書館|library|도서관|पुस्तकालय|biblioteca|bibliothèque|tushuguan|toshokan|thư viện|perpustakaan|ห้องสมุด'
 };
 const categoryTerms = {
-  toilet:'toilettes|sanitarios|トイレ|お手洗|卫生間|化粧室|洗手間|cesuo|ximianjian|toire|शौचालय',
-  eat:'canteen|dining hall|学生食堂|shítáng|shokudo|comedor|cantine|구내식당|भोजनालय',
-  parking:'parking lot|car park|estacionamiento|駐車場|tingchechang',
-  bus:'busstation|busstop|公交车站|公共汽车站|公車站|버스 정류장|बस स्टॉप',
+  toilet:'toilettes|sanitarios|トイレ|お手洗|卫生間|化粧室|洗手間|cesuo|ximianjian|toire|शौचालय|nhà vệ sinh|toilet umum|kamar kecil|ห้องสุขา',
+  eat:'canteen|dining hall|学生食堂|shítáng|shokudo|comedor|cantine|구내식당|भोजनालय|nhà ăn|căng tin|kantin|rumah makan|โรงอาหาร',
+  parking:'parking lot|car park|estacionamiento|駐車場|tingchechang|bãi đỗ xe|bãi đậu xe|tempat parkir|ลานจอดรถ',
+  bus:'busstation|busstop|公交车站|公共汽车站|公車站|버스 정류장|बस स्टॉप|trạm xe buýt|bến xe buýt|halte bus|halte|ป้ายรถเมล์|ป้ายรถบัส',
   aed:'defibrillator|除颤仪|自动体外除颤器|心臟除顫器',
   atm:'cash machine|提款机|取款机|提款機|atm machine',
-  gate:'campus gate|校园入口|出入口', health:'health centre|health center|校医院|医务室|infirmary'
+  gate:'campus gate|校园入口|出入口', health:'health centre|health center|校医院|医务室|infirmary|phòng khám|trạm y tế|pusat kesehatan|ห้องพยาบาล'
 };
 function words(s) { return s ? s.split('|') : []; }
 function names(o) { return [o.name_zh,o.name_ja,o.name_en,o.name]; }
@@ -4995,9 +5348,26 @@ function indexClassroom(room,labels){
 const roomBlock=/(west(?:\s*zone)?|ウエスト|西区?|w|east(?:\s*zone)?|イースト|[东東]区?|e|center(?:\s*zone)?|センター|中心区?|中央区?|c)\s*([1-9一二三四五六七八九])(?:\s*[号號][館馆棟楼樓])?/;
 const separateBlock=new RegExp('(?:^|[\\s,·・/])'+roomBlock.source+'(?=$|[\\s,·・/])');
 const leadingBlock=new RegExp('^'+roomBlock.source);
+// 搜索框既能读课表里的 3F，也能读界面显示的楼层和教室名称。
+// 只对教室解析使用这些替换，保留地名、教师名和正式房号的原文。
+const searchDigits=s=>s.replace(/[०-९๐-๙]/g,c=>String(c.charCodeAt(0)-(c<'๐'?0x966:0xe50)));
+function wordAlternatives(labels){
+  const terms=labels.flatMap(label=>{
+    const literal=label.normalize('NFKC').toLowerCase().trim();
+    return [literal,literal.replace(/\p{Script=Latin}/gu,c=>c.normalize('NFD').replace(/\p{M}/gu,''))];
+  });
+  return [...new Set(terms)].filter(Boolean).sort((a,b)=>b.length-a.length)
+    .map(s=>s.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&').replace(/\s+/g,'\\s*')).join('|');
+}
+const roomWords=wordAlternatives(Object.values(I18N).flatMap(d=>[d.classroom,d.facultyRoom]));
+const floorWords=wordAlternatives(Object.values(I18N).map(d=>d.floorPattern.split('{n}')[0]).concat('piso','मंज़िल'));
+const floorPrefix=new RegExp('(^|[\\s,·・/(])(?:'+floorWords+')\\s*(\\d{1,2})(?!\\d)','gu');
+const roomPrefix=new RegExp('^(?:'+roomWords+')\\s*(?=[a-z]?[- ]?\\d)','iu');
 function roomScope(query){
-  const input=query.normalize('NFKC').toLowerCase().trim()
+  const input=searchDigits(query.normalize('NFKC')).toLowerCase().trim()
     .replace(/[:_]/g,' ')
+    .replace(floorPrefix,'$1$2f')
+    .replace(/(\d)\s*층/g,'$1f')
     .replace(/\b([wec])[-‐‑ー](\d)(?=[\s,·・/-])/g,'$1$2')
     .replace(/\(\s*((?:\d{1,2}|[一二三四五六七八九])\s*(?:f|階|楼|樓|层|層)|[a-z]?-?\d{3,4}(?:号?室)?)\s*\)/g,' $1 ');
   const prefix=input.match(separateBlock) || input.match(leadingBlock);
@@ -5029,7 +5399,7 @@ function roomScope(query){
   if(!letter && literal && roomsByBlock.get(block)?.some(row=>row.numbers.has(literal))){
     return {block,floor:level?String(digit(level[1])):'',number:literal};
   }
-  tail=tail.replace(/^(?:room|classroom|教室|講義室|讲义室|演習室|演习室)(?=[a-z]?[- ]?\d)/,'')
+  tail=tail.replace(roomPrefix,'').replace(/^(?:講義室|讲义室|演習室|演习室)(?=[a-z]?[- ]?\d)/,'')
     .replace(/(\d)(?:[号號]?(?:教)?室|[号號]|講義室|讲义室|演習室|演习室)$/,'$1');
   if(letter){
     if(!roomsByBlock.get(block)?.some(row=>row.wing.startsWith(letter)) ||
@@ -5046,7 +5416,7 @@ function roomScope(query){
 function findClassrooms(query){
   const hit=room=>({kind:'room',obj:room,score:132,exact:true,fuzzy:false});
   // E101 是房号，E1 01 是楼栋加部分房号。去掉分隔符前先检查原写法。
-  const bare=query.replace(/(\d)\s*(?:[号號]?(?:教)?室|[号號])$/,'$1').trim();
+  const bare=searchDigits(query.normalize('NFKC')).replace(roomPrefix,'').replace(/(\d)\s*(?:[号號]?(?:教)?室|[号號])$/,'$1').trim();
   const code=PlaceSearch.normalize(bare);
   if(/^(?:[a-z][\s‐‑ー-]*)?\d{3,5}$|^\d{3}-\d$/i.test(bare) && roomsByNumber.has(code)){
     return roomsByNumber.get(code).map(hit);
@@ -5103,7 +5473,7 @@ function buildPlaceSearch(refreshFaculty=true) {
   }
   for(const o of offices) {
     const more=officeTerms[o.id] || (o.id.startsWith('off-cert-') ? officeTerms.certificate : '');
-    add('office',o,names(o),[...(o.aliases||[]),...words(more),o.room,'办公室','事務室','office','사무실','कार्यालय','oficina','bureau',...(o.name_ja.includes('学務課')?['학무과']:[])],[o.buildingName_ja,o.buildingName_zh,...names(annotations[o.building]||{}),o.floor]);
+    add('office',o,names(o),[...(o.aliases||[]),...words(more),o.room,'办公室','事務室','office','사무실','कार्यालय','oficina','bureau','văn phòng','kantor','สำนักงาน',...(o.name_ja.includes('学務課')?['학무과']:[])],[o.buildingName_ja,o.buildingName_zh,...names(annotations[o.building]||{}),o.floor]);
   }
   for(const e of elsewhere) add('elsewhere',e,names(e),e.aliases);
   for(const b of buildings) {
@@ -5112,8 +5482,8 @@ function buildPlaceSearch(refreshFaculty=true) {
     if(!labels.length) continue;
     const aliases=[...(a.aliases||[]),...shortCodes(labels.join(' '))];
     if(a.cat==='library') aliases.push(...words(typeTerms.library));
-    if(a.name_en==='Science and Technology Library') aliases.push(...words('理科图书馆|이공계 도서관|science library|biblioteca de ciencias|bibliothèque scientifique|विज्ञान पुस्तकालय'));
-    if(a.name_en==='Central Library') aliases.push(...words('中央図書館|central lib|中央圖書館|중앙도서관|केंद्रीय पुस्तकालय|biblioteca central|bibliothèque centrale|zhongyangtushuguan|chuo toshokan'));
+    if(a.name_en==='Science and Technology Library') aliases.push(...words('理科图书馆|이공계 도서관|science library|biblioteca de ciencias|bibliothèque scientifique|विज्ञान पुस्तकालय|thư viện khoa học|perpustakaan sains|ห้องสมุดวิทยาศาสตร์'));
+    if(a.name_en==='Central Library') aliases.push(...words('中央図書館|central lib|中央圖書館|중앙도서관|केंद्रीय पुस्तकालय|biblioteca central|bibliothèque centrale|zhongyangtushuguan|chuo toshokan|thư viện trung tâm|perpustakaan pusat|ห้องสมุดกลาง'));
     add('building',b,labels,aliases);
   }
   for(const p of pois) add('poi',p,names(p));
@@ -5154,7 +5524,7 @@ function buildPlaceSearch(refreshFaculty=true) {
 function nearbyPlaces(query) {
   // 两段都能确认时才按地标计算距离，避免误把整条问句当作某个站名。
   const before=query.match(/^(.+?)(?:附近的?|旁边的?|の近くの|\s+근처(?:의)?\s*)(.+)$/u);
-  const after=query.match(/^(.+?)\s+(?:near|près de|cerca de)\s+(.+)$/iu);
+  const after=query.match(/^(.+?)(?:\s+(?:near|près de|cerca de|gần|gan|dekat|di dekat)\s+|\s*ใกล้\s*)(.+)$/iu);
   if(!before && !after) return [];
   const category=rankedPlaces(before ? before[2] : after[1]).find(r=>r.kind==='category' && r.exact);
   const anchors=rankedPlaces(before ? before[1] : after[2]);
@@ -5417,17 +5787,25 @@ $('q').addEventListener('input', () => {
         <span class="r-sub">${roomBuilding(r.obj, b)}</span>
         <span class="r-floor">${roomFloor(r.obj)}</span></button>`;
     }
-    if (r.kind === 'building')
-      return `<div class="result-item" data-i="${i}"><div class="r-name">${busEsc(nameOf(r.obj))}${fz}</div>${nearby}</div>`;
+    if (r.kind === 'building') {
+      const a=annotations[r.obj.properties.id] || {};
+      const primary=nameOf(r.obj);
+      const sign=lang==='ja'?a.name_en:a.name_ja;
+      const secondary=sign && sign!==primary?'<div class="r-sub" lang="'+(lang==='ja'?'en':'ja')+'">'+busEsc(sign)+'</div>':'';
+      return `<div class="result-item" data-i="${i}"><div class="r-name">${busEsc(primary)}${fz}</div>${secondary}${nearby}</div>`;
+    }
+
     if (r.kind === 'facility') {
       const c = catOfType(r.obj.type);
       // 副行写类别名，让「ローソン」一眼看出是便利店，而不是又一栋不知道干嘛的楼
       const center=map.getCenter();
       const meters=Math.round(distM(r.obj.lon,r.obj.lat,center.lng,center.lat));
-      const sub = r.obj.building ? facilityWhere(r.obj) : c ? ((I18N[lang].chip || I18N.en.chip)[c] || c) : r.obj.type;
+      const sub = r.obj.building ? facilityWhere(r.obj) : c ? T('chip')[c] : '';
+      const title=facName(r.obj) || sub;
+      const detail=[sub!==title && sub,!r.near && meters+' m'].filter(Boolean).join(' · ');
       return `<div class="result-item" data-i="${i}">
-        <div class="r-name">${c ? CATS[c].icon : '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'} ${busEsc(facName(r.obj) || sub)}${fz}</div>
-        <div class="r-sub">${busEsc(sub)}${r.near ? '' : ' · ' + meters + ' m'}</div>${nearby}</div>`;
+        <div class="r-name">${c ? CATS[c].icon : '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'} ${busEsc(title)}${fz}</div>
+        ${detail ? '<div class="r-sub">'+busEsc(detail)+'</div>' : ''}${nearby}</div>`;
     }
     return `<div class="result-item" data-i="${i}">
       <div class="r-name">${(POI_ICON[r.obj.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>')} ${poiName(r.obj)}${fz}</div></div>`;
@@ -5521,14 +5899,14 @@ const centerExitPlans={
   }}
 };
 function floorExitList(exits){
-  const courtyard={zh:'中庭侧',ja:'中庭側',en:'Courtyard side',ko:'중정 쪽',hi:'आँगन की ओर',es:'Lado del patio',fr:'Côté cour'};
+  const courtyard={zh:'中庭侧',ja:'中庭側',en:'Courtyard side',ko:'중정 쪽',hi:'आँगन की ओर',es:'Lado del patio',fr:'Côté cour',vi:"Phía sân trong",id:"Sisi halaman dalam",th:"ฝั่งลานใน"};
   const sides={east:T('eastSide'),west:T('westSide'),court:courtyard[lang]||courtyard.en};
   return '<ul class="floor-exits">'+exits.map(e=>`<li><span class="exit-arrow" aria-hidden="true">${e.arrow}</span> ${sides[e.side]} · ${e.near} → <b>${e.to}</b></li>`).join('')+'</ul>';
 }
 function buildingFloorExits(id){
   const plan=centerExitPlans[id];
   if(!plan)return '';
-  const title={zh:'楼层图上的通行方向',ja:'フロア案内図の行先',en:'Directions on the floor plan',ko:'층별 안내도의 이동 방향',hi:'तल के नक्शे पर दिशाएँ',es:'Direcciones en el plano',fr:'Directions sur le plan'};
+  const title={zh:'楼层图上的通行方向',ja:'フロア案内図の行先',en:'Directions on the floor plan',ko:'층별 안내도의 이동 방향',hi:'तल के नक्शे पर दिशाएँ',es:'Direcciones en el plano',fr:'Directions sur le plan',vi:"Hướng đi trên sơ đồ tầng",id:"Arah pada denah",th:"ทิศทางบนแผนผัง"};
   const rows=Object.entries(plan.floors).map(([floor,exits])=>'<b>'+floor+'F</b>'+floorExitList(exits)).join('');
   return `<details class="indoor-list floor-exit-guide"><summary>${title[lang]||title.en}</summary>${rows}
     <a class="room-plan-link" target="_blank" rel="noopener noreferrer" href="https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=${plan.page}">${T('officialPlan')} ↗</a></details>`;
@@ -5599,7 +5977,8 @@ function sheetCopy(){
     ko:['층별 안내','구역 개요','흰색은 통로·공용 공간, 사선은 개방부'],
     hi:['तल के नक्शे','क्षेत्र का नक्शा','सफ़ेद: रास्ते या खुली जगह · तिरछी रेखाएँ: खाली भाग'],
     es:['Planos','Zonas','Blanco: paso o espacio abierto · Rayado: vacío'],
-    fr:['Plans','Vue des zones','Blanc : passage ou espace ouvert · Hachures : vide']
+    fr:['Plans','Vue des zones','Blanc : passage ou espace ouvert · Hachures : vide'],
+    vi:["Sơ đồ tầng","Sơ đồ khu vực","Trắng là lối đi hoặc không gian mở, gạch chéo là khoảng thông tầng"],id:["Denah lantai","Skema zona","Putih untuk jalur atau ruang terbuka, arsiran untuk rongga antarlantai"],th:["แผนผังชั้น","แผนผังโซน","สีขาวคือทางเดินหรือพื้นที่เปิด ลายเฉียงคือช่องเปิดระหว่างชั้น"]
   })[lang];
 }
 
@@ -5633,7 +6012,7 @@ function floorSheet(room,sheet,full=false){
   let note=sheet.area?'<small>'+busEsc(sheet.area)+'</small>':'';
   if(sheet.numberUrl){
     const roomSource=room.source?.startsWith('https://ag.kyushu-u.ac.jp/')?room.source:sheet.numberUrl;
-    const numbers=({zh:'房号图',ja:'部屋番号',en:'Room IDs',ko:'호실 번호',hi:'कमरा नंबर',es:'Números',fr:'Numéros'})[lang];
+    const numbers=({zh:'房号图',ja:'部屋番号',en:'Room IDs',ko:'호실 번호',hi:'कमरा नंबर',es:'Números',fr:'Numéros',vi:"Số phòng",id:"Nomor ruang",th:"เลขห้อง"})[lang];
     note+='<a target="_blank" rel="noopener noreferrer" href="'+busEsc(roomSource)+'">'+numbers+' ↗</a>';
   }
   note+=full && sheet.voids && !sheet.library?'<small>'+sheetCopy()[2]+'</small>':'';
@@ -5682,7 +6061,8 @@ function floorCopy(){
     ko:['확대','공식 도면','외부 계단','닫기','호실 번호 선택','중앙'],
     hi:['बड़ा करें','आधिकारिक नक्शा','बाहरी सीढ़ियाँ','बंद करें','कमरा चुनें','मध्य'],
     es:['Ampliar','Plano oficial','Escalera exterior','Cerrar','Elige una sala','Centro'],
-    fr:['Agrandir','Plan officiel','Escalier extérieur','Fermer','Choisir une salle','Milieu']
+    fr:['Agrandir','Plan officiel','Escalier extérieur','Fermer','Choisir une salle','Milieu'],
+    vi:["Phóng to","Bản gốc","Cầu thang ngoài trời","Đóng","Chọn số phòng","Giữa"],id:["Perbesar","Denah resmi","Tangga luar","Tutup","Pilih nomor ruang","Tengah"],th:["ขยาย","ต้นฉบับ","บันไดภายนอก","ปิด","เลือกเลขห้อง","ส่วนกลาง"]
   })[lang];
 }
 // 放大图只用于查房间。选择后回到同一地图锚点，沿用教室原有的路线绑定。
@@ -5728,7 +6108,7 @@ function showFloorDialog(room,building,select){
     const fit=document.createElement('button');
     fit.type='button';
     fit.className='fit-floor';
-    const fitLabel=({zh:'看整层',ja:'全体図',en:'Full floor',ko:'전체 층',hi:'पूरा तल',es:'Toda la planta',fr:'Étage entier'})[lang];
+    const fitLabel=({zh:'看整层',ja:'全体図',en:'Full floor',ko:'전체 층',hi:'पूरा तल',es:'Toda la planta',fr:'Étage entier',vi:"Cả tầng",id:"Seluruh lantai",th:"ทั้งชั้น"})[lang];
     fit.textContent=fitLabel;
     fit.setAttribute('aria-pressed','false');
     dialog.querySelector('header button').before(fit);
@@ -5901,7 +6281,8 @@ function westChoiceText(){
     ko:['두 건물의 목록이 통합되어 있습니다. 시간표를 확인하고 건물을 선택하세요.','직접 선택','검색한 건물'],
     hi:['दोनों भवनों की साझा सूची है। समय सारिणी देखकर भवन चुनें।','आपका चयन','खोजा गया भवन'],
     es:['La lista reúne ambos edificios. Consulta tu horario y elige uno.','Tu elección','Edificio buscado'],
-    fr:['Les deux bâtiments sont regroupés. Vérifiez votre emploi du temps et choisissez un bâtiment.','Votre choix','Bâtiment recherché']
+    fr:['Les deux bâtiments sont regroupés. Vérifiez votre emploi du temps et choisissez un bâtiment.','Votre choix','Bâtiment recherché'],
+    vi:["Danh mục gộp hai tòa. Kiểm tra lịch học rồi chọn tòa nhà.","Đã chọn","Tòa đã tìm"],id:["Dua gedung digabung. Periksa jadwal kuliah dan pilih gedung.","Pilihan Anda","Gedung yang dicari"],th:["ข้อมูลรวมสองอาคาร โปรดดูตารางเรียนแล้วเลือกอาคาร","อาคารที่เลือก","อาคารที่ค้นหา"]
   })[lang];
 }
 function openRoom(room,source={}) {
@@ -6025,8 +6406,10 @@ function gotoResult(r) {
     if (!b) return;
     const lonlat0 = centroidOf(b);
     const ll0 = [lonlat0[1], lonlat0[0]];
-    const where = [o.floor ? roomFloor(o) : '', o.room].filter(Boolean).join(' ');
-    const title = `${poiName(o)}\n${nameOf(b)}${where ? ' ' + where : ''}`;
+    const title = () => {
+      const where = [o.floor ? roomFloor(o) : '', o.room].filter(Boolean).join(' ');
+      return `${poiName(o)}\n${nameOf(b)}${where ? ' ' + where : ''}`;
+    };
     map.setView(ll0, 18, {animate:false});
     openFeaturePopup(L.latLng(ll0), title, null, lonlat0, null, {office:o.id});
     return;
@@ -6046,9 +6429,9 @@ function gotoResult(r) {
   if (r.kind === 'room') { openRoom(r.obj,r); return; }
   let lonlat, title;
   if (r.kind === 'building') {
-    lonlat = centroidOf(r.obj); title = nameOf(r.obj);
+    lonlat = centroidOf(r.obj); title = () => nameOf(r.obj);
   } else {
-    lonlat = [r.obj.lon, r.obj.lat]; title = poiName(r.obj);
+    lonlat = [r.obj.lon, r.obj.lat]; title = () => poiName(r.obj);
   }
   const ll = [lonlat[1], lonlat[0]];
   map.setView(ll, 18, {animate:false});
@@ -6069,8 +6452,19 @@ function setMapLanguage(next) {
   lang = next;
   try { localStorage.setItem('kyudai-lang', lang); } catch (_) { /* 当前会话仍可切换语言 */ }
   if (!$('langswitch').options.length) return;
+  const refreshPlace=map._popup?.isOpen() && map._popup.options.refreshPlace;
   applyLang();
-  if (resultsDiv.style.display === 'block' && $('q').value) $('q').dispatchEvent(new Event('input'));
+  if(refreshPlace)refreshPlace();
+  if(locationMessage)refreshLocationStatus();
+  if (resultsDiv.style.display === 'block') {
+    // 通过分类按钮展开的列表可以没有搜索词，输入框里也可能保留上次查询。
+    if(activeCat && resultsDiv.querySelector('.cat-place')){
+      const offset=resultsDiv.scrollTop;
+      showCatResults(activeCat);
+      showDirectoryStatus();
+      resultsDiv.scrollTop=offset;
+    }else if($('q').value)$('q').dispatchEvent(new Event('input'));
+  }
   if (routeFrom && routeTo) drawRoute(routePreference,false);
   else if (routeTo || routeFrom) showPendingRoute();
   map.eachLayer(layer => { if (layer instanceof L.Popup) layer.update(); });
@@ -6100,6 +6494,26 @@ function drawHE10View() {
 function queueHE10View() {
   cancelAnimationFrame(studyFrame);studyFrame=requestAnimationFrame(drawHE10View);
 }
+function localizeModel(model) {
+  const ui=MapUI[lang], panel=$('he10-controls'),part=CampusParts[model.id];
+  const names=annotations[model.id]||{};
+  const title=poiName(names) || (model===HE10?'HE10':model===Gym?I18N[lang].cat.sports:'3D');
+  panel.querySelector('strong').textContent=title;
+  panel.setAttribute('aria-label',title);
+  $('he10-exit').textContent=ui.back;
+  $('he10-bearing').previousSibling.textContent=ui.rotate;
+  $('he10-pitch').previousSibling.textContent=ui.tilt;
+  $('he10-sources').querySelector('a').textContent='1F · '+floorCopy()[1];
+  panel.querySelectorAll('[data-model-text]').forEach(node=>node.textContent=ui[node.dataset.modelText]);
+  const info=$('part-sources');
+  if(!info.hidden){
+    const link=document.createElement('a');
+    link.target='_blank';link.rel='noopener';link.href=CampusFacades[model.id].url;
+    link.textContent=ui.photos;
+    const note=part?ui.base+' · '+part.parts.map(p=>p.base.toFixed(2)+' → '+p.roof.toFixed(2)).join(' / ')+' m':ui.photoNote;
+    info.replaceChildren(note+' · ',link);
+  }
+}
 function enterHE10(model=HE10) {
   if(studyView)return;
   cameraControls.finish();
@@ -6114,12 +6528,9 @@ function enterHE10(model=HE10) {
   $('gym-sources').hidden=!gym;$('he10-sources').hidden=model!==HE10;
   const pavilion=TimberPavilions.models[model.id];
   $('part-sources').hidden=!part && !pavilion;
-  if(pavilion)$('part-sources').innerHTML='木造平屋 · 挑檐和柱距按照片估算 · <a target="_blank" rel="noopener" href="'+CampusFacades[model.id].url+'">校方实拍与建筑概要</a>';
-  if(part)$('part-sources').innerHTML=part.parts.length+' 段屋面标高 '+part.parts.map(p=>p.roof.toFixed(2)).join(' / ')+' m · <a target="_blank" rel="noopener" href="'+CampusFacades[model.id].url+'">校方外观照</a>';
+  localizeModel(model);
   $('gym-version').value='detail';CampusAtlas.camera.cityReference=false;
-  const title=gym?'综合体育馆':part?(model.id==='165694557'?'Big Orange':'超高压电子显微镜栋'):(model.title || 'HE10 · 建筑构造实验楼');
-  $('he10-controls').querySelector('strong').textContent=title;
-  $('he10-controls').setAttribute('aria-label',title);
+
   $('he10-bearing').value=gym?110:part?-30:110;$('he10-pitch').value=19;
   drawHE10View();$('he10-bearing').focus({preventScroll:true});
 }
@@ -6178,11 +6589,13 @@ $('atlas-mode').onclick=()=>{
 $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampusView();};
 function applyLang() {
   document.documentElement.lang = lang;
-  const controls=({ja:['鳥瞰表示','地図を回転'],en:['Bird’s-eye view','Rotate map']})[lang]||['鸟瞰视图','旋转地图'];
+  const ui=MapUI[lang];
+  document.title=ui.mapTitle;
+  if(studyView) localizeModel(studyView.model);
   syncBusDataControl();
-  $('atlas-fit').title=({ja:'キャンパス全体',en:'Campus overview'})[lang]||'全校范围';
+  $('atlas-fit').title=ui.overview;
   $('atlas-fit').setAttribute('aria-label',$('atlas-fit').title);
-  $('atlas-mode').title=controls[0]; $('atlas-mode').setAttribute('aria-label',controls[0]);
+  $('atlas-mode').title=ui.aerial; $('atlas-mode').setAttribute('aria-label',ui.aerial);
   cameraControls.setLanguage(lang);
   setSearchHint();
   const sel = document.getElementById('langswitch');
