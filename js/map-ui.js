@@ -2,6 +2,7 @@
 const MapUI = {
   "zh": {
     "feedback": {
+      "star": "地图帮到你了吗？欢迎去 GitHub 点个 Star",
       "label": "地图反馈",
       "prompt": "哪里有误，或有什么建议？",
       "attach": "附上地点",
@@ -51,6 +52,7 @@ const MapUI = {
   },
   "ja": {
     "feedback": {
+      "star": "地図が役に立ったら、GitHub で Star をいただけるとうれしいです。",
       "label": "地図へのフィードバック",
       "prompt": "間違っている箇所や改善案を教えてください。",
       "attach": "場所を添付",
@@ -100,6 +102,7 @@ const MapUI = {
   },
   "en": {
     "feedback": {
+      "star": "Found the map helpful? Give it a Star on GitHub.",
       "label": "Map feedback",
       "prompt": "What needs correcting or improving?",
       "attach": "Include place",
@@ -149,6 +152,7 @@ const MapUI = {
   },
   "ko": {
     "feedback": {
+      "star": "지도가 유용했다면 GitHub에서 Star를 눌러 주세요.",
       "label": "지도 피드백",
       "prompt": "잘못된 정보나 개선할 점을 알려 주세요.",
       "attach": "장소 첨부",
@@ -198,6 +202,7 @@ const MapUI = {
   },
   "hi": {
     "feedback": {
+      "star": "नक्शा काम आया? GitHub पर Star देकर हमारा साथ दें।",
       "label": "मानचित्र पर सुझाव",
       "prompt": "क्या गलत है या क्या सुधारना चाहिए?",
       "attach": "स्थान जोड़ें",
@@ -247,6 +252,7 @@ const MapUI = {
   },
   "es": {
     "feedback": {
+      "star": "¿Te ha servido el mapa? Dale una estrella (Star) en GitHub.",
       "label": "Comentarios sobre el mapa",
       "prompt": "¿Qué habría que corregir o mejorar?",
       "attach": "Incluir lugar",
@@ -296,6 +302,7 @@ const MapUI = {
   },
   "fr": {
     "feedback": {
+      "star": "La carte vous a aidé ? Ajoutez une étoile (Star) sur GitHub.",
       "label": "Avis sur la carte",
       "prompt": "Que faut-il corriger ou améliorer ?",
       "attach": "Joindre le lieu",
@@ -345,6 +352,7 @@ const MapUI = {
   },
   "vi": {
     "feedback": {
+      "star": "Bản đồ hữu ích với bạn? Hãy tặng dự án một Star trên GitHub nhé!",
       "label": "Góp ý bản đồ",
       "prompt": "Bạn muốn sửa hoặc cải thiện điều gì?",
       "attach": "Kèm địa điểm",
@@ -394,6 +402,7 @@ const MapUI = {
   },
   "id": {
     "feedback": {
+      "star": "Peta ini membantu? Beri proyek ini Star di GitHub.",
       "label": "Masukan peta",
       "prompt": "Apa yang perlu diperbaiki?",
       "attach": "Sertakan tempat",
@@ -443,6 +452,7 @@ const MapUI = {
   },
   "th": {
     "feedback": {
+      "star": "ถ้าแผนที่นี้มีประโยชน์ ฝากกด Star บน GitHub ด้วยนะ",
       "label": "ข้อเสนอแนะแผนที่",
       "prompt": "พบข้อผิดพลาดหรืออยากให้ปรับปรุงอะไร",
       "attach": "แนบสถานที่",

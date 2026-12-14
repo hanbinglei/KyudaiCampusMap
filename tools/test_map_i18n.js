@@ -89,6 +89,18 @@ test('定位提示换语言时保留计时器，超时后不会被重新显示',
 });
 
 const feedback = vm.runInNewContext(read('js/map-feedback.js')+';MapFeedback',{URL});
+test('Star 引导覆盖所有语言，只打开独立地图仓库',()=>{
+  for(const code of languages){
+    const prompt=MapUI[code].feedback.star;
+    assert.match(prompt,/GitHub/);
+    assert.match(prompt,/Star/);
+  }
+  const anchor=section('<a class="project-star"', '</a>');
+  assert.match(anchor,/href="https:\/\/github\.com\/hanbinglei\/KyudaiCampusMap"/);
+  assert.match(anchor,/target="_blank" rel="noopener noreferrer"/);
+  assert.match(anchor,/data-feedback="star"/);
+});
+
 test('反馈草稿需要正文，保留换行与特殊字符，不拼接用户网址参数',()=>{
   assert.equal(feedback.draft('   ','ja','2304'),null);
   const message='入口 A & B #3 ?labels=bug\nhttps://example.org/?a=1&b=2';

@@ -677,6 +677,19 @@
 #feedback-dialog :focus-visible { outline:2px solid var(--sea); outline-offset:2px; }
 .floor-dialog .floor-feedback { display:block; margin:6px 0 0 auto; background:none; padding:6px 0;
   border:none; color:var(--sea); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.project-star {
+  display:flex; align-items:center; gap:7px; min-height:38px; margin-top:6px;
+  border-top:1px solid var(--edge); color:var(--sea); text-decoration:none;
+  font:600 12px/1.45 system-ui,sans-serif;
+}
+.project-star svg { flex:none; width:16px; height:16px; fill:#fff4cb; stroke:#99600b; stroke-width:1.7; stroke-linejoin:round; }
+.project-star::after { content:"↗"; margin-left:auto; }
+.project-star:hover span, .project-star:focus-visible span { text-decoration:underline; text-underline-offset:3px; }
+#legend .project-star { gap:4px; margin-bottom:-6px; }
+@media (max-width:360px) {
+  #legend .project-star::after { display:none; }
+}
+#feedback-dialog .project-star { margin-top:16px; padding:12px 0 0; font-size:13px; font-weight:500; }
 #feedback-dialog .length { display:block; text-align:right; color:var(--muted); font-size:12px; }
 </style></head>
 <body>
@@ -794,6 +807,10 @@ window.addEventListener('error',showMapScriptError,true);
   <button type="button" data-feedback="copy" disabled></button>
   <p role="status"></p>
   <textarea data-manual readonly hidden rows="3" aria-labelledby="feedback-heading"></textarea>
+  <a class="project-star" href="https://github.com/hanbinglei/KyudaiCampusMap" target="_blank" rel="noopener noreferrer">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 3 6.1 6.8 1-4.9 4.8 1.1 6.7-6-3.2-6 3.2 1.1-6.7-4.9-4.8 6.8-1z"/></svg>
+    <span data-feedback="star"></span>
+  </a>
 </dialog>
 
 <script>
@@ -2378,7 +2395,14 @@ function renderLegend() {
   legend.id='legend';
   legend.innerHTML=`<button type="button" class="legend-key" aria-controls="legend-body" aria-expanded="${legendVisible}"><svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-layers"/></svg>${title}</button>
     <div id="legend-body" ${legendVisible?'':'hidden'}>${rows}</div>`;
-  legend.addEventListener('click',()=>{
+  // 图例里的短链接和反馈框共用仓库地址，独立于反馈草稿。
+  const star=document.querySelector('#feedback-dialog .project-star').cloneNode(true);
+  star.querySelector('span').textContent='GitHub Star';
+  star.title=MapUI[lang].feedback.star;
+  star.setAttribute('aria-label',star.title);
+  legend.querySelector('#legend-body').append(star);
+  legend.addEventListener('click',event=>{
+    if(star.contains(event.target))return;
     legendVisible=!legendVisible;
     legend.querySelector('button').setAttribute('aria-expanded',String(legendVisible));
     legend.querySelector('#legend-body').hidden=!legendVisible;
