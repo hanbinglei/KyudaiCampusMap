@@ -208,24 +208,6 @@
   .floor-dialog .plan-scroll.fit .floor-drawing { min-width:0; width:min(100%,var(--fit-width)); }
   .floor-dialog .sheet-plan .plan-scroll.fit { overflow:hidden; }
   .floor-dialog .sheet-plan .plan-scroll.fit svg { filter:none; }
-  .floor-index .guide-index { flex:1 0 100%; display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
-  .leaflet-popup .floor-index .guide-index button { padding:8px 6px; background:#f1eadb; color:#635643; }
-  .leaflet-popup .floor-index .guide-index button:is(:hover,:focus-visible) { color:white; background:var(--sea); }
-  .floor-dialog.guide-dialog { width:min(490px,calc(100vw - 24px)); }
-  .room-guide { color:var(--muted); font:500 12px/1.5 system-ui; margin-top:10px; }
-  .room-guide a { color:var(--sea); }
-  .room-guide .guide-group { margin:8px 0; }
-  .guide-group>div,.guide-walk>div { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center; }
-  .room-guide button[data-floor-room] { display:block; width:auto; min-width:47px; padding:7px; margin:0; border:1px solid var(--plan-line); border-radius:8px; background:var(--plan-room); color:var(--plan-text); font:650 14px/20px system-ui; cursor:pointer; }
-  .room-guide button[data-floor-room]:is(:hover,:focus-visible) { color:white; background:var(--sea); }
-  .room-guide button[data-floor-room][aria-current] { color:white; background:var(--red); border-color:var(--red); opacity:1; cursor:default; }
-  .guide-bands,.guide-walk { border:1px solid var(--plan-wall); border-radius:11px; overflow:hidden; background:var(--plan-ground); color:var(--ink); margin:10px 0 5px; }
-  .guide-bands div { padding:7px 12px; background:var(--plan-roof); text-align:center; }
-  .guide-bands div:nth-child(2) { background:var(--paper); margin:6px 0; }
-  .guide-walk { padding:8px 11px; }
-  .guide-walk>div { margin:0 0 6px; }
-  .guide-walk i { font-style:normal; width:41px; line-height:34px; text-align:center; background:var(--plan-roof); border-radius:6px; }
-  .guide-walk span { display:block; border-top:1px solid var(--plan-wall); padding-top:5px; }
   .floor-index:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:10px 0; color:var(--muted); font-size:12px; }
   .leaflet-popup .floor-index button { margin:0; padding:8px; border:0; border-radius:8px; color:var(--sea); background:var(--wash); font:650 13px system-ui; cursor:pointer; }
   .leaflet-popup .floor-index button:hover { background:var(--sea); color:white; }
@@ -928,6 +910,7 @@ const I18N = {
     otherCampus: "其他校区",
     floorUnknown: "楼层待核实",
     checkRoomFloor: "该楼层没有匹配项。请核对后再选择教室",
+    indoorPlanNotice: "请以该建筑室内平面图为准",
     buildingEnd: "室外路线到建筑附近，请在楼内按房号寻找。",
     officialPlan: "官方楼层图（联网）",
     roomSketch: "同层房号示意",
@@ -975,6 +958,7 @@ const I18N = {
     otherCampus: "他キャンパス",
     floorUnknown: "階数未確認",
     checkRoomFloor: "指定階に一致する教室がありません。以下の登録情報をご確認ください。",
+    indoorPlanNotice: "館内のフロアマップをご確認ください。",
     buildingEnd: "徒歩経路は建物付近までです。館内では部屋番号をご確認ください。",
     officialPlan: "公式フロア図（オンライン）",
     roomSketch: "同じ階の部屋番号の位置",
@@ -1022,6 +1006,7 @@ const I18N = {
     otherCampus: "Other campus",
     floorUnknown: "Floor unconfirmed",
     checkRoomFloor: "No match on that floor. Check these rooms before choosing.",
+    indoorPlanNotice: "Please refer to the floor plan inside the building.",
     buildingEnd: "The walking route ends near the building. Follow room signs inside.",
     officialPlan: "Official floor plan (online)",
     roomSketch: "Room positions on this floor",
@@ -1069,6 +1054,7 @@ const I18N = {
     otherCampus: "다른 캠퍼스",
     floorUnknown: "층수 미확인",
     checkRoomFloor: "지정한 층에 일치하는 강의실이 없습니다. 아래 정보를 확인해 주세요.",
+    indoorPlanNotice: "건물 내부의 층별 안내도를 확인해 주세요.",
     buildingEnd: "도보 경로는 건물 부근까지입니다. 건물 안에서 호실을 확인하세요.",
     officialPlan: "공식 층별 안내도 (온라인)",
     roomSketch: "같은 층의 호실 위치",
@@ -1116,6 +1102,7 @@ const I18N = {
     otherCampus: "अन्य परिसर",
     floorUnknown: "मंज़िल की पुष्टि नहीं हुई",
     checkRoomFloor: "इस मंज़िल पर मिलान नहीं मिला। नीचे दिए गए कमरों की जाँच करें।",
+    indoorPlanNotice: "कृपया भवन के अंदर लगा फ़्लोर प्लान देखें।",
     buildingEnd: "पैदल मार्ग भवन के पास समाप्त होता है। अंदर कमरे के संकेत देखें।",
     officialPlan: "आधिकारिक तल मानचित्र (ऑनलाइन)",
     roomSketch: "इस तल पर कमरों की स्थिति",
@@ -1163,6 +1150,7 @@ const I18N = {
     otherCampus: "Otro campus",
     floorUnknown: "Planta sin confirmar",
     checkRoomFloor: "Sin coincidencias en esa planta. Comprueba estas aulas antes de elegir.",
+    indoorPlanNotice: "Consulta el plano del interior del edificio.",
     buildingEnd: "La ruta a pie termina cerca del edificio. Dentro, sigue los números de las aulas.",
     officialPlan: "Plano oficial de planta (en línea)",
     roomSketch: "Ubicación de las aulas en esta planta",
@@ -1210,6 +1198,7 @@ const I18N = {
     otherCampus: "Autre campus",
     floorUnknown: "Étage à confirmer",
     checkRoomFloor: "Aucun résultat à cet étage. Vérifiez ces salles avant de choisir.",
+    indoorPlanNotice: "Consultez le plan affiché dans le bâtiment.",
     buildingEnd: "Le trajet à pied se termine près du bâtiment. À l’intérieur, suivez les numéros de salle.",
     officialPlan: "Plan d’étage officiel (en ligne)",
     roomSketch: "Position des salles à cet étage",
@@ -2377,17 +2366,13 @@ function fillFloorIndex(content){
   const levels={...plans.floors,...plans.sheets};
   const building=buildings.find(f=>f.properties.id===id);
   node.replaceChildren(sheetCopy()[0]);
-  const guides=document.createElement('div');
-  guides.className='guide-index';
-  guides.textContent=guideCopy()[0];
-  for(const [floor,plan] of Object.entries({...levels,...plans.guides})){
-    const guide=!!plans.guides?.[floor];
+  for(const [floor,plan] of Object.entries(levels)){
     const tab=document.createElement('button');
     tab.type='button';
     tab.textContent=floor+'F';
-    tab.disabled=!classrooms.length && (guide || !!Object.keys(plan.rooms).length);
+    tab.disabled=!classrooms.length && !!Object.keys(plan.rooms).length;
     tab.onclick=()=>showFloorDialog({building:id,floor,code:''},building,(code,keyboard)=>{
-      const target=classrooms.find(r=>r.building===id && (r.floor || r.series)===floor && r.code===code);
+      const target=classrooms.find(r=>r.building===id && r.floor===floor && r.code===code);
       if(!target)return;
       const popup=map._popup;
       gotoResult({kind:'room',obj:target,anchor:popup.getLatLng(),back:()=>{
@@ -2396,9 +2381,8 @@ function fillFloorIndex(content){
       }});
       if(keyboard)map._popup?.getElement()?.querySelector('summary')?.focus({preventScroll:true});
     });
-    (guide?guides:node).append(tab);
+    node.append(tab);
   }
-  if(guides.childElementCount)node.append(guides);
   node.hidden=false;
   return true;
 }
@@ -5705,13 +5689,11 @@ function floorCopy(){
 function showFloorDialog(room,building,select){
   const plans=classroomPlans[room.building];
   const west=plans?.floors?.[room.floor],sheet=plans?.sheets?.[room.floor];
-  const guide=plans?.guides?.[room.floor || room.series];
-  if(!west && !sheet && !guide)return;
+  if(!west && !sheet)return;
   const dialog=document.createElement('dialog');
-  dialog.className=guide?'floor-dialog guide-dialog':'floor-dialog';
+  dialog.className='floor-dialog';
   const name=roomBuilding(room,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
-  const caption=room.floor?room.floor+'F':room.series+'xx';
-  const title='<span class="room-level">'+caption+'</span>'+name+'<strong>'+busEsc(room.code)+'</strong>';
+  const title='<span class="room-level">'+room.floor+'F</span>'+name+'<strong>'+busEsc(room.code)+'</strong>';
   const first=!!west && room.building===10012235450;
   // 区段中心使用整张图的归一坐标。East 的翼楼同时沿两个方向延伸。
   let zones=[];
@@ -5724,7 +5706,7 @@ function showFloorDialog(room,building,select){
   dialog.setAttribute('aria-labelledby','floor-caption');
   dialog.innerHTML='<header><span id="floor-caption">'+title+'</span><button type="button" aria-label="'+floorCopy()[3]+'">×</button></header>'+
     (zones.length?'<nav>'+zones.map(([name])=>'<button type="button">'+busEsc(name)+'</button>').join('')+'</nav>':'')+
-    (guide?floorGuide(room,guide,true):sheet?floorSheet(room,sheet,true):westFloorPlan(room,west,true));
+    (sheet?floorSheet(room,sheet,true):westFloorPlan(room,west,true));
   const scroll=dialog.querySelector('.plan-scroll'),drawing=scroll?.firstElementChild;
   const tabs=[...dialog.querySelectorAll('nav button')];
   if(first)drawing.classList.add('all-wings');
@@ -5738,7 +5720,6 @@ function showFloorDialog(room,building,select){
   bindFloorRooms(dialog,(code,keyboard)=>{dialog.close();select(code,keyboard);});
   document.body.append(dialog);
   dialog.showModal();
-  if(guide)return;
   const move=([,x,y])=>{
     scroll.scrollLeft=x*drawing.offsetWidth+14-scroll.clientWidth/2;
     scroll.scrollTop=y*drawing.offsetHeight+14-scroll.clientHeight/2;
@@ -5788,72 +5769,14 @@ function showFloorDialog(room,building,select){
   else if(!scroll.classList.contains('fit') && !focusFloorRoom(scroll) && zones.length)move(zones[0]);
 }
 
-// 校方只公布房号或方位的楼层，与逐间绘制的平面图区分。问号条目不参与路线换层。
-function guideCopy(){
-  return ({
-    zh:['楼层指南','已收录房号','仅知房号，楼层待核实','按房号排序，不代表相邻关系','实验空间','光庭旁 · 研究生室等','研究室','楼栋分区概览','西翼 · 从巴士路面向大楼时在右手边','靠山侧走廊向西走，西端数第三间','西端','房号来源'],
-    ja:['フロア案内','掲載室番号','階数未確認','番号順・実際の並びとは異なります','実験スペース','光庭側・大学院生室等','研究室','建物のゾーニング','西ウイング・バス通りから見て右側','山側の廊下を西へ進み、西端から3室目','西端','部屋番号の出典'],
-    en:['Floor guide','Listed rooms','Floor unconfirmed','Sorted by number, not by position','Labs','Graduate rooms by the atrium','Research rooms','Building zones','West wing · right when facing the building from the bus road','Walk west along the hill-side corridor. Third room from the west end','West end','Room source'],
-    ko:['층별 안내','등록된 호실','층 미확인','호실 번호순 · 실제 배치와 다름','실험실','중정 옆 대학원생실 등','연구실','건물 구역','서관 · 버스 도로에서 건물을 바라볼 때 오른쪽','산쪽 복도를 따라 서쪽으로 이동, 서쪽 끝에서 세 번째 방','서쪽 끝','호실 출처'],
-    hi:['मंज़िल गाइड','कमरे','मंज़िल अपुष्ट','नंबर क्रम, वास्तविक स्थान नहीं','प्रयोगशाला','आँगन के पास छात्र कक्ष','शोध कक्ष','भवन के भाग','पश्चिमी भाग · बस मार्ग से देखने पर दाईं ओर','पहाड़ी वाले गलियारे में पश्चिम जाएँ। पश्चिमी छोर से तीसरा कमरा','पश्चिमी छोर','स्रोत'],
-    es:['Guía de planta','Salas','Planta sin confirmar','Orden numérico, no espacial','Laboratorios','Posgrado junto al patio','Investigación','Zonas del edificio','Ala oeste · a la derecha mirando desde la calle del autobús','Sigue el pasillo del lado del monte hacia el oeste. Tercera sala desde el extremo oeste','Oeste','Fuente'],
-    fr:['Guide par étage','Salles','Étage à confirmer','Par numéro, sans indication de proximité','Laboratoires','Étudiants près du patio','Recherche','Zones du bâtiment','Aile ouest · à droite depuis la rue du bus','Suivre le couloir côté colline vers l’ouest. Troisième salle depuis le bout ouest','Ouest','Source']
-  })[lang];
-}
-
-function guideSource(url,label){
-  return '<a href="'+busEsc(url)+'" target="_blank" rel="noopener noreferrer">'+busEsc(label)+' ↗</a>';
-}
-
-function floorGuide(room,kind,full=false){
-  const t=guideCopy(),level=room.floor || room.series;
-  const list=classrooms.filter(r=>r.building===room.building && (r.floor || r.series)===level &&
-    !r.source?.endsWith('/west34.html')).sort(compareRoomCodes);
-  const button=r=>'<button type="button" data-floor-room="'+busEsc(r.code)+'"'+
-    (room.code===r.code?' aria-current="location" disabled':'')+'>'+busEsc(r.code)+'</button>';
-  const group=(label,items)=>items.length?'<div class="guide-group"><span>'+busEsc(label)+'</span><div>'+items.map(button).join('')+'</div></div>':'';
-  const marker=list.find(r=>r.side==='westEnd');
-  const wing=list.filter(r=>r.side==='west');
-  let graphic='';
-  if(kind==='zone' && full){
-    graphic='<div class="guide-bands"><div>N ↑　'+t[4]+'</div><div>'+t[5]+'</div><div>S ↓　'+t[6]+'</div></div>'+
-      guideSource('https://campus.kyushu-u.ac.jp/showcase/photo/west/west34.html',t[7]);
-  }
-  if(kind==='corridor' && marker && (full || room.code===marker.code)){
-    graphic='<div class="guide-walk"><div><strong>'+t[10]+'</strong><i>1</i><i>2</i>'+button(marker)+'</div>'+
-      '<span>←　'+t[9]+'</span></div>';
-  }
-  const known=list.filter(r=>r.floor && !r.side);
-  if(marker && !graphic)known.push(marker);
-  const action=full?'<small>'+busEsc(t[3])+'</small>':'<button type="button" class="plan-expand">'+t[0]+'</button>';
-  return '<div class="room-guide">'+graphic+group(t[8],wing)+group(t[1],known.sort(compareRoomCodes))+
-    group(t[2],list.filter(r=>!r.floor))+'<div class="plan-tools">'+action+
-    (room.source?guideSource(room.source,t[11]):'')+'</div></div>';
-}
-
+// 只有房号在该层图纸中有对应区域时才显示图，避免用相邻房间代替目标。
 function roomPlan(room) {
-  const center = classroomPlans[room.building];
-  let url = '';
-  if(room.source?.endsWith('/west34.html'))return '';
-  const guide=center?.guides?.[room.floor || room.series];
-  if(guide)return floorGuide(room,guide);
-  const west=center?.floors?.[room.floor];
+  if(!room.floor || room.source?.endsWith('/west34.html'))return '';
+  const plans=classroomPlans[room.building];
+  const west=plans?.floors?.[room.floor];
   if(west?.rooms[room.code]?.length>=4)return westFloorPlan(room,west);
-  const sheet=center?.sheets?.[room.floor];
-  if(sheet?.rooms[room.code])return floorSheet(room,sheet);
-  if(sheet){
-    const unknown=({zh:'房间位置待核实',ja:'部屋の位置は未確認',en:'Room location unverified',ko:'호실 위치 미확인',
-      hi:'कमरे का स्थान अपुष्ट है',es:'Ubicación sin confirmar',fr:'Emplacement à confirmer'})[lang];
-    return '<div class="plan-tools"><button type="button" class="plan-expand"><span aria-hidden="true"></span>'+
-      sheetCopy()[0]+'</button><small>'+unknown+'</small></div>';
-  }
-  if (room.building === 617112195 && /^第[1-5]講義室$/.test(room.code)) {
-    url = 'https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=203';
-  } else if (room.floor === '1' && [770575334, 770575335].includes(room.building)
-      && /^(A-(10[1-5]|11[78])|B-(10[1-5]|112)|C-108)$/.test(room.code)) {
-    url = 'https://www.education.kyushu-u.ac.jp/wp/wp-content/uploads/2020/10/98d663e280f2843bbe53902f9e8af7f1.pdf';
-  }
-  return (url ? `<a class="room-plan-link" href="${url}" target="_blank" rel="noopener noreferrer">${T('officialPlan')} ↗</a>` : '');
+  const sheet=plans?.sheets?.[room.floor];
+  return sheet?.rooms[room.code]?floorSheet(room,sheet):'';
 }
 
 // 弹窗只改变屏幕偏移，保留原始导航坐标。小屏要同时留出看楼和操作卡片的空间。
@@ -6006,13 +5929,13 @@ function openRoom(room,source={}) {
     const plan=roomPlan(room);
     const ref=shared?{westRoom:index,building:room.building}:index;
     const actions=(shared?'<div class="popup-sub">'+westChoiceText()[0]+'</div><div class="west-choice"></div>':'')+
-      (choose?'':'<div class="popup-sub">'+T('buildingEnd')+'</div>'+routeButtons(point[0],point[1],ref));
+      (choose?'':'<div class="popup-sub">'+T(plan?'buildingEnd':'indoorPlanNotice')+'</div>'+routeButtons(point[0],point[1],ref));
     const extra=roomExtraName(room).replace(/^ · /,'');
     const name=roomBuilding(room,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
-    const floor=room.floor && /^\d+$/.test(room.floor)?room.floor+'F':roomFloor(room);
+    const floor=room.floor && (/^\d+$/.test(room.floor)?room.floor+'F':roomFloor(room));
     content.style.width=popup.options.maxWidth+'px';
     content.innerHTML='<details '+(expanded?'open':'')+'><summary>'+
-      '<span class="room-heading"><span class="room-level">'+floor+'</span>'+name+'</span>'+
+      '<span class="room-heading">'+(floor?'<span class="room-level">'+floor+'</span>':'')+name+'</span>'+
       '<b class="popup-name">'+busEsc(room.code)+(extra?'<small>'+extra+'</small>':'')+'</b></summary>'+
       (popup.options.maxHeight<285 ? actions+plan : plan+actions)+'</details>';
     if(shared){
@@ -6027,7 +5950,7 @@ function openRoom(room,source={}) {
       });
     }
     const selectRoom=(code,keyboard)=>{
-      const next=classrooms.find(r=>r.building===room.building && (r.floor || r.series)===(room.floor || room.series) && r.code===code);
+      const next=classrooms.find(r=>r.building===room.building && r.floor===room.floor && r.code===code);
       if(!next)return;
       openRoom(next,{...source,anchor:ll});
       if(keyboard)map._popup?.getElement()?.querySelector('summary')?.focus({preventScroll:true});

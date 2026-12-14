@@ -754,7 +754,7 @@ test('各层的房间多边形逐间对应目录和官方图页，七种语言�
   assert.doesNotMatch(page.roomPlan(ctx.classrooms.find(r=>r.code==='2304')),/data-floor-room="2307"/);
   page.lang='zh';
   const unlocated=page.roomPlan(ctx.classrooms.find(r=>r.code==='1209'));
-  assert.match(unlocated,/房间位置待核实/);
+  assert.equal(unlocated,'');
   assert.doesNotMatch(unlocated,/aria-current|data-floor-room/);
 });
 
@@ -812,33 +812,20 @@ test('West 3 测定室与 West 4 分栋检索，未确认楼栋的旧目录不�
   assert.equal(render({building:167423390,floor:'2',code:'200',source:'/west34.html'}),'');
 });
 
-test('西区楼层指南单列，未确认楼层的房号不能作为该楼层的精确结果',()=>{
+test('缺少确切房间位置时仅提示查看楼内平面图，仍可按房号搜索',()=>{
   const plans=read('classroom-plans.json');
-  const page=vm.createContext({classroomPlans:plans,classrooms:ctx.classrooms,lang:'zh',T:k=>k,busEsc:String,
-    compareRoomCodes:(a,b)=>a.code.localeCompare(b.code)});
+  const page=vm.createContext({classroomPlans:plans,lang:'zh',T:k=>k,busEsc:String});
   vm.runInContext(section('function westFloorPlan(', '// 弹窗只改变屏幕偏移'),page);
-  let total=0;
-  for(const [b,building] of Object.entries(plans)){
-    for(const [f,kind] of Object.entries(building.guides||{})){
-      total++;
-      assert.ok(!building.floors?.[f] && !building.sheets?.[f]);
-      const rooms=ctx.classrooms.filter(r=>r.building===+b && (r.floor||r.series)===f && !r.source.endsWith('/west34.html'));
-      assert.ok(rooms.length);
-      for(const lang of ['zh','ja','en','ko','hi','es','fr']){
-        page.lang=lang;
-        for(const r of rooms){
-          for(const html of [page.roomPlan(r),page.floorGuide(r,kind,true)]){
-            assert.doesNotMatch(html,/undefined|NaN|<svg/);
-            assert.ok(html.includes('href="'+r.source+'"'));
-            const codes=Array.from(html.matchAll(/data-floor-room="([^"]+)"/g),m=>m[1]);
-            assert.deepEqual(codes.sort(),rooms.map(x=>x.code).sort());
-            assert.deepEqual(Array.from(html.matchAll(/data-floor-room="([^"]+)"[^>]*aria-current="location"/g),m=>m[1]),[r.code]);
-          }
-        }
-      }
-    }
+  let missing=0;
+  for(const room of ctx.classrooms){
+    const plan=plans[room.building];
+    if(plan?.sheets?.[room.floor]?.rooms[room.code] || plan?.floors?.[room.floor]?.rooms[room.code])continue;
+    assert.equal(page.roomPlan(room),'',room.code);
+    missing++;
   }
-  assert.equal(total,18);
+  assert.equal(missing,99);
+  assert.match(html,/indoorPlanNotice: "请以该建筑室内平面图为准"/);
+  assert.doesNotMatch(html,/guide-index|room-guide|guide-walk/);
   for(const q of ['W3 506','W3 511','W3 803','W3 811']){
     const results=ctx.searchAll(q);
     assert.equal(results.length,1,q);
@@ -847,8 +834,8 @@ test('西区楼层指南单列，未确认楼层的房号不能作为该楼层�
   assert.deepEqual(Array.from(ctx.searchAll('W2 4F'),hit=>hit.obj.code),['428']);
   assert.equal(ctx.searchAll('W5 728')[0].obj.floor,'');
   assert.equal(ctx.searchAll('W5 7F 728').length,0);
-  assert.equal(ctx.searchAll('W5 7F 743')[0].obj.side,'westEnd');
-  assert.equal(ctx.searchAll('W5 5F 556')[0].obj.side,'west');
+  assert.equal(ctx.searchAll('W5 7F 743')[0].obj.code,'743');
+  assert.equal(ctx.searchAll('W5 5F 556')[0].obj.code,'556');
   assert.equal(ctx.searchAll('W3 6F 605')[0].obj.code,'605');
   assert.equal(ctx.searchAll('W5 322')[0].obj.building,10012235222);
 });
