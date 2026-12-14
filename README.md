@@ -1,60 +1,39 @@
-# KyudaiCampusMap · 九州大学伊都校区地图
+**日本語** · [简体中文](docs/README.zh.md) · [English](docs/README.en.md) · [한국어](docs/README.ko.md) · [हिन्दी](docs/README.hi.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md) · [Tiếng Việt](docs/README.vi.md) · [Bahasa Indonesia](docs/README.id.md) · [ไทย](docs/README.th.md)
 
-[打开交互地图](https://hanbinglei.github.io/KyudaiCampusMap/) · [下载离线地图](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)
+# 九州大学 伊都キャンパス 3Dマップ
 
-九州大学伊都校区的非官方 H5 地图。可以按楼名、教室号或设施搜索，在倾斜视图中辨认楼栋和连廊，查询步行路线、停车区和公交班次。
+次の授業はどこ？ 教室番号から建物と階を探して、食堂までの道も比べられます。九大生が作った非公式のブラウザ地図です。
 
-- 喜欢这张地图的话，欢迎到 [GitHub 仓库](https://github.com/hanbinglei/KyudaiCampusMap) 点一下 **Star**。展开地图右下角的图例或打开反馈面板，也能找到仓库链接。
-- 点地图工具栏的对话气泡，或放大楼层图后点「地图反馈」。可选附上当前建筑、房号或路线涉及的楼栋。点击「前往 GitHub」会把草稿通过网址带到 [GitHub Issues](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)，需登录并自行确认提交，提交内容公开。请勿填写个人信息。也可复制文字，粘贴到地图介绍帖的回复中。「复制反馈」不会发送消息。
-- 界面提供中文、日语、英语、韩语、印地语、西班牙语、法语、越南语、印度尼西亚语和泰语。首次访问按浏览器语言选择，未支持的语言使用英语。搜索栏旁可切换，浏览器允许时会记住选择。楼名以中日英数据为主，其他语言优先显示英文，搜索结果和建筑卡保留日文标牌名。建筑外观提供中文资料和日英摘要，部分设施说明沿用英文。无名称的点按类型显示，英文显示名用于辅助辨认。
-- 教室搜索可按当前界面的词输入楼层和房号。例如 `C2 Floor 3 Classroom 2304`、`C2 tầng 3 phòng 2304`、`C2 lantai 3 ruang 2304`、`C2 ชั้น 3 ห้อง 2304` 指向同一教室。只输入楼栋和楼层可查看该层目录。也可搜 `toilet dekat perpustakaan pusat` 查看中央图书馆附近的洗手间。
-- 在桌面用滚轮缩放指针所在位置，用右键拖动或 Ctrl 加拖动旋转视角。在手机上用双指旋转、捏合或上下滑动。
-- 搜索栏下方可按类别查看地点。手机上左右滑动分类栏，或点右侧箭头切换。选中类别后再点一次可查看距离列表。点开楼栋、设施或教室时，手机工具栏移到底部。路线卡中的青绿色圆点对应起点，酒红色方块对应终点。有备选方案时，可在距离旁切换走连廊或走室外。
-- 连续滚轮缩放时，焦点跟随鼠标位置。双指上下滑动后可接着捏合或旋转。抬起一指后可以继续单指平移，也可以重新放下第二指接着缩放。全部松手时以双指中点为中心平滑落到整数档，开启系统减少动态效果后立即落档。
-- 地图先显示建筑和道路。楼名、停车区和地图点位独立加载。楼名暂时不可用时仍可用 W2、E1 等楼号查教室。搜索会先显示已载入的地点，并列出仍在加载或暂时无法加载的目录。点「重试」只重新下载失败的目录，教室、办事窗口或教师资料恢复后会更新当前关键词的结果。已打开的教室信息卡也会自动补上楼层图。
-- 搜索 **2304**、**2204** 或 **C5 5209** 查看房间在楼层中的位置，点青绿色房间可以切换，酒红色表示当前选择。点「放大」可拖动详图，在超出屏幕的楼层图上点「看整层」可查看全貌。点地图上的建筑，在「楼层图」一行选择楼层，也可以直接浏览。白色表示走廊或开放空间，斜线表示挑空，灰色房间仅供参照。EV 为电梯，WC 为卫生间，阶梯纹或 ST 为楼梯。每层可点「校方原图」联网核对。示意图保留原图方向，部分隔间和门位省略，路线仍引导至建筑附近。
-  - 已绘制 57 张楼层图，共 691 个可点选区域。缺少图纸或无法核实房间位置时，房间卡片显示「请以该建筑室内平面图为准」。房号仍可搜索，楼层未核实的记录不用于精确匹配楼层或计算换层。
-  - 补充房号可查阅[工学研究院房号表](https://www1.g-reiki.net/kyushu-u/reiki_honbun/u437RG00001507.html)、[West 3 研究室](https://www.chem.kyushu-u.ac.jp/~cstm/laboratory/laboratory_314.php)、[West 5 五楼](https://www.agr.kyushu-u.ac.jp/lab/tentekibiseibutsu/about.html)和[七楼](https://www.brs.kyushu-u.ac.jp/i-bioarchitecture_center/access.html)。West 5 的 322 与 323 共用区域按示意位置标示。
-  - Center 1（1–6F）、Center 2（1–4F）、Center 5（1–3F）共 76 个可点选房号。Center 1 的 1209、1210 仅有目录记录。椎木讲堂的五间讲义室位于 3F。[校方 2026 年度履修要项，第 202–204 页](https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202) · [椎木讲堂导览](https://shiiki-hall.kyushu-u.ac.jp/facility/)
-  - East 1（1–6F）、East 2（1F）和大讲义室Ⅰ、Ⅱ（1F）共 49 个可点选房间，含事务窗口。East 1 的 3–6F 仅示意主要分区、走廊和交通设施。[校方东区平面图，第 1–7 页](https://www3.lit.kyushu-u.ac.jp/doc/access/04_annaizu-20250530.pdf#page=1)
-  - West 1 补充了 2–3F。West 2 收录 2、3、5、6、7F，209、210 在 2F，304 和 305 共用开放区域。West 4 收录 2、3、5、8F。部分研究室按共用空间标示，灰色区域不区分具体房间。西讲义栋 2–3F 和综合学习广场 1–2F 可查工学部第 1–16 讲义室及大讲义室。[理学部配置图](https://www.sci.kyushu-u.ac.jp/student/pdf/keiji_181122.pdf) · [West 2 分栋图第 3–4 页](https://www.kyushu-u.ac.jp/f/63712/Attachment_isee.pdf#page=3) · [工学部西区第 15–21 页](https://www.kyushu-u.ac.jp/f/64606/01_Solicitation_eng_0202.pdf#page=15) · [讲义栋与广场第 8–11 页](https://www.kyushu-u.ac.jp/f/64244/01_Solicitation_eng_1218.pdf#page=8)
-  - West 3 的 1F 和 2F 仅覆盖中央分析中心的 21 个房间。可试搜 **W3 106-2**。West 3 和 West 4 各有 202，楼内目录的「W3 / W4 ?」保留旧合列资料里未分栋的条目。[中央分析中心 2025 年度指南第 7 页](https://bunseki.kyushu-u.ac.jp/bunseki/media/centerguide2025_4.pdf#page=7)
-  - West 5 收录 1–4、6、8F。按两份农学部图纸中的房间顺序、宽度及平台位置比对，L1–L9 对应 222–230，L10–L13 对应 327–330。**W5 L12**、**W5 講義室12** 和 **W5 329** 进入同一张卡。原图圆圈 ①② 为信息学习室，③–⑮ 为讲义室 1–13 的照片编号。2018 年的 329-a、329-b 按开放日图合并显示为 329。220-a 单列，未带后缀的 220 保留检索，位置待核实。1、4、6、8F 按 2018 年简图绘制，号段只标范围，6F 图上两处 620 暂不分配房号。[农学部配置图和照片第 8 页起](https://ag.kyushu-u.ac.jp/01_Application_Guidelines_agr.pdf#page=8) · [开放日房号图第 3 页](https://ag.kyushu-u.ac.jp/553f4710ab88b4235403a98c813a535bbeaa7c03.pdf#page=3) · [2018 年简图第 2–3 页](https://ag.kyushu-u.ac.jp/73e2d69af88073d3e5659d261c90c7eb4f72600a.pdf#page=2)
-  - 两座图书馆可按楼层看分区示意，书架和阅览区以校方原图为准。[中央图书馆 1–4F](https://www.lib.kyushu-u.ac.jp/ja/libraries/central/floor-maps-0) · [理系图书馆 BF、1–3F](https://www.lib.kyushu-u.ac.jp/ja/libraries/scitech/floor-maps)
-- 输入 **W1 C512**、**W1 D520** 或 **W4 202**，打开卡片后可点选同层房号，再选择导航。点「放大」查看楼层图，West 1 在手机上可按 D、C、B、A 切换区域或横向滑动，桌面宽屏可查看整层。青绿色房号可点选，酒红色为当前房间。示意图沿用校方图纸方向，EV 表示电梯，West 1 斜线区域为挑空。房号热区为便于点选做了调整，不能据此测量房间或判断通行路线。West 1 覆盖 2–6 楼的 30 个房间，West 4 的 2–3 楼共标出 23 个房间。图上仅表示相对位置，室外导航仍到楼旁。West 1 的 D-520 按两版图纸列在 5 楼，C-516 保留检索，楼层待核实。West 4 的 202 与工学部中講義室为同一间。[West 1 图纸（2018）](https://sgw2018.imi.kyushu-u.ac.jp/img/schedule/kyushu-room.pdf) · [West 1 图纸（2020）](https://www.imi.kyushu-u.ac.jp/sites/sgw2020/wp-content/themes/sgw2020/doc/kyushu-room.pdf) · [West 4 图纸第 2 页](https://www.mech.kyushu-u.ac.jp/wp/wp-content/uploads/2023/10/Lecture_room.pdf#page=2)
-- 搜索 **2304** 可以查看教室所在楼层。也可输入 **W2 3F 305** 指定楼栋和楼层，输入 **C2 3F** 或 **センター2号館3階** 列出这一层已收录的教室。输入 **W2 30** 可逐步筛选该楼以 30 开头的房号，也支持 **W2 305室**、**305 W2 3F** 和 **3F W2 305**。仅输入 **305室** 时会列出同号候选，请核对楼栋。指定楼栋后也可以省略房号字母，例如 **E1 101** 会列出 A-101、B-101，输入 **E1 A** 可查看以 A 开头的房号。也可输入 **E1 A区101** 或 **イースト1号館 A棟 101号室** 搜索 A-101。支持课表上的日文教室全名，例如 **イースト1号館 演習室A-101**、**W1 大会議室**。同栋有多间同名教室时会列出候选。输入 **W1 中讲义室** 或 **W1 中講義室** 均可查询 C-512 和 C-513。楼层与目录不符时，会单独提示同楼的房号记录。选择后才会按该记录定位，点「返回列表」可核对原查询。也可以点楼栋卡片里的「教室」，按楼层浏览房号。打开教室卡片后，青绿色高亮表示已确认的所在楼栋，旋转地图或切换 2D 时保留。点卡片标题可收起详情看地图，再点展开。拖动后卡片超出可用区域，或缩到全校范围时，点搜索栏下方的「查看教室」可回到原教室，点 × 可取消高亮。West 3、4 合列的教室会先显示两栋楼的选项。输入 **W3 200** 时会提示当前楼栋，请核对课表后选择 West 3 或 West 4，再设为起点或终点。选择只对当前教室卡和这次导航有效。从多个结果或楼内目录打开教室后，点「返回列表」回到刚才的房号。按 ↑ / ↓ 选择结果，Enter 打开，Esc 收起。直接操作地图也会收起列表。再点搜索框可回到刚才的教室和滚动位置。唯一精确匹配的教室可以直接按 Enter 打开。教室的室外路线优先使用已记录的估算入口。其他教室引导至附近步道，里程只算到标记点，最后一段请按现场指引行走。Center 1、2、3 号馆、Big Sand、West 1、West 2 和 Big Leaf 之间可比较连廊与室外方案。Center 2 的建筑卡和教室图标有校方平面图上的通行方向，3F 在 2310 旁指向 West 1，2F 在 2214 旁指向 Big Sand。3F 西端至室外步道的接点仍待核实。从 Center 1 经 Center 2 去 Big Sand，路线会提示在 Center 2 从 3F 换到 2F。反向走会调换顺序。选择教室为起点或终点时，地图也会比较教室和桥口的已知楼层。选择同一楼栋的室内设施和教室时，路线卡按行进方向列出地点和已知楼层。从事务窗口、办公室或教师公开联系点发起导航时，路线卡保留已记录的房号和地点性质。跨楼走连廊时，起终点的已知楼层也会用于提示换层。[西区连桥](https://pr-platform.kyushu-u.ac.jp/pr-student/publications/1304)连接 West 1 的 9 楼和 West 2 的 7 楼。里程按平面估算，楼内虚线连接建筑代表点与桥头，换层和开放时间须现场确认。[校方中央区楼层图](https://www.artsci.kyushu-u.ac.jp/campus_life/pdf/2026youkou.pdf#page=202)
-- 点公交站查看下一班与乘车侧。昭和巴士按官方 GTFS 的运行日、停站时间和道路轨迹显示推算位置，相邻站时刻相同时，动画按道路里程分配相邻区间的行驶时间，原始时刻表保持不变。动画在站点两侧各用最长 2 秒逐步变速，保留到发时刻和停站时长。班次图标按时刻表的整秒出现和移除。点 🚌 查看校区当前班次。接入定位服务后，列表还会显示校区附近已上报 GPS 的班次，超出地图范围的车辆标出发车时刻、方向和定位时间。从列表选车会定位到点选时的车位，打开的信息卡随车移动，并同步显示 GPS 或时刻表推算状态。车辆外观为昭和巴士四向示意图，站牌资料不足的班次会标注「站牌待确认」。
-- 公交数据下载失败时，点 🚌 或原站牌卡里的「重试」。已载入的资料仍可查看，重试成功后原卡片会显示班次。
-- [查看 HE10 建筑模型](https://hanbinglei.github.io/KyudaiCampusMap/?model=he10) · [查看中央区连廊](https://hanbinglei.github.io/KyudaiCampusMap/?view=center12) · [查看停车区](https://hanbinglei.github.io/KyudaiCampusMap/?view=parking)
+**[地図を開く ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja)**　·　[オフライン版を保存](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[改善を提案](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
-手机导航时会收起侧边控件和图例。起终点和「清除」保留在卡片顶部，路线步骤可单独滚动，点箭头可折叠连廊步骤。清除后恢复地图控件。
+[![九州大学 伊都キャンパス 3Dマップ](ito-campus-social.jpg)](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja)
 
-支持 WebGL 2 的设备会复用全校地表纹理和高程网格，视角不变且平移未超出缓冲区时不重绘地形。其他设备或显卡上下文丢失时回退到地形图块缓存。视角不变的小幅平移会复用建筑和树木的画布。平移超出缓冲范围后更新画面，同时保留仍可见的楼名标签。
+## [2304 教室から歩いてみる ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja&q=2304)
 
-West 3、4 与 West 1、2 之间以及 West 3 和 4 之间可选择「馆内走法」。West 2 的 8F 平接 West 3、4 的 7F。去 West 1 时，在 West 2 内换到 7F 再走连桥。校方资料确认了通行层，楼内实际走廊里程仍待核实。[工学部设施说明](https://www.eng.kyushu-u.ac.jp/about/facilities/)
+1. 検索結果の「2304」を選ぶと、センター2号館の3階が開きます。フロア図を拡大して、教室と廊下の位置を確認できます。
+2. 「ここから出発」を押し、「ビッグさんど」を検索して目的地に設定します。連絡通路を使う場合と屋外を歩く場合の経路を比較できます。
 
-室外地点也可经已标注的 West 1 东侧入口或 Center 1 正门接入连廊。组合方案的水平距离比全室外更短时，地图给出两种路线，街道路段沿地面绘制，桥跨在通行层高亮。连廊路线单列水平距离，换层和候梯时间需另计。路线经过底图已记录的室外台阶时，地图用浅橙短划标出实际经过的部分，并在路线卡中列出长度。
+| [キャンパス](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja&view=centerbridges) | [フロア図](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja&q=2304) | 徒歩ルート | [伊都ゲストハウス](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja&model=guest) |
+| :---: | :---: | :---: | :---: |
+| ![キャンパス](docs/images/campus.jpg) | ![フロア図](docs/images/floor.jpg) | ![徒歩ルート](docs/images/route.jpg) | ![伊都ゲストハウス](docs/images/guest.jpg) |
 
-West 1 的东侧阶梯入口可按「West 1 东门」搜索。入口位置取东立面中点，门位和无台阶路线仍需现场确认。选择连廊路线时，路线卡按行走方向列出已核实的两端楼层。[校方建筑照片](https://shisetsu.jimu.kyushu-u.ac.jp/ippan/saikin/data/H27/west1.pdf)
+<sub>[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [PLATEAU 福岡市 · 国土地理院 · 九州大学](DATA-LICENSE.md)</sub>
 
-用手机打开[性能测试页](https://hanbinglei.github.io/KyudaiCampusMap/?benchmark=1)。记录机型、浏览器和冷启动或再次打开，展开右下角的「地图性能测试」，分别在相同视角静置、平移、旋转和缩放 6 秒。动态场景从画面首次发生所选变化开始计时，结果附实际采样时长与累计位移、转角或缩放量。两次变化之间的停顿计入帧间隔，末次变化保留到下一帧，其余尾部静置不计。静置场景中移动地图或切到后台需重新记录。地图就绪时间从导航开始计时，帧率与 P95 衡量前台浏览器的动画回调间隔。没有在途车时，可打开[公交班次回放测试](https://hanbinglei.github.io/KyudaiCampusMap/?benchmark=bus)，点「记录 6 秒」。测试定位到 2026-12-08 昭和巴士 07:03 班次在 07:17:05 JST 的位置，按时刻表沿道路播放。带「回放」字样的车标只在记录期间出现，结束或中断后移除。静置测试还会跟踪一辆可见的行驶车辆，报告有预计位移时车标屏幕位置重复的次数和最大相邻位移（像素）。「最大单帧位移偏差」比较两次采样之间车标实际移动的方向与距离和线路动画在同一时间段的预计位移，单位为屏幕 CSS 像素。
+## 地図の操作
 
-室外步行路网单独载入。等候期间可搜索教室，已收录的楼间连廊和馆内换层指引可直接使用。室外路网下载失败或超时，可在路线卡点「重试」。数据恢复后，地图按当前起终点重新比较可用路线。
+- PC では右ドラッグで回転・傾斜、ホイールで拡大縮小。スマホでは指2本で回転・ピンチ・上下スライドができます。
+- 食堂やトイレなどのカテゴリをもう一度押すと、距離順の一覧が開きます。バス停を選ぶと次の便を確認できます。
 
-## 本地运行
+## 使う前に
 
-在仓库根目录运行以下命令，再打开[本地地图](http://127.0.0.1:8123/)。
+- 教室やフロア図は一部の建物のみです。現地の案内を優先してください。バスの位置は時刻表による推定です。
+- 保存した HTML をブラウザで開くと通信なしで検索できます。外部リンクには接続が必要です。
+- 地図上の吹き出しから修正案を送れます。GitHub Issues は公開されるため、個人情報は書かないでください。役に立ったら Star で応援していただけるとうれしいです。
 
-    python -m http.server 8123 --bind 127.0.0.1
+## 開発とデータ
 
-GitHub Pages 与离线版按时刻表推算车位。点 🚌 后可通过昭和巴士官方说明查看 PINA 和站牌二维码的实车查询方法。接入定位服务的页面会分别提示正在取数、暂无附近定位或读取中断。若要接入车载定位，在本地安装 `gtfs-realtime-bindings`，运行 `python tools/serve_map.py` 并打开同一地址。每 30 秒读取一次官方 GTFS-RT，只有匹配九大线路班次且在 120 秒内更新的定位才标记为 GPS。连续两次定位都能匹配线路时，图标沿道路播放到最近一次报告的位置，播放时长取报告时间差与 30 秒轮询间隔中的较大值（最长 90 秒），播放结束后等待新定位。与上一个车标目标相距 3 米以内的报告更新定位时间并保留目标位置，缓慢移动累计超过 3 米后恢复沿路播放。缺少实测方位时保持驶入方向。返回前台时会补取已到刷新时间的定位。只有单点或无法可靠匹配时显示报告原位。定位省略运行日时，按上报时刻匹配班次，跨午夜的末班车沿用发车日。单车缺报时保留它最后的有效定位，并显示原定位时间。如果整批车辆报告都已过期，地图提示定位中断。有效批次中没有匹配车辆时，地图提示暂无附近新定位。定位超过 120 秒后回到时刻表推算。固定视角下，定位或班次时钟发生小幅修正时，车标和随车信息卡在 0.3 秒内平滑接回线路。位置相距较远时，车标在原位淡出、在新位置出现。更新静态班次可下载[佐賀県公交 GTFS](http://opendata.sagabus.info/)，运行 `python tools/import_showa_trips.py 数据包.zip` 后重新生成离线版。
+```sh
+python -m http.server 8123 --bind 127.0.0.1
+```
 
-## 测试与离线版
-
-    node --test tools/test_map_i18n.js tools/test_map_routes.js tools/test_map_search.js tools/test_map_occlusion.js tools/test_map_benchmark.js
-    python tools/test_map_positions.py  # 需要 gtfs-realtime-bindings
-    python tools/build_offline.py
-
-生成的 `dist/kyudaimap-offline.html` 可直接双击打开。建筑标高、部分外观和树冠包含示意建模，公交班次以运营方最新公告为准。
-
-[代码许可](LICENSE) · [数据与素材来源](DATA-LICENSE.md)
+[localhost:8123](http://127.0.0.1:8123/?lang=ja) · [MIT](LICENSE) · [Data & credits](DATA-LICENSE.md) · [中文详细指南](GUIDE.zh-CN.md)

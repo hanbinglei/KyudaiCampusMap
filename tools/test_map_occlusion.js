@@ -385,3 +385,60 @@ test('直墙绘制与坡脚轮廓路径一致，两个朝向都保留接地高�
     assert.equal(actual.length,16);
   }
 });
+
+test('相同视角的旋转预览和正式画面共用树木密度和树冠',()=>{
+  const script=fs.readFileSync(path.join(root,'woodland.js'),'utf8');
+  const point=(x,y)=>({x,y});
+  const forest=vm.runInNewContext(script+';CampusWoodland',{
+    ItoWoodland:Array.from({length:16},(_,i)=>[i,8,40,8,i%6]),ItoDEM:{x:0,y:0,w:64,h:64},
+    ItoTerrain:{metres:32,datum:0,elevation:()=>0},L:{point},
+    pixelBuilding:()=>({sprite:(angle,pitch)=>({angle,pitch,density:1,minX:0,minY:0})})
+  });
+  const camera={active:true,angle:42,pitch:.66};
+  for(const [z,count] of [[16,2],[17,8],[18,16],[19,16]]){
+    const trees=forest.create({getZoom:()=>z,getPixelOrigin:()=>point(0,0)},{camera,project14:p=>p});
+    for(const width of [390,1600]){
+      const box={min:point(0,0),max:point(width,840)};
+      const preview=trees.visible(box,box,true,[]),final=trees.visible(box,box);
+      assert.equal(preview.length,count);
+      assert.deepEqual(preview,final);
+      assert.equal(preview[0].layer.atlasItem.tree.img,final[0].layer.atlasItem.tree.img);
+    }
+  }
+});
+
+test('平移只补绘即将露边的图层，跳过视角重置和预览',()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const fn=html.slice(html.indexOf('function refreshPanBuffers('),html.indexOf("map.on('move',refreshPanBuffers)"));
+  let x=0,active=false;
+  const map={getContainer:()=>({classList:{contains:()=>active}}),getSize:()=>100,
+    containerPointToLayerPoint:()=>({add:n=>x+n})};
+  const L={bounds:(_,max)=>({pad:k=>max+100*k})};
+  const layer=end=>({_map:map,_bounds:{contains:max=>max<=end},updates:0,_update(){this.updates++;}});
+  const mask=layer(125),renderer=layer(120);
+  map._paneRenderers={campusBoundary:mask};
+  const refresh=vm.runInNewContext(fn+';refreshPanBuffers',{map,L,buildingRenderer:renderer,window:{}});
+  x=30;refresh();active=true;x=10;refresh();
+  assert.deepEqual([renderer.updates,mask.updates],[0,0]);
+  x=20;refresh();assert.deepEqual([renderer.updates,mask.updates],[1,0]);
+  renderer.previewing=true;mask._resetting=true;x=28;refresh();
+  assert.deepEqual([renderer.updates,mask.updates],[1,0]);
+  mask._resetting=false;refresh();assert.deepEqual([renderer.updates,mask.updates],[1,1]);
+});
+
+test('偏心旋转须核对所有四角和地形、遮罩两种覆盖范围',()=>{
+  const camera=fs.readFileSync(path.join(root,'map-camera.js'),'utf8');
+  const fn=camera.slice(camera.indexOf('  function groundCovers('),camera.indexOf('  function paint('));
+  const points=[];
+  const L={Bounds:class {extend(p){points.push(p);}}};
+  let ground=true;
+  const map={_paneRenderers:{campusBoundary:{_bounds:{contains:()=>points.every(([x])=>x>=-20)}}}};
+  const covers=vm.runInNewContext(fn+';groundCovers',{map,L,ItoTerrain:{covers:()=>ground},
+    DOMPoint:class {constructor(x,y){this.x=x;this.y=y;}}});
+  const view={offset:{x:5,y:0},inverse:{transformPoint:({x,y})=>({x:x-y*.25,y})}};
+  assert.equal(covers(view,{x:100,y:100}),false);
+  assert.equal(points.length,4);
+  points.length=0;view.offset.x=-10;
+  assert.equal(covers(view,{x:100,y:100}),true);
+  ground=false;assert.equal(covers(view,{x:100,y:100}),false);
+});

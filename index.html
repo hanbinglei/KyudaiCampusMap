@@ -258,6 +258,15 @@
   .floor-dialog .all-wings button { font-size:clamp(13px,1.36cqw,17px); }
   .floor-dialog .plan-tools { border:none; padding-top:6px; }
   .floor-dialog .plan-tools span { font-size:12px; color:var(--muted); }
+  .floor-dialog .plan-levels {
+    display:flex; align-items:center; gap:4px; margin:12px 0 2px; padding:4px;
+    background:#edf3ef; border-radius:12px; overflow-x:auto; overscroll-behavior-x:contain;
+    scrollbar-width:thin; scroll-padding-inline:4px;
+  }
+  .plan-levels button { flex:1 0 43px; cursor:pointer; background:none; border:0; border-radius:8px;
+    font:650 14px system-ui; color:var(--sea); min-height:36px; }
+  .plan-levels button[aria-pressed=true] { color:white; background:var(--sea); }
+  .plan-levels button:focus-visible { outline:2px solid #ac762c; outline-offset:-2px; }
   .floor-dialog nav[hidden] { display:none; }
   .floor-dialog nav { display:flex; gap:6px; margin-top:12px; }
   .floor-dialog nav button { flex:1; border:none; background:#f0f4f2; color:#42635c; padding:9px; border-radius:8px; font:600 14px system-ui; cursor:pointer; }
@@ -459,7 +468,7 @@
 .atlas-active .atlas-greens{fill:#cfdbb5;fill-opacity:.96;stroke:#b0c19b}
 .bldg-label{font-size:11px;line-height:14px;text-align:center;white-space:nowrap;color:#223c37;text-shadow:0 0 2px #fffefa,0 0 2px #fffefa,0 0 2px #fffefa;pointer-events:none}
 .atlas-active .atlas-wood{fill:#8da88b}
-.atlas-active .bldg-canvas{filter:drop-shadow(0 1px 1px #514c3833)}
+.atlas-active :is(.bldg-canvas,.atlas-preview){filter:drop-shadow(0 1px 1px #514c3833)}
 .atlas-active .atlas-water-area{fill:#a4c9cf;fill-opacity:.95;stroke:#859fa6}
 .atlas-active .atlas-water-line{fill:none;stroke:#8bb4bc}
 .atlas-active .atlas-bridge-path,.atlas-active .route-span{display:none}
@@ -500,9 +509,8 @@
 .atlas-gesture{cursor:grabbing}
 .atlas-gesture .bus-marker,.atlas-gesture .bus-ring{transition:none!important}
 .atlas-gesture .bldg-canvas,.atlas-gesture .bldg-label{visibility:hidden}
-.atlas-scale-preview .bldg-canvas{visibility:visible;filter:none}
+.atlas-scale-preview .bldg-canvas{visibility:visible}
 .atlas-gesture .atlas-stage,.atlas-panning .leaflet-map-pane{will-change:transform}
-.atlas-panning .bldg-canvas{filter:none}
 .atlas-scale-preview .atlas-preview{display:none}
 .atlas-preview{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
   /* 图层、视角和方位控件都只随界面布局移动。 */
@@ -532,7 +540,28 @@
   .leaflet-popup .leaflet-popup-content a, #routebar a, #he10-controls a { color:var(--sea); text-underline-offset:3px; }
   .leaflet-popup .leaflet-popup-content-wrapper { color:var(--ink); }
   .leaflet-popup:not(.classroom-popup,.place-popup) .leaflet-popup-content { padding-right:14px; }
-  .leaflet-popup .leaflet-popup-scrolled { scrollbar-width:thin; }
+  .leaflet-popup .leaflet-popup-scrolled { scrollbar-width:thin; overscroll-behavior:contain; }
+  /* 详情和搜索临时让图例避让，关闭时保留用户原来的展开状态。 */
+  #map.reading-rooms ~ #legend,
+  #map.reading-rooms ~ #ctrl #camera-hint { display:none; }
+  @media (max-width:900px), (max-height:540px) {
+    #topbar:has(#results[style*="block"]) ~ #legend,
+    #routebar:has(#route-status:not(:empty)) ~ #legend { display:none; }
+  }
+  @media (max-height:540px) {
+    #map.reading-rooms ~ #routebar { display:none !important; }
+  }
+  @media (max-width:700px) {
+    #map.reading-rooms ~ #routebar:has(.route-ready) { display:none !important; }
+  }
+  .leaflet-popup:not(.classroom-popup,.place-popup) .leaflet-popup-content {
+    overflow-wrap:anywhere; max-width:calc(100vw - 56px);
+  }
+  .leaflet-popup .leaflet-popup-scrolled .popup-btns:last-child {
+    position:sticky; bottom:0; z-index:1; background:var(--paper); padding-top:6px;
+    box-shadow:0 -5px 6px var(--paper);
+  }
+  .leaflet-popup .leaflet-popup-scrolled { scroll-padding-bottom:58px; }
   .place-popup .place-heading { display:flex; align-items:center; gap:8px; padding:1px 30px 0 0; min-height:26px; }
   .place-popup .place-heading .popup-name { font-size:17px; letter-spacing:-.1px; }
   .place-popup .place-heading i { width:9px; height:9px; flex:none; border-radius:50%; }
@@ -571,11 +600,37 @@
   #routebar .route-summary button { margin:0; }
   #routebar .route-summary+br { display:none; }
   #routebar .route-toggle { font-size:16px; }
+  #routebar:has(.route-ready) { width:min(525px,calc(100vw - 20px)); }
+  #routebar .route-ready { flex-wrap:wrap; max-height:none; gap:5px; }
+  #routebar .route-ready .route-endpoints { flex:0 0 100%; max-height:14vh; overflow:auto; padding-bottom:3px; }
+  #routebar .route-ready > button { min-width:36px; padding:4px 8px; }
+  #routebar .route-ready .map-symbol { display:block; margin:auto; }
+  #routebar .route-ready .route-swap { background:var(--sea); color:white; }
+  #routebar .route-ready .route-camera { margin-right:auto; }
+  #routebar .route-ready > button:focus-visible { outline:2px solid #a86b15; outline-offset:-2px; }
+  #routebar .route-ready .route-toggle { line-height:1; }
+  @media (max-width:369px) {
+    #routebar .route-ready { gap:3px; }
+    #routebar .route-ready > button { min-width:34px; padding:4px; }
+    #routebar .route-ready > button:last-child { max-width:76px; overflow-wrap:anywhere; }
+  }
+  @media (max-height:480px) {
+    #routebar .route-ready .route-endpoints { max-height:14vh; }
+    #routebar .route-body { max-height:18vh; }
+  }
+  @media (min-width:700px) and (max-height:540px) {
+    #routebar:has(#route-status .route-ready) {
+      left:auto; right:max(12px,env(safe-area-inset-right,0px)); transform:none;
+      width:min(44vw,380px); max-height:calc(100dvh - 145px); overflow:auto;
+    }
+    #routebar .route-ready .route-endpoints { max-height:17vh; }
+    #routebar .route-body { max-height:max(60px,calc(100dvh - 290px)); }
+  }
   #routebar .route-heading>button:last-child { color:#4e635e; background:#f1f4f3; }
   @media (min-width:370px) {
     .route-endpoints:has(.waypoint+button) { display:grid; grid-template-columns:1fr auto; align-items:center; }
     .route-endpoints .waypoint { grid-column:1; }
-    .route-endpoints .waypoint+button { grid-column:2; grid-row:1 / span 2; max-width:76px; }
+    .route-endpoints .waypoint+button { grid-column:2; grid-row:1 / span 2; max-width:96px; }
   }
   .route-endpoints .waypoint { display:flex; align-items:baseline; gap:6px; line-height:1.5; }
   .waypoint::before,.approach::before { content:""; display:inline-block; width:8px; height:8px;
@@ -586,7 +641,8 @@
   .route-body .route-steps { color:#254a43; line-height:1.55; font-weight:550; }
   .route-steps li::marker { color:var(--sea); font-weight:700; }
   .route-body .approach::before { margin-right:6px; }
-  .route-body .floor-change { border:0; }
+  .route-body .floor-change { display:inline; border:0; }
+  .route-body .route-steps li+li { margin-top:4px; }
   .route-marker { filter:drop-shadow(0 1px 3px #192f2a4a); }
   .route-marker::before { content:""; display:block; margin:2px; width:16px; height:16px; box-sizing:content-box;
     border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:var(--sea); }
@@ -642,8 +698,6 @@
     top:auto; left:50%; bottom:calc(50px + env(safe-area-inset-bottom,0px)); right:auto;
     transform:translateX(-50%); flex-direction:row;
   }
-  #map.reading-rooms ~ #legend,
-  #map.reading-rooms ~ #ctrl #camera-hint,
   #map.reading-rooms ~ #routebar:has(#route-status:not(:empty),#location-status:not(:empty)) ~ #ctrl { display:none; }
 }
 #he10-controls{position:absolute;z-index:1100;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#fffdf6f5;color:#393e35;border:1px solid #b7b8a9;border-radius:10px;padding:12px 16px;width:min(450px,calc(100% - 28px));box-shadow:0 3px 16px #38382c22}
@@ -663,6 +717,17 @@
 @media (max-width:700px), (max-height:540px){
   #routebar .route-feedback { display:grid; place-items:center; padding:0; font-size:16px; }
 }
+#about-map{font:inherit;font-weight:650;color:#0c5957;background:transparent;border:0;padding:3px;cursor:pointer;text-decoration:underline}
+#map-about{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(460px,94vw);max-height:84vh;max-height:84dvh;overflow:auto;overscroll-behavior:contain;background:#fffdf7;color:#244440;padding:0 20px 20px;border:0;border-radius:18px;box-shadow:0 12px 50px #08282833;font:14px/1.55 system-ui}
+#map-about::backdrop{background:#13272488}
+#map-about header{position:sticky;top:0;background:#fffdf7;display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #dde3db}
+#map-about h2,#map-about h3{margin:0;font-size:18px}
+#map-about h3{font-size:15px}
+#map-about button{background:#e7f0ec;color:#154f48;font-size:23px;border:none;border-radius:50%;width:38px;height:38px;cursor:pointer}
+#map-about ul{padding:0;list-style:none}
+#map-about li{margin:10px 0}
+#map-about a,#map-about summary{color:#8b2343;font-weight:650;cursor:pointer}
+#map-about pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
 #feedback-dialog {
   margin:auto; inset:0; max-width:calc(100vw - 24px);
   box-sizing:border-box; width:min(390px,calc(100vw - 24px)); max-height:90vh; max-height:90dvh;
@@ -768,6 +833,7 @@ function showMapScriptError(event) {
 window.addEventListener('error',showMapScriptError,true);
 </script>
 <script src="js/map-ui.js"></script>
+<script src="js/map-credits.js"></script>
 <script src="js/map-feedback.js"></script>
 <script src="js/place-search.js"></script>
 <div id="map" class="atlas-active"></div>
@@ -810,6 +876,7 @@ window.addEventListener('error',showMapScriptError,true);
   </button>
 </div>
 
+<dialog id="map-about" aria-labelledby="about-title"></dialog>
 <dialog id="feedback-dialog" aria-labelledby="feedback-heading" aria-describedby="feedback-notice">
   <header><h2 id="feedback-heading" data-feedback="label"></h2><button type="button" data-close>×</button></header>
   <textarea rows="4" maxlength="200" autocomplete="off" dir="auto"></textarea>
@@ -847,6 +914,7 @@ window.addEventListener('error',showMapScriptError,true);
 <script src="pixel-building.js"></script>
 <script src="campus-parts.js"></script>
 <script src="timber-pavilions.js"></script>
+<script src="survey-shapes.js"></script>
 <script src="woodland-data.js"></script>
 <script src="woodland.js"></script>
 <script src="gym.js"></script>
@@ -879,8 +947,7 @@ ItoTerrain.addTo(map,CampusAtlas);
 for(const [name,z] of [['parkingAreas',340],['campusBoundary',365],['walkingRoute',380]]){
   const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';
 }
-L.control.attribution({ prefix: false, position: 'bottomleft' })
-  .addAttribution('© OpenStreetMap contributors · <a href="https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024" target="_blank" rel="noopener">PLATEAU 福岡市</a> · <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan</a>').addTo(map);
+const syncMapCredits=MapCredits.install(map,()=>lang);
 // 离线底图：矢量道路/水体/绿地（在线版 tileLayer 已被本块替换）
 // 长线段沿地势分段投影，道路和导航共用同一采样间距。
 function terrainLine(points) {
@@ -956,29 +1023,39 @@ function fitPopupArea() {
   const height=map.getSize().y;
   if(!height)return;
   const top=Math.ceil(document.getElementById('chips').getBoundingClientRect().bottom)+8;
-  const bottom=24;
-  L.Popup.mergeOptions({autoPanPaddingTopLeft:[10,top],autoPanPaddingBottomRight:[10,bottom],
-    maxHeight:Math.max(60,height-top-bottom-62)});
+  L.Popup.mergeOptions(popupBounds(map.getSize(),top,document.getElementById('routebar').offsetHeight));
   if(map._popup?.isOpen()){
-    if(map._popup.options.roomDetails)Object.assign(map._popup.options,roomPopupArea(!!map._popup.options.room));
-    map._popup.update();
+    const popup=map._popup;
+    if(popup.options.roomDetails)Object.assign(popup.options,roomPopupArea(!!popup.options.room));
+    else {
+      // 恢复横竖屏切换前被站牌刷新收窄的尺寸。
+      delete popup.options.maxWidth;
+      popup.options.maxHeight=Math.min(popup.options.heightLimit??Infinity,L.Popup.prototype.options.maxHeight);
+    }
+    popup.update();
   }
 }
 // 详情卡在窄屏上给底部横排控件留出空间，有路线卡时优先显示路线信息。
-function roomPopupArea(classroom=false){
-  const size=map.getSize(),narrow=matchMedia('(max-width:480px)').matches;
-  const top=L.point(L.Popup.prototype.options.autoPanPaddingTopLeft).y;
-  const bottom=Math.max(narrow?112:24,$('routebar').offsetHeight+32);
-  return {roomDetails:true,maxWidth:Math.min(classroom?356:290,size.x-56),autoPanPaddingTopLeft:[narrow?10:72,top],
+function popupBounds(size,top,routeHeight,width=300){
+  const narrow=size.x<=480;
+  const bottom=Math.max(narrow?112:32,size.y<=540?0:routeHeight+32);
+  return {maxWidth:Math.min(width,size.x-56),autoPanPaddingTopLeft:[narrow?10:72,top],
     autoPanPaddingBottomRight:[10,bottom],maxHeight:Math.max(60,size.y-top-bottom-62)};
+}
+function roomPopupArea(classroom=false){
+  const top=L.point(L.Popup.prototype.options.autoPanPaddingTopLeft).y;
+  return {roomDetails:true,...popupBounds(map.getSize(),top,$('routebar').offsetHeight,classroom?356:290)};
 }
 map.on('popupopen popupclose',e=>{
   const id=e.popup.options.roomId;
   if(id)roofLabels.get(mainBuildingLayers.get(id))?.marker.getElement()?.classList.toggle('room-host',e.type==='popupopen');
-  if(e.popup.options.roomDetails)map.getContainer().classList.toggle('reading-rooms',e.type==='popupopen');
+  map.getContainer().classList.toggle('reading-rooms',e.type==='popupopen');
 });
 map.on('resize',fitPopupArea);
-if(window.ResizeObserver)new ResizeObserver(fitPopupArea).observe(document.getElementById('chips'));
+if(window.ResizeObserver){
+  const popupObserver=new ResizeObserver(fitPopupArea);
+  for(const id of ['chips','routebar'])popupObserver.observe(document.getElementById(id));
+}
 fitPopupArea();
 
 /* ================= i18n：所有文案唯一入口 ================= */
@@ -1530,6 +1607,9 @@ function mapLanguage(browser, saved) {
 }
 let lang = mapLanguage(navigator.language);
 try { lang = mapLanguage(navigator.language,localStorage.getItem('kyudai-lang')); } catch (_) { /* 离线预览可能禁用存储 */ }
+// README 语言链接只指定本次打开的界面，用户主动切换才保存偏好。
+const linkedLang=new URLSearchParams(location.search).get('lang');
+if(Object.hasOwn(I18N,linkedLang))lang=linkedLang;
 
 const T = (key) => {
   const v = I18N[lang][key];
@@ -1788,7 +1868,7 @@ Promise.all([
   loadData('campus-boundary').catch(() => null),
   loadData('basemap').catch(() => null),
 ]).then(([geo, fac, boundary, basemap]) => {
-  buildings = geo.features;
+  buildings = geo.features.map(SurveyShapes.apply);
   facilities = fac;
   mergeParking();
   if (boundary) {
@@ -1845,7 +1925,7 @@ Promise.all([
     const qp = params.get('q');
     let done = false;
     const model=params.get('model') || (!location.search && document.body.dataset.model);
-    const sample=({he10:HE10,gym:Gym,orange:CompoundBuildings['165694557'],microscope:CompoundBuildings['166554960'],teitei:TimberPavilions.models[900252571],koukou:TimberPavilions.models[617425205]})[model];
+    const sample=({he10:HE10,gym:Gym,guest:SurveyShapes.models[165699327],choi:SurveyShapes.models[900410844],he20:SurveyShapes.models[772304631],orange:CompoundBuildings['165694557'],microscope:CompoundBuildings['166554960'],teitei:TimberPavilions.models[900252571],koukou:TimberPavilions.models[617425205]})[model];
     if(sample?.sprite) {
       map.setView(sample.anchorLatLng,18,{animate:false});enterHE10(sample); done=true;
     }
@@ -2159,7 +2239,18 @@ function styleOf(f) {
 
 // 建筑层专用 Canvas 渲染器：整层挂 CSS drop-shadow → 每栋楼获得柔和投影（伪立体），
 // 且不影响底图/路线/遮罩所在的默认画布
-const buildingRenderer = new CampusAtlas.Renderer();
+const buildingRenderer = new CampusAtlas.Renderer({padding:.2});
+// Leaflet 默认在 moveend 才扩展裁切区。长拖动只在即将露边时补绘，沿用建筑画布的重叠区缓存。
+function refreshPanBuffers(){
+  if(!map.getContainer().classList.contains('atlas-panning') || map._animatingZoom)return;
+  const corner=map.containerPointToLayerPoint([0,0]);
+  const view=L.bounds(corner,corner.add(map.getSize())).pad(.02);
+  for(const layer of [buildingRenderer,...Object.values(map._paneRenderers),window.routeRenderer]){
+    if(layer?._map!==map || !layer._bounds || layer._resetting || layer._postponeUpdatePaths || layer.previewing)continue;
+    if(!layer._bounds.contains(view))layer._update();
+  }
+}
+map.on('move',refreshPanBuffers);
 buildingRenderer.woodland=CampusWoodland.create(map,CampusAtlas);
 CampusAtlas.texture.addEventListener('load',()=>{
   buildingLayer?.eachLayer(layer=>{
@@ -2335,7 +2426,12 @@ function placeBuildingLabels() {
   if(lang!==labelLanguage)labelWidths.clear();
   labelScene=scene;labelLanguage=lang;
   if(!labelLayer)labelLayer=L.layerGroup().addTo(map);
-  const keep=new Set(),front=[],used=[],changes=[];
+  // 起终点各占一个图钉，连同尖角和白边一起避让。楼名仍优先贴在可见屋顶上。
+  const pins=routeMarks.map(marker=>{
+    const p=map.latLngToLayerPoint(marker.getLatLng());
+    return L.bounds([p.x-15,p.y-27],[p.x+15,p.y+3]);
+  });
+  const keep=new Set(),front=[],used=pins.slice(),changes=[];
   const view=scene?buildingRenderer._bounds.pad(.02):L.bounds(map.containerPointToLayerPoint([0,0]),map.containerPointToLayerPoint(map.getSize())).pad(.12);
   const font='11px '+getComputedStyle(map.getContainer()).fontFamily;
   if(font!==measuredFont){
@@ -2346,7 +2442,8 @@ function placeBuildingLabels() {
     if(!f || !layer._pxBounds?.intersects(view))continue;
     const t=layer.atlasItem;
     const n=nameOf(f),id=f.properties.id,ann=annotations[id];
-    if(n && !offCampus.has(id) && !layer.atlasBuilding.bridge && (z>=17.5 || ann?.tier===1)){
+    const activeBridge=buildingRenderer.routeBridges?.has(t?.spanId ?? String(id));
+    if(n && !activeBridge && !offCampus.has(id) && !layer.atlasBuilding.bridge && (z>=17.5 || ann?.tier===1)){
       // 屋顶只留楼名，较长的附属设施说明保留在搜索和详情中。
       const short=n.length>12 ? n.replace(/\s*[（(][^()（）]*[）)]\s*$/,'').trim() || n : n;
       const label=short.length>12?short.substring(0,12)+'…':short,width=roofLabelWidth(label);
@@ -2358,6 +2455,15 @@ function placeBuildingLabels() {
           *Math.sqrt(1-CampusAtlas.camera.pitch**2)/ItoTerrain.metres;
         const anchor=visibleRoofAnchor(layer,front,width,used,L.point(ground.x,ground.y-dy));
         if(anchor){used.push(anchor.rect);position=anchor.p;}else position=null;
+      }else if(pins.length){
+        // 平面图楼名优先用原位；图钉挡住时在同一位置附近上下错开。
+        position=null;
+        for(const dy of [0,14,-38]){
+          const y=ground.y+dy;
+          const rect=L.bounds([ground.x-width/2-3,y-8],[ground.x+width/2+3,y+8]);
+          if(pins.some(pin=>pin.intersects(rect)))continue;
+          position=L.point(ground.x,y);break;
+        }
       }
       if(position){
         const anchorX=ground.x-position.x+width/2,anchorY=ground.y-position.y+7;
@@ -2395,7 +2501,7 @@ function placeBuildingLabels() {
 map.on('viewreset moveend resize',updateLabels);
 
 /* ===== 图例 ===== */
-let legendVisible = window.innerWidth > 480;   // 手机默认折叠，桌面默认展开
+let legendVisible = window.innerWidth > 700 && window.innerHeight > 540;   // 小屏优先展示地图
 function renderLegend() {
   const prev = document.getElementById('legend');
   if (prev) prev.remove();
@@ -2676,13 +2782,14 @@ function fillFloorIndex(content){
   const levels={...plans.floors,...plans.sheets};
   const building=buildings.find(f=>f.properties.id===id);
   node.replaceChildren(sheetCopy()[0]);
-  for(const [floor,plan] of Object.entries(levels)){
+  for(const floor of planLevels(plans)){
+    const plan=levels[floor];
     const tab=document.createElement('button');
     tab.type='button';
     tab.textContent=floor+'F';
     tab.disabled=!classrooms.length && !!Object.keys(plan.rooms).length;
-    tab.onclick=()=>showFloorDialog({building:id,floor,code:''},building,(code,keyboard)=>{
-      const target=classrooms.find(r=>r.building===id && r.floor===floor && r.code===code);
+    tab.onclick=()=>showFloorDialog({building:id,floor,code:''},building,(code,keyboard,selectedFloor)=>{
+      const target=classrooms.find(r=>r.building===id && r.floor===selectedFloor && r.code===code);
       if(!target)return;
       const popup=map._popup;
       gotoResult({kind:'room',obj:target,anchor:popup.getLatLng(),back:()=>{
@@ -2837,6 +2944,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
     ${indoorHtml}
     ${surveyHtml}
     ${String(osmId)===HE10.id && !facility ? '<button type="button" onclick="enterHE10()">'+ui.spin+'</button>' : ''}
+    ${SurveyShapes.models[osmId] && String(osmId)!=='100012599' ? '<button type="button" onclick="enterHE10(SurveyShapes.models['+osmId+'])">'+ui.spin+'</button>' : ''}
     ${TimberPavilions.models[osmId] && !facility ? '<button type="button" onclick="enterHE10(TimberPavilions.models['+osmId+'])">'+ui.spin+'</button>' : ''}
     ${CompoundBuildings[osmId] && !facility ? '<button type="button" onclick="enterHE10(CompoundBuildings['+osmId+'])">'+ui.spin+'</button>' : ''}
     ${String(osmId)===Gym.id && !facility ? '<button type="button" onclick="enterHE10(Gym)">'+ui.spin+'</button>' : ''}
@@ -3385,7 +3493,9 @@ function aimoDrawStatic() {
 
 // 班次卡停留在前台或跨午夜时，刷新同一弹窗；关闭即取消定时器。
 function openTimedStopPopup(latlng, content, options) {
-  const popup = L.popup(options).setLatLng(latlng).setContent(content()).openOn(map);
+  const heightLimit=options?.maxHeight??Infinity;
+  const popup = L.popup({...options,heightLimit,maxHeight:Math.min(heightLimit,L.Popup.prototype.options.maxHeight)})
+    .setLatLng(latlng).setContent(content()).openOn(map);
   let timer;
   function refresh() {
     timer = setTimeout(() => {
@@ -3670,7 +3780,7 @@ function busMarkerId(bus){
 function busPopupContent(b){
   return `<div class="popup-name">🚌 ${busEsc(busLineName(b.line))}</div>
     <div class="popup-sub">${busEsc(busLineDir(b.line))} · ${busHHMM(b.dep)} ${busEsc(TB('depart'))}</div>
-    <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(busDestinationLabel(b.station))+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busText()[2]+' · '+photoCredit:''}</div>`;
+    <div style="font-size:10px;color:#777;margin-top:4px">${b.station?busEsc(busDestinationLabel(b.station))+' · '+busText()[1]+'<br>':''}${busEsc(positionLabel(b))}${b.line.operator==='昭和バス'?'<br>'+busDataCredit:''}</div>`;
 }
 // 随车卡片和车标使用相同的亚像素投影，卡片尺寸和尖角偏移沿用 Leaflet 的布局。
 const VehiclePopup=L.Popup.extend({
@@ -3782,7 +3892,7 @@ function updateVehicleFacing(marker,heading) {
 }
 const SHOWA_ICON='<span class="showa-sprite" role="img" aria-label="昭和バス"></span>';
 const busText=()=>({zh:['校区当前公交班次','本站计划发车','车图参考'],ja:['キャンパス内の運行便','時刻表上の発車','車両画像'],en:['Current campus buses','Scheduled departure','Vehicle artwork'],ko:["교내 운행 버스","출발 예정","차량 이미지"],hi:["परिसर की बसें","निर्धारित प्रस्थान","बस चित्र"],es:["Autobuses del campus","Salida prevista","Imagen del bus"],fr:["Bus sur le campus","Départ prévu","Image du bus"],vi:["Xe trong trường","Giờ đi dự kiến","Hình xe"],id:["Bus kampus","Jadwal berangkat","Gambar bus"],th:["รถในวิทยาเขต","กำหนดออก","ภาพรถ"]})[lang];
-const photoCredit='<a href="https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg" target="_blank" rel="noopener">F.Kana0217 · CC BY-SA 4.0</a>';
+const busDataCredit='<a href="http://opendata.sagabus.info/" target="_blank" rel="noopener">昭和自動車 GTFS</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>';
 function roadHeading(a,b) {return Math.atan2((b[0]-a[0])*MLON,(b[1]-a[1])*MLAT)*180/Math.PI;}
 // 只采用同线路、有序站名和相邻站均能对上的 OSM platform 节点。
 // 同一方向各支线指向不同站牌，或仅知道线路终点时，保留时刻但不指定站牌。
@@ -3897,7 +4007,7 @@ function openBusDataPopup(latlng,content,options){
     // 重试成功后时刻表可能长很多，沿用当前视角，超出卡片的班次可以滚动查看。
     const p=map.latLngToContainerPoint(popup.getLatLng());
     const top=L.point(popup.options.autoPanPaddingTopLeft).y;
-    popup.options.maxHeight=Math.min(options?.maxHeight||L.Popup.prototype.options.maxHeight,Math.max(60,p.y-top-54));
+    popup.options.maxHeight=Math.min(popup.options.heightLimit,L.Popup.prototype.options.maxHeight,Math.max(60,p.y-top-54));
     popup.options.maxWidth=Math.min(L.Popup.prototype.options.maxWidth,Math.max(90,2*Math.min(p.x,map.getSize().x-p.x)-34));
     popup.options.autoPan=false;
     popup.setContent(build());
@@ -4780,6 +4890,7 @@ function astar(start, goal, nodes=graph.nodes, adj=adjIndex) {
 }
 
 let routeLine = null, routeMarks = [];
+let routePoints=[];
 /* ══════════════════ 定位 ══════════════════
    ⚠️ 坐标系：伊都在日本，navigator.geolocation 返回 WGS-84，底图是 OSM
    也是 WGS-84 —— 不需要 GCJ-02 纠偏。（在中国境内两者差几百米，
@@ -4836,6 +4947,76 @@ function locBtn(state) {
   b.classList.toggle('on', state === 'ok');
 }
 
+function reverseRoute(){
+  if(!routeFrom || !routeTo)return;
+  routeRevision++;
+  pendingRouteView=null;
+  [routeFrom,routeTo]=[routeTo,routeFrom];
+  [originPlace,destinationPlace]=[destinationPlace,originPlace];
+  map.closePopup();
+  drawRoute(routePreference);
+  $('route-status').querySelector('.route-swap')?.focus({preventScroll:true});
+}
+
+// 用当前角度和地形投影后的路线包围盒，给顶栏、图钉和路线卡留位。
+function routeFrame(size,top,bottom,right=0){
+  const side=size.x>700 && size.y>540 ? 76:24;
+  const edge=top+38;
+  const floor=Math.max(edge+30,size.y-bottom-42);
+  return {width:size.x-right-2*side,height:floor-edge,x:(size.x-right)/2,y:(floor+edge)/2};
+}
+function fitWalkingRoute(){
+  if(!routePoints.length)return;
+  cameraControls.finish();
+  map.closePopup();
+  map.stop();
+  autoFitActive=false;
+  const size=map.getSize(),panel=$('routebar');
+  const top=Math.max($('chips').getBoundingClientRect().bottom,
+    ...Array.from(document.querySelectorAll('.bus-estimate-note'),el=>{
+      const r=el.getBoundingClientRect();
+      return r.top<size.y/2?r.bottom:0;
+    }));
+  const sidePanel=matchMedia('(min-width:700px) and (max-height:540px)').matches;
+  const frame=sidePanel?routeFrame(size,top,0,size.x-panel.getBoundingClientRect().left):
+    routeFrame(size,top,panel.offsetHeight);
+  const ref=map.getZoom();
+  const box=L.bounds(routePoints.map(ll=>map.project(ll,ref))),extent=box.getSize();
+  const scale=Math.min(frame.width/Math.max(1,extent.x),frame.height/Math.max(1,extent.y));
+  if(!(scale>0))return;
+  const zoom=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),Math.floor(map.getScaleZoom(scale,ref))));
+  const center=box.getCenter().multiplyBy(map.getZoomScale(zoom,ref))
+    .add(L.point(size.x/2-frame.x,size.y/2-frame.y));
+  map.setView(map.unproject(center,zoom),zoom,{animate:false});
+}
+map.on('resize',()=>{
+  if(routePoints.length && !map._popup?.isOpen() && !studyView)fitWalkingRoute();
+});
+function routeControl(cls,title,icon,action){
+  const button=document.createElement('button');
+  button.className=cls;
+  button.type='button';
+  button.innerHTML=icon;
+  button.setAttribute('aria-label',title);
+  button.title=title;
+  button.onclick=action;
+  return button;
+}
+function appendRouteTools(head){
+  const copy=MapUI[lang].routeTools;
+  head.classList.add('route-ready');
+  head.append(routeControl('route-swap',copy.swap,
+    '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg>',reverseRoute));
+  if(!routePoints.length)return;
+  head.append(routeControl('route-focus',copy.fit,
+    '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-fit"/></svg>',fitWalkingRoute));
+  const mode=document.createElement('button');
+  mode.type='button';mode.className='route-camera';
+  const sync=()=>{mode.textContent=CampusAtlas.camera.active?'2D':'3D';};
+  sync();
+  mode.onclick=()=>{$('atlas-mode').click();sync();fitWalkingRoute();};
+  head.append(mode);
+}
 function setBarPart(id, html) {
   const part=$(id);
   part.innerHTML=html;
@@ -4846,13 +5027,14 @@ function setBarPart(id, html) {
     const head=document.createElement('div'),body=document.createElement('div');
     head.className='route-heading';body.className='route-body';
     if(endpoints)head.append(endpoints);
+    if(routeFrom && routeTo)appendRouteTools(head);
     head.append(feedback.routeButton(),clear);
     body.append(...part.childNodes);
     // 路线方案紧跟里程，手机上无需滚到步骤末尾才看得到。
     const switches=body.querySelectorAll('button[data-route-mode]');
     const summary=body.querySelector('.route-summary');
     if(summary && switches.length)summary.append(...switches);
-    if(body.querySelector('.route-steps')){
+    if(routePoints.length){
       const toggle=document.createElement('button');
       toggle.type='button';toggle.className='route-toggle';
       toggle.setAttribute('aria-label',T('routeTitle'));
@@ -4860,8 +5042,11 @@ function setBarPart(id, html) {
         body.hidden=!open;toggle.textContent=open?'▾':'▴';
         toggle.setAttribute('aria-expanded',String(open));
       };
-      toggle.onclick=()=>expand(body.hidden);
-      expand(true);head.insertBefore(toggle,clear);
+      toggle.onclick=()=>{
+        expand(body.hidden);
+        fitWalkingRoute();
+      };
+      expand(map.getSize().y>440 || map.getSize().x>=700);head.insertBefore(toggle,clear);
     }
     part.append(head,body);
   }
@@ -5008,12 +5193,12 @@ function routePlaceLabel(place){
   return [name,floor,room].filter(Boolean).join(' · ');
 }
 function roomRouteHeader(){
-  const places=[originPlace,destinationPlace].filter(p=>p && (p.code || p.id));
-  if(!places.length)return '';
-  const labels=places.map(p=>{
-    const building=buildings.find(f=>Number(f.properties.id)===Number(p.building));
-    const label=roomBuilding(p,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
-    return '<span class="waypoint'+(p===destinationPlace?' end':'')+'"><span><b>'+routePlaceLabel(p)+'</b> · '+label+'</span></span>';
+  const labels=[originPlace,destinationPlace].map((p,i)=>{
+    if(!(i?routeTo:routeFrom))return '';
+    const building=p?.building && buildings.find(f=>Number(f.properties.id)===Number(p.building));
+    const label=building && (p.code||p.id)?roomBuilding(p,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,''):'';
+    const title=p?routePlaceLabel(p):MapUI[lang].routeTools[i?'end':'start'];
+    return '<span class="waypoint'+(i?' end':'')+'"><span><b>'+title+'</b>'+(label?' · '+label:'')+'</span></span>';
   });
   const button=destinationPlace?.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
   return '<div class="route-endpoints">'+labels.join('')+button+'</div>';
@@ -5066,10 +5251,15 @@ function routeOptions(r,fromPlace=null,toPlace=null){
     };
     let previous=floorStop(r.fromStreet?r.entry:(fromPlace||r.entry));
     const changeLabel=({zh:'楼内换层',ja:'館内で階移動',en:'Change floors',ko:'건물 내 층 이동',hi:'भवन में मंज़िल बदलें',es:'Cambio de planta',fr:'Changement d’étage',vi:"Đổi tầng",id:"Pindah lantai",th:"เปลี่ยนชั้น"})[lang];
+    function stopName(a){
+      const name=a['name_'+lang]||a.name_en||a.name_ja||'';
+      // 中文括注是附属设施，其他语言可能把括号内的信息作为地标。
+      return busEsc(lang==='zh' ? name.replace(/\s*（[^（）]*）\s*$/,'') || name : name);
+    }
     function transfer(next){
       if(!previous?.floor || !next?.floor || previous.building!==next.building || previous.floor===next.floor)return '';
       const a=annotations[next.building]||{};
-      return '<span class="floor-change">'+changeLabel+' · '+busEsc(a['name_'+lang]||a.name_en||a.name_ja)+' '+previous.floor+' → '+next.floor+'</span>';
+      return '<span class="floor-change">'+changeLabel+' · '+stopName(a)+' '+previous.floor+' → '+next.floor+'</span>';
     }
     const steps=[];
     r.bridges.forEach((id,i)=>{
@@ -5083,7 +5273,7 @@ function routeOptions(r,fromPlace=null,toPlace=null){
       previous=stop(order[1]);
       const stops=order.map(k=>{
         const a=annotations[p.walk[k]]||{};
-        return busEsc(a['name_'+lang]||a.name_en||a.name_ja)+(p.endFloors[k]?' '+p.endFloors[k]:'');
+        return stopName(a)+(p.endFloors[k]?' '+p.endFloors[k]:'');
       });
       const source=({zh:'校方资料',ja:'大学資料',en:'University guide',ko:'대학 안내',hi:'विश्वविद्यालय गाइड',es:'Guía universitaria',fr:'Guide universitaire',vi:"Hướng dẫn của trường",id:"Panduan kampus",th:"คู่มือมหาวิทยาลัย"})[lang]||'University guide';
       if(change)steps.push(change);
@@ -5217,14 +5407,17 @@ function drawRoute(preference='shorter',fit=true) {
     ...(r.stairs?.length?[L.polyline(r.stairs.map(terrainLine),{...streetStyle,color:'#edaa52',weight:4,dashArray:'2 4'})]:[])
   ]).addTo(map);
   routeMarks = [
-    L.marker(head[0], { groundAnchor:true,
+    L.marker(head[0], { groundAnchor:true, zIndexOffset:1100, interactive:false, keyboard:false,
     icon: L.divIcon({ className:'route-marker', html:'', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
-    L.marker(tail[1], { groundAnchor:true,
+    L.marker(tail[1], { groundAnchor:true, zIndexOffset:1100, interactive:false, keyboard:false,
     icon: L.divIcon({ className:'route-marker end', html:'', iconSize: [24,24], iconAnchor: [12,24] })
   }).addTo(map),
   ];
 
+  labelScene=null;
+  updateLabels();
+  routePoints=[...head,...lls,...tail,[routeFrom[1],routeFrom[0]],[routeTo[1],routeTo[0]]];
   const total = Math.round(dist);
   const distanceLabel={zh:'水平步行距离',ja:'水平歩行距離',en:'Horizontal walking distance',ko:'수평 보행 거리',hi:'क्षैतिज पैदल दूरी',es:'Distancia horizontal a pie',fr:'Distance horizontale à pied',vi:"Quãng đường đi bộ theo phương ngang",id:"Jarak jalan kaki horizontal",th:"ระยะเดินแนวราบ"};
   const indoorSummary={zh:'馆内通行 · 走廊里程待核',ja:'館内経路 · 廊下の距離は未確認',en:'Indoor route · corridor distance unverified',ko:'건물 내부 경로 · 복도 거리 미확인',hi:'आंतरिक मार्ग · गलियारे की दूरी अपुष्ट',es:'Ruta interior · distancia sin verificar',fr:'Itinéraire intérieur · distance à vérifier',vi:"Đường trong nhà · chưa rõ chiều dài hành lang",id:"Dalam gedung · jarak koridor belum pasti",th:"ในอาคาร · ยังไม่ยืนยันระยะทางเดิน"};
@@ -5245,20 +5438,20 @@ function drawRoute(preference='shorter',fit=true) {
     + stairRouteNote(r.stairs)
     + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : ''));
   if(fit){
-    const bounds=L.latLngBounds([...head,...lls,...tail,[routeFrom[1],routeFrom[0]],[routeTo[1],routeTo[0]]]);
-    const mobile=map.getSize().x<=700;
-    const top=Math.ceil($('chips').getBoundingClientRect().bottom)+30;
-    const bottom=$('routebar').offsetHeight+30;
-    const padding=mobile && top+bottom+80<map.getSize().y
-      ? {paddingTopLeft:[16,top],paddingBottomRight:[16,bottom]}:{};
-    map.fitBounds(bounds.pad(.12),padding);
+    fitWalkingRoute();
     if(!adjIndex)pendingRouteView=currentView();
   }
 }
 function clearRoute(reset) {
+  routePoints=[];
   markWalkways(null);
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-  routeMarks.forEach(m => map.removeLayer(m)); routeMarks = [];
+  if(routeMarks.length){
+    routeMarks.forEach(m=>map.removeLayer(m));
+    routeMarks=[];
+    labelScene=null;
+    updateLabels();
+  }
   if (reset) { pendingRouteView=null; routeRevision++; originPlace = destinationPlace = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
 }
 
@@ -6155,12 +6348,58 @@ function floorCopy(){
   })[lang];
 }
 // 放大图只用于查房间。选择后回到同一地图锚点，沿用教室原有的路线绑定。
-function showFloorDialog(room,building,select){
-  const plans=classroomPlans[room.building];
-  const west=plans?.floors?.[room.floor],sheet=plans?.sheets?.[room.floor];
-  if(!west && !sheet)return;
+// 只列出有图纸的层。地下一层在前，缺图的楼层不补占位。
+function planLevels(plans){
+  const levels=Object.keys({...plans?.floors,...plans?.sheets});
+  const order=floor=>floor.startsWith('B')?-(Number(floor.slice(1))||1):Number(floor);
+  return levels.sort((a,b)=>order(a)-order(b));
+}
+function floorViewRoom(origin,floor){
+  return origin.floor===floor ? origin : {building:origin.building,floor,code:''};
+}
+function showFloorDialog(origin,building,select){
+  const plans=classroomPlans[origin.building],levels=planLevels(plans);
+  if(!levels.includes(origin.floor))return;
   const dialog=document.createElement('dialog');
   dialog.className='floor-dialog';
+  dialog.setAttribute('aria-labelledby','floor-caption');
+  document.body.append(dialog);
+  const observer=new ResizeObserver(()=>{
+    const {scroll,fit,nav,indicate}=current;
+    if(fit)fit.hidden=!scroll.classList.contains('fit') && scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
+    if(nav){
+      nav.hidden=scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
+      indicate();
+    }
+  });
+  let current;
+  dialog.onclose=()=>{observer.disconnect();dialog.remove();};
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom)dialog.close();
+  };
+  function visit(floor){
+    const first=!dialog.open;
+    observer.disconnect();
+    const room=floorViewRoom(origin,floor);
+    dialog.dataset.level=floor;
+    dialog.dataset.building=room.building;
+    dialog.dataset.room=room.code;
+    current=renderFloorView(dialog,room,building,levels,visit,select);
+    dialog.scrollTop=0;
+    observer.observe(current.scroll);
+    if(!first){
+      const active=dialog.querySelector('.plan-levels [aria-pressed=true]');
+      active.focus({preventScroll:true});
+      active.scrollIntoView({block:'nearest',inline:'center'});
+    }
+  }
+  visit(origin.floor);
+}
+function renderFloorView(dialog,room,building,levels,visit,select){
+  const plans=classroomPlans[room.building];
+  const west=plans?.floors?.[room.floor],sheet=plans?.sheets?.[room.floor];
   const name=roomBuilding(room,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,'');
   const title='<span class="room-level">'+room.floor+'F</span>'+name+'<strong>'+busEsc(room.code)+'</strong>';
   const first=!!west && room.building===10012235450;
@@ -6172,11 +6411,25 @@ function showFloorDialog(room,building,select){
     const [left,top,w,h]=sheet.box;
     zones=sheet.zones.map(([label,x,y,width,height])=>[label,(x+width/2-left)/w,(y+height/2-top)/h]);
   }
-  dialog.setAttribute('aria-labelledby','floor-caption');
   dialog.innerHTML='<header><span id="floor-caption">'+title+'</span><button type="button" aria-label="'+floorCopy()[3]+'">×</button></header>'+
     (zones.length?'<nav>'+zones.map(([name])=>'<button type="button">'+busEsc(name)+'</button>').join('')+'</nav>':'')+
     (sheet?floorSheet(room,sheet,true):westFloorPlan(room,west,true));
+  if(levels.length>1){
+    const row=document.createElement('div');
+    row.className='plan-levels';
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label',sheetCopy()[0]);
+    for(const floor of levels){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=floor+'F';
+      button.setAttribute('aria-pressed',String(floor===room.floor));
+      button.onclick=()=>{if(floor!==room.floor)visit(floor);};
+      row.append(button);
+    }
+    dialog.querySelector('header').after(row);
+  }
   const scroll=dialog.querySelector('.plan-scroll'),drawing=scroll?.firstElementChild;
+  const view={scroll};
   const tabs=[...dialog.querySelectorAll('nav button')];
   if(first)drawing.classList.add('all-wings');
   const report=document.createElement('button');
@@ -6185,15 +6438,10 @@ function showFloorDialog(room,building,select){
   report.onclick=feedback.open;
   dialog.append(report);
   dialog.querySelector('header button').onclick=()=>dialog.close();
-  dialog.onclose=()=>dialog.remove();
-  dialog.onclick=e=>{
-    if(e.target!==dialog)return;
-    const b=dialog.getBoundingClientRect();
-    if(e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom)dialog.close();
-  };
-  bindFloorRooms(dialog,(code,keyboard)=>{dialog.close();select(code,keyboard);});
-  document.body.append(dialog);
-  dialog.showModal();
+  bindFloorRooms(dialog,(code,keyboard)=>{dialog.close();select(code,keyboard,room.floor);});
+  if(!dialog.open)dialog.showModal();
+  const level=dialog.querySelector('.plan-levels [aria-pressed=true]');
+  level?.scrollIntoView({block:'nearest',inline:'center'});
   const move=([,x,y])=>{
     scroll.scrollLeft=x*drawing.offsetWidth+14-scroll.clientWidth/2;
     scroll.scrollTop=y*drawing.offsetHeight+14-scroll.clientHeight/2;
@@ -6206,11 +6454,7 @@ function showFloorDialog(room,building,select){
     fit.textContent=fitLabel;
     fit.setAttribute('aria-pressed','false');
     dialog.querySelector('header button').before(fit);
-    const resize=new ResizeObserver(()=>{
-      fit.hidden=!scroll.classList.contains('fit') && scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
-    });
-    resize.observe(scroll);
-    dialog.addEventListener('close',()=>resize.disconnect(),{once:true});
+    view.fit=fit;
     fit.onclick=()=>{
       const on=scroll.classList.toggle('fit');
       fit.setAttribute('aria-pressed',String(on));
@@ -6231,16 +6475,12 @@ function showFloorDialog(room,building,select){
       tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===nearest)));
     };
     tabs.forEach((tab,i)=>{tab.onclick=()=>move(zones[i]);});
-    const resize=new ResizeObserver(()=>{
-      nav.hidden=scroll.scrollWidth<=scroll.clientWidth && scroll.scrollHeight<=scroll.clientHeight;
-      indicate();
-    });
-    resize.observe(scroll);
-    dialog.addEventListener('close',()=>resize.disconnect(),{once:true});
+    Object.assign(view,{nav,indicate});
     scroll.onscroll=indicate;
   }
   if(first && scroll.clientWidth>=255)move(zones[room.code.startsWith('C')?1:0]);
   else if(!scroll.classList.contains('fit') && !focusFloorRoom(scroll) && zones.length)move(zones[0]);
+  return view;
 }
 
 // 只有房号在该层图纸中有对应区域时才显示图，避免用相邻房间代替目标。
@@ -6424,8 +6664,8 @@ function openRoom(room,source={}) {
         content.querySelector('.west-choice').append(button);
       });
     }
-    const selectRoom=(code,keyboard)=>{
-      const next=classrooms.find(r=>r.building===room.building && r.floor===room.floor && r.code===code);
+    const selectRoom=(code,keyboard,floor=room.floor)=>{
+      const next=classrooms.find(r=>r.building===room.building && r.floor===floor && r.code===code);
       if(!next)return;
       openRoom(next,{...source,anchor:ll});
       if(keyboard)map._popup?.getElement()?.querySelector('summary')?.focus({preventScroll:true});
@@ -6575,7 +6815,7 @@ function drawHE10View() {
   const gym=studyView.model===Gym;
   const img=model.sprite(cam.angle,cam.pitch,true);
   // 固定世界比例，旋转时短边朝向观察者不会触发自动放大。
-  const scale=Math.min(size.x*.84/((gym?95:67)*img.density),(size.y-panelHeight)*.86/((gym?70:40)*img.density));
+  const scale=Math.min(size.x*.84/((gym?95:67)*img.density),(size.y-panelHeight)*.86/((gym?70:model.id==='165699327'?52:40)*img.density));
   const earth=40075016.686*Math.cos(33.6*Math.PI/180);
   const zoom=Math.min(21,Math.max(16,Math.log2(scale*img.density*earth/256)));
   const drawScale=256*2**zoom/(earth*img.density);
@@ -6604,7 +6844,10 @@ function localizeModel(model) {
     const link=document.createElement('a');
     link.target='_blank';link.rel='noopener';link.href=CampusFacades[model.id].url;
     link.textContent=ui.photos;
-    const note=part?ui.base+' · '+part.parts.map(p=>p.base.toFixed(2)+' → '+p.roof.toFixed(2)).join(' / ')+' m':ui.photoNote;
+    let note=ui.photoNote;
+    if(part)note=ui.base+' · '+part.parts.map(p=>p.base.toFixed(2)+' → '+p.roof.toFixed(2)).join(' / ')+' m';
+    else if(model.id==='900410844')note=ui.levels+' · 1 · 6.95 m';
+    else if(model.id==='772304631')note=ui.estimate;
     info.replaceChildren(note+' · ',link);
   }
 }
@@ -6621,11 +6864,14 @@ function enterHE10(model=HE10) {
   const part=CampusParts[model.id];
   $('gym-sources').hidden=!gym;$('he10-sources').hidden=model!==HE10;
   const pavilion=TimberPavilions.models[model.id];
-  $('part-sources').hidden=!part && !pavilion;
+  $('part-sources').hidden=!part && !pavilion && !SurveyShapes.models[model.id];
   localizeModel(model);
   $('gym-version').value='detail';CampusAtlas.camera.cityReference=false;
 
-  $('he10-bearing').value=gym?110:part?-30:110;$('he10-pitch').value=19;
+  const surveyView=SurveyShapes.models[model.id];
+  $('he10-pitch').max=surveyView?76:40;
+  $('he10-bearing').value=surveyView?48:gym?110:part?-30:110;
+  $('he10-pitch').value=model.id==='165699327'?36:19;
   drawHE10View();$('he10-bearing').focus({preventScroll:true});
 }
 function leaveHE10() {
@@ -6656,7 +6902,7 @@ orbitPad.onpointermove=e=>{
   if(!studyDrag || !e.isPrimary)return;
   const a=studyDrag.angle+(e.clientX-studyDrag.x)*.55;
   $('he10-bearing').value=((a+180)%360+360)%360-180;
-  $('he10-pitch').value=Math.min(40,Math.max(1,studyDrag.pitch+(e.clientY-studyDrag.y)*.14));
+  $('he10-pitch').value=Math.min(Number($('he10-pitch').max),Math.max(1,studyDrag.pitch+(e.clientY-studyDrag.y)*.14));
   queueHE10View();
 };
 orbitPad.onlostpointercapture=()=>{studyDrag=null;};
@@ -6667,6 +6913,8 @@ function redrawCamera() {
   CampusAtlas.camera.active=$('atlas-mode').getAttribute('aria-pressed')==='true';
   if(CampusAtlas.camera.active && selectedHalo)clearHalo();
   cameraControls.sync();
+  const mode=document.querySelector('.route-camera');
+  if(mode)mode.textContent=CampusAtlas.camera.active?'2D':'3D';
   map.getContainer().classList.toggle('atlas-active',CampusAtlas.camera.active);
   $('atlas-turn').hidden=!CampusAtlas.camera.active;
   map.stop();
@@ -6683,6 +6931,8 @@ $('atlas-mode').onclick=()=>{
 $('atlas-fit').onclick=()=>{cameraControls.finish();autoFitActive=false;fitCampusView();};
 const feedback=MapFeedback.install($('feedback-dialog'),$('btn-feedback'),()=>{
   const label=place=>MapFeedback.placeLabel(place,annotations,lang);
+  const plan=document.querySelector('.floor-dialog[open]')?.dataset;
+  if(plan)return label({building:plan.building,code:plan.room || plan.level+'F'});
   if(map._popup?.isOpen()){
     const {room,feedbackBuilding}=map._popup.options;
     return label(room || {building:feedbackBuilding});
@@ -6692,6 +6942,7 @@ const feedback=MapFeedback.install($('feedback-dialog'),$('btn-feedback'),()=>{
 function applyLang() {
   document.documentElement.lang = lang;
   feedback.localize();
+  syncMapCredits();
   const ui=MapUI[lang];
   document.title=ui.mapTitle;
   if(studyView) localizeModel(studyView.model);

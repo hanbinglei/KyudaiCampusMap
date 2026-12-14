@@ -32,17 +32,15 @@ const CampusWoodland=(()=>{
 
   function create(map,atlas){
     const models=Array.from({length:6},(_,i)=>crownModel(i));
-    // 正式画面和手势分别保留最近一组树冠，避免每次起拖都重新生成。
-    const caches=[new Map(),new Map()];
-    const keys=['',''];
-    function spriteLookup(preview){
-      // 树根每帧重投影，近似圆冠共用相邻视角的像素纹理。
-      // 旋转时复用同一组圆形树冠，树根位置与遮挡深度仍由当前相机计算。
-      const angle=preview ? 0 : Math.round(atlas.camera.angle/5)*5%360;
-      const pitch=preview ? Math.round(atlas.camera.pitch*5)/5 : Math.round(atlas.camera.pitch*24)/24;
-      const key=angle+'|'+pitch;
-      const slot=preview?1:0,images=caches[slot];
-      if(key!==keys[slot]){images.clear();keys[slot]=key;}
+    // 手势与静止画面共用最近两个视角的树冠，视角分档边缘往返时也能复用。
+    const caches=new Map();
+    function spriteLookup(){
+      const angle=Math.round(atlas.camera.angle/5)*5%360;
+      const pitch=Math.round(atlas.camera.pitch*20)/20;
+      const key=angle+'|'+pitch,images=caches.get(key)??new Map();
+      caches.delete(key);
+      caches.set(key,images);
+      if(caches.size>2)caches.delete(caches.keys().next().value);
       return (v,ratio)=>{
         const bin=Math.round(4*ratio),id=v*100+bin;
         if(!images.has(id))images.set(id,models[v].sprite(angle,pitch,false,bin/4));
@@ -62,9 +60,9 @@ const CampusWoodland=(()=>{
       if(!atlas.camera.active || atlas.camera.study || z<16)return result;
       const k=2**(z-14),unit=k/ItoTerrain.metres,origin=map.getPixelOrigin();
       const lift=Math.sqrt(1-atlas.camera.pitch**2)*unit;
-      const sprite=spriteLookup(preview),point=L.point(0,0);
-      const wide=preview && (view.max.x-view.min.x)*(view.max.y-view.min.y)>900000;
-      const limit=preview ? (z>=19?16:z>=18?(wide?6:8):z>=17?(wide?2:3):1) : (z>=18?16:z>=17?8:2);
+      const sprite=spriteLookup(),point=L.point(0,0);
+      // 同一缩放级别始终保留同一批树，避免拖动开始和结束时整片树林闪变。
+      const limit=z>=18?16:z>=17?8:2;
       const firstX=Math.max(0,Math.floor((extent.min.x-ItoDEM.x)/16));
       const lastX=Math.min(stride-1,Math.floor((extent.max.x-ItoDEM.x)/16));
       const firstY=Math.max(0,Math.floor((extent.min.y-ItoDEM.y)/16));

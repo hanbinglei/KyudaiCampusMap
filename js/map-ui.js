@@ -1,6 +1,7 @@
 // 地图控件、建筑与数据状态。语言代码与主界面、公交词典一致。
 const MapUI = {
   "zh": {
+    "routeTools": {"swap":"交换起点和终点","fit":"查看整条路线","start":"起点","end":"终点"},
     "feedback": {
       "star": "地图帮到你了吗？欢迎去 GitHub 点个 Star",
       "label": "地图反馈",
@@ -51,6 +52,7 @@ const MapUI = {
     "bridge23": "West 2 的 8F 与 West 3、4 的 7F 平接。"
   },
   "ja": {
+    "routeTools": {"swap":"出発地と目的地を入れ替える","fit":"ルート全体を表示","start":"出発地","end":"目的地"},
     "feedback": {
       "star": "地図が役に立ったら、GitHub で Star をいただけるとうれしいです。",
       "label": "地図へのフィードバック",
@@ -101,6 +103,7 @@ const MapUI = {
     "bridge23": "ウエスト2号館8階と3・4号館7階は同じ高さです。"
   },
   "en": {
+    "routeTools": {"swap":"Swap start and destination","fit":"Show entire route","start":"Start","end":"Destination"},
     "feedback": {
       "star": "Found the map helpful? Give it a Star on GitHub.",
       "label": "Map feedback",
@@ -151,6 +154,7 @@ const MapUI = {
     "bridge23": "West 2 (8F) connects directly to West 3 and 4 (7F)."
   },
   "ko": {
+    "routeTools": {"swap":"출발지와 목적지 바꾸기","fit":"전체 경로 보기","start":"출발지","end":"목적지"},
     "feedback": {
       "star": "지도가 유용했다면 GitHub에서 Star를 눌러 주세요.",
       "label": "지도 피드백",
@@ -201,6 +205,7 @@ const MapUI = {
     "bridge23": "West 2 8층과 West 3·4 7층은 같은 높이입니다."
   },
   "hi": {
+    "routeTools": {"swap":"शुरुआत और मंज़िल बदलें","fit":"पूरा रास्ता दिखाएँ","start":"शुरुआत","end":"मंज़िल"},
     "feedback": {
       "star": "नक्शा काम आया? GitHub पर Star देकर हमारा साथ दें।",
       "label": "मानचित्र पर सुझाव",
@@ -251,6 +256,7 @@ const MapUI = {
     "bridge23": "West 2 का 8F सीधे West 3 और 4 के 7F से जुड़ता है।"
   },
   "es": {
+    "routeTools": {"swap":"Intercambiar origen y destino","fit":"Ver toda la ruta","start":"Origen","end":"Destino"},
     "feedback": {
       "star": "¿Te ha servido el mapa? Dale una estrella (Star) en GitHub.",
       "label": "Comentarios sobre el mapa",
@@ -301,6 +307,7 @@ const MapUI = {
     "bridge23": "West 2 (8F) conecta al mismo nivel con West 3 y 4 (7F)."
   },
   "fr": {
+    "routeTools": {"swap":"Inverser le départ et l’arrivée","fit":"Voir tout l’itinéraire","start":"Départ","end":"Arrivée"},
     "feedback": {
       "star": "La carte vous a aidé ? Ajoutez une étoile (Star) sur GitHub.",
       "label": "Avis sur la carte",
@@ -351,6 +358,7 @@ const MapUI = {
     "bridge23": "West 2 (8F) rejoint West 3 et 4 (7F) de plain-pied."
   },
   "vi": {
+    "routeTools": {"swap":"Đổi điểm đi và điểm đến","fit":"Xem toàn bộ lộ trình","start":"Điểm đi","end":"Điểm đến"},
     "feedback": {
       "star": "Bản đồ hữu ích với bạn? Hãy tặng dự án một Star trên GitHub nhé!",
       "label": "Góp ý bản đồ",
@@ -401,6 +409,7 @@ const MapUI = {
     "bridge23": "West 2 (8F) nối ngang West 3 và 4 (7F)."
   },
   "id": {
+    "routeTools": {"swap":"Tukar titik awal dan tujuan","fit":"Lihat seluruh rute","start":"Titik awal","end":"Tujuan"},
     "feedback": {
       "star": "Peta ini membantu? Beri proyek ini Star di GitHub.",
       "label": "Masukan peta",
@@ -451,6 +460,7 @@ const MapUI = {
     "bridge23": "West 2 (8F) terhubung langsung ke West 3 dan 4 (7F)."
   },
   "th": {
+    "routeTools": {"swap":"สลับจุดเริ่มต้นและจุดหมาย","fit":"ดูเส้นทางทั้งหมด","start":"จุดเริ่มต้น","end":"จุดหมาย"},
     "feedback": {
       "star": "ถ้าแผนที่นี้มีประโยชน์ ฝากกด Star บน GitHub ด้วยนะ",
       "label": "ข้อเสนอแนะแผนที่",

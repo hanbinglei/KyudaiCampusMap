@@ -3,6 +3,12 @@ const ItoTerrain=(()=>{
   const {x,y,w,h}=ItoDEM, bytes=Uint8Array.from(atob(ItoDEM.data),v=>v.charCodeAt(0));
   const grid=new Int16Array(bytes.buffer), metres=40075016.686*Math.cos(33.6*Math.PI/180)/2**22;
   const datum=40;
+  // 按当前缩放级别记录地表实际覆盖的全局像素范围，供手势检查四角。
+  const coverage=new WeakMap();
+  function covers(map,view){
+    const area=coverage.get(map),origin=map.getPixelOrigin();
+    return !area || (area.contains(view.min.add(origin)) && area.contains(view.max.add(origin)));
+  }
   function elevation(u,v){
     u=Math.max(0,Math.min(w-1.00001,u-x));v=Math.max(0,Math.min(h-1.00001,v-y));
     const i=Math.floor(u),j=Math.floor(v),p=j*w+i,dx=u-i,dy=v-j;
@@ -93,6 +99,7 @@ const ItoTerrain=(()=>{
       const o=cam.active ? atlas.project14(L.point(x,y),datum) : L.point(x,y);
       const left=o.x*scale-offset.x,top=o.y*scale-offset.y;
       const lift=Math.sqrt(1-pitch*pitch)/metres;
+      coverage.set(map,L.bounds(offset,offset.add([width,height])));
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(uniform('origin'),left/scale,top/scale);
@@ -121,6 +128,12 @@ const ItoTerrain=(()=>{
     // 无 WebGL2 或显卡上下文丢失时，最多缓存 128 张 128×128 的地形图块。
     const cache=new Map();
     const Tiles=L.GridLayer.extend({
+      _getTiledPixelBounds(center){
+        // 无 WebGL 时也向四周预绘，避免平移等到松手才出现绿地。
+        const area=L.GridLayer.prototype._getTiledPixelBounds.call(this,center).pad(.2);
+        coverage.set(map,area);
+        return area;
+      },
       createTile(coord){
         const {active,angle,pitch,study}=atlas.camera;
         const key=[active?angle:'flat',active?pitch:1,coord.z,coord.x,coord.y].join('/');
@@ -179,7 +192,7 @@ const ItoTerrain=(()=>{
         return canvas;
       }
     });
-    const tiles=new Tiles({pane:'tilePane',keepBuffer:1,noWrap:true,updateWhenIdle:true,minZoom:0,maxZoom:21});
+    const tiles=new Tiles({pane:'tilePane',keepBuffer:1,noWrap:true,updateWhenIdle:false,updateInterval:60,minZoom:0,maxZoom:21});
     function fallback(){
       let source=texture;
       for(let i=0;i<6;i++){
@@ -204,5 +217,5 @@ const ItoTerrain=(()=>{
     }
     if(texture.complete && texture.naturalWidth)ready();else texture.addEventListener('load',ready,{once:true});
   }
-  return {elevation,metres,datum,addTo};
+  return {elevation,metres,datum,addTo,covers};
 })();

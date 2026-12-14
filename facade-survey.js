@@ -14,7 +14,7 @@ const CampusFacades = (() => {
   add(165694557, "center/bigorange", "columns", "ded7c6", "86756a", 1, 5, "低矮弧形体量，屋檐下是密排细柱和通高玻璃。");
   add(165694577, "center/fsfl", "ribbon", "c4beb1", "65717a", 6, 25, "旧比文・言文研究教育栋，弯曲的长面上是连续横窗，端头实墙较厚。");
   add(165694585, "center/sasf", "balcony", "dbcfad", "84745e", 3, 12, "运动场一侧是三层外廊和细栏杆，楼板水平伸出。");
-  add(165699327, "center/international", "timber", "a16f53", "533f36", 2, 9, "深色坡顶和宽檐，暖褐色墙框沿阳台分格。");
+  add(165699327, "https://www.kyushu-u.ac.jp/f/2473/伊都キャンパスに、研究者向け木造3階建て宿泊施設「伊都ゲストハウス」が完成.pdf#page=4", "timber", "a16f53", "533f36", 3, 9, "三层木结构，北侧偏中的露天光庭贯通三层，深檐外立面设木格栅。");
   add(166553605, "west/ecocenter", "upper", "bd957d", "87796d", 1, 8, "端墙呈暖褐色，长面上部是一排高窗，下部为浅色服务墙面。");
   add(166554943, "west/sciencelibrary", "ribbon", "b3957c", "5c7272", 4, 17, "暖褐实体墙、长条玻璃和端部挑出的斜线屋檐。");
   add(166554944, "west/316", "shed", "907462", "c3bab0", 1, 9, "旧栋为暖灰下墙和浅灰上段，局部设备门；同中心分期建设。");
@@ -58,7 +58,7 @@ const CampusFacades = (() => {
   add(900236665, "https://jirei.tlt.co.jp/pdf/L001kito.pdf", "columns", "e4ded0", "809393", 4, 16, "浅色通高列柱框住玻璃和层间横线，顶端白色横梁连续。");
   add(900252571, wood, "timber", "9f7957", "574938", 1, 5, "集会设施。主要空间朝坡下开连续玻璃户，外侧为木缘廊，主体上部屋面与低檐分层，端部为较封闭的木墙。");
   add(900410843, "center/watercenter", "upper", "ab876f", "6b827a", 1, 8, "低矮弧形褐色基座之上是连续高窗和薄屋檐。");
-  add(900410844, "https://www.kyushu-u.ac.jp/ja/topics/view/1373/", "timber", "b39178", "51453d", 2, 9, "浅墙被深色框架分格，前方有红褐格栅，宽檐与迎宾馆呼应。");
+  add(900410844, "https://www.kyushu-u.ac.jp/f/33725/180717「日本ジョナサン・ＫＳ・チョイ文化館」開館記念行事について.pdf", "timber", "b39178", "51453d", 1, 6.95, "钢结构单层，校方公布高度 6.95 m。入口有低檐和木格栅，上方为挑高的主屋面。");
   add(1388128319, "H20/ito_gym.pdf", "vault", "cdcfc6", "586169", 1, 16, "校方竣工记录为地上、地下各一层。深色厅顶在运动场一侧卷下，临路是较低的浅色附属体，入口有木平台。模型以 LOD1 顶底标高约束整体比例，檐口、平台及附属体高度按实拍估算。");
   add(1388128332, "art/qiao", "stone", "a5a394", "807e70", 0, 1.4, "绿地里疏密不一的自然石组。");
   add(1388128338, "west/h_station", "canopy", "c7cac0", "747d79", 1, 5, "低矮灰白罩棚横向展开，支承柱间有较大的开放空间。");
@@ -103,7 +103,7 @@ const CampusFacades = (() => {
   add(770575332, 'https://www.suzuyo.co.jp/news/notice/2026042801.html', 'panels', 'aaaead', '8c9293', 1, 7, '2026年命名照片中，Ⅰ厅前景为平直的灰色竖缝金属板，照片左侧高层属于另一栋楼。');
   add(770575333, 'https://www.suzuyo.co.jp/news/notice/2026042801.html', 'braced', 'c2c7cb', '5e686b', 1, 9, 'Ⅱ厅的浅色金属上层由深色边框收口，底层退进，转角可见斜支柱。');
   pending([772304632], 'https://www.kyushu-u.ac.jp/f/61061/%E6%95%99%E5%93%A1%E3%83%8F%E3%83%B3%E3%83%89%E3%83%96%E3%83%83%E3%82%AF2025_%E5%85%A8%E3%83%9A%E3%83%BC%E3%82%B8.pdf#page=154', '校图编号 IS10。现按市模型相应位置的一层低楼画体量，门窗位置尚待核实。');
-  pending([772333505], 'https://ag.kyushu-u.ac.jp/campus_life/post_226/index.html', '农学部配置图标注 AG11。市模型相应位置记录地上两层，开口与内部分层未核实。');
+  pending([772333505], 'https://ag.kyushu-u.ac.jp/campus_life/post_226/index.html', 'AG11 西南端有折角，按福冈市模型校正。开口与内部分层未核实。');
   add(772333504, 'https://www.seikan.kyushu-u.ac.jp/', 'greenhouse', '977860', 'c3d2c8', 2, 11, 'AG10 为方形楼体，棕色下墙用粗框分格，顶层是明亮的玻璃栽培空间。');
   add(772304634, 'https://www.kyushu-u.ac.jp/f/35356/Kyudaikoho114.pdf#page=16', 'clinic', 'e0c59f', '8d8171', 2, 9, '浅暖色实体墙搭配稀疏的小窗，一侧有较高的山墙，入口是较低的坡顶。');
   pending([494148475], 'https://campus.kyushu-u.ac.jp/ito_info/seikatsu.html', '校园计划室将店铺归入理学部 Big Leaf。底图另有独立小轮廓，其与店铺的关系及实际屋面待核实。');
@@ -113,7 +113,7 @@ const CampusFacades = (() => {
   const schoolFloors={
     617425205:[1,'木造平屋，建筑面积 588 ㎡',wood],900252571:[1,'木造平屋，建筑面积 376 ㎡',wood],
     100012599:[4, '停车场 3 层 4 段'],165694547:[6,'',works+'H20/ito_center1.pdf'],165694554:[4],
-    165699327:[3],166553605:[2],166554943:[3,'地下 1 层，扩建后','https://www.kyushu-u.ac.jp/ja/topics/view/609/'],
+    165699327:[3],900410844:[1,'最高高度 6.95 m'],166553605:[2],166554943:[3,'地下 1 层，扩建后','https://www.kyushu-u.ac.jp/ja/topics/view/609/'],
     166554953:[1],166555793:[3],166556131:[3],166559478:[2],166559841:[4,'地下 1 层，另有塔屋 1 层'],
     167423390:[9,'地下 1 层，西 3、4 号馆合册'],167423392:[3],221699862:[4,'地下 1 层'],225209468:[2],
     10012235222:[8,'校方建设计划与市模型层数一致','https://www.kyushu-u.ac.jp/ja/topics/view/17'],
@@ -148,7 +148,7 @@ const CampusFacades = (() => {
     772304632:{mesh:'50303128',gmlId:'bldg_a439f2f3-4183-4158-b11f-9552dd88c8a5',
       base:40.341,roof:45.401,attribute:5.1,floors:1,scope:'IS10 与市模型双向唯一相交，轮廓约 73% 重合（以底图轮廓面积计）'},
     772333505:{mesh:'50303116',gmlId:'bldg_618b92e1-2d9d-45c1-b97a-051d274dce25',
-      base:62.8,roof:71.64249,attribute:17,floors:2,scope:'AG11 与市模型双向唯一相交，轮廓约 79% 重合（以底图轮廓面积计）'},
+      base:62.8,roof:71.64249,attribute:17,floors:2,scope:'AG11 采用市模型带折角的六点轮廓，原底图约 79% 的面积与其重合'},
     167428490:sharedEN,900413738:sharedEN
   };
   for(const [id,src] of Object.entries(references)){

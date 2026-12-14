@@ -92,24 +92,38 @@ function installMapCamera(map,atlas,renderer,getBuildings,clearHover){
     indicator(g.angle,g.pitch);
     g.baseAngle=g.angle;g.basePitch=g.pitch;g.baseScreen=map.latLngToContainerPoint(g.geo);
   }
-  function paint(){
-    frame=0;
-    const g=gesture;if(!g || !g.moved)return;
-    let k=2**(g.z-map.getZoom()),turn=delta(g.angle-g.baseAngle)*rad,size=map.getSize();
-    // 过大的变换会移出原底图覆盖范围，补一次真实地形后继续拖动。
-    // 默认画布两侧各有 10% 余量，缩到 1/1.2 之前直接切到下一级缓存。
-    const shrinking=k<zoomRebaseScale;
-    if(Math.abs(turn)>.64 || k>2.2 || shrinking || g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35){
-      commit(g,false,shrinking ? Math.floor(g.z) : Math.round(g.z));
-      k=2**(g.z-map.getZoom());turn=0;
-    }
+  function previewTransform(g){
+    const turn=delta(g.angle-g.baseAngle)*rad,k=2**(g.z-map.getZoom());
     const co=Math.cos(turn),si=Math.sin(turn),p=g.pitch,base=g.basePitch;
     const a=k*co,b=k*p*si,c=-k*si/base,d=k*p*co/base;
     const matrix=new DOMMatrix([a,b,c,d,g.screen.x-a*g.baseScreen.x-c*g.baseScreen.y,
       g.screen.y-b*g.baseScreen.x-d*g.baseScreen.y]);
+    return {k,turn,matrix,inverse:matrix.inverse(),offset:map.layerPointToContainerPoint([0,0])};
+  }
+  function groundCovers({inverse,offset},size){
+    // 偏心旋转或平移后，各侧余量不同。反投影四角，同时核对地形与校界遮罩。
+    const view=new L.Bounds();
+    for(const x of [0,size.x])for(const y of [0,size.y]){
+      const q=inverse.transformPoint(new DOMPoint(x,y));
+      view.extend([q.x-offset.x,q.y-offset.y]);
+    }
+    const mask=map._paneRenderers.campusBoundary?._bounds;
+    return (!mask || mask.contains(view)) && ItoTerrain.covers(map,view);
+  }
+  function paint(){
+    frame=0;
+    const g=gesture;if(!g || !g.moved)return;
+    const size=map.getSize();
+    let transform=previewTransform(g);
+    if(Math.abs(transform.turn)>.64 || transform.k>2.2 || transform.k<zoomRebaseScale ||
+        g.baseScreen.distanceTo(g.screen)>Math.min(size.x,size.y)*.35 || !groundCovers(transform,size)){
+      // 先补齐底图再提交当前帧，向下取整保证新画面只需放大。
+      commit(g,false,Math.floor(g.z));
+      transform=previewTransform(g);
+    }
+    const {k,turn,matrix,inverse,offset}=transform,p=g.pitch,base=g.basePitch;
     stage.style.transform=matrix.toString();
     root.classList.add('atlas-gesture');
-    const offset=map.layerPointToContainerPoint([0,0]),inverse=matrix.inverse();
     const counter=new DOMMatrix().translate(-offset.x,-offset.y).multiply(inverse).translate(offset.x,offset.y);
     for(const pane of screenPanes){pane.style.transformOrigin='0 0';pane.style.transform=counter.toString();}
     const anchors=[];

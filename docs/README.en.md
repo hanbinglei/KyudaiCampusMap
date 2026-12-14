@@ -1,0 +1,37 @@
+[日本語](../README.md) · [简体中文](README.zh.md) · **English** · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [ไทย](README.th.md)
+
+# Kyushu University · Ito Campus 3D Map
+
+Find your classroom by number, check the floor and compare ways to walk to lunch. This unofficial browser map was built by a Kyushu University student.
+
+**[Open the map ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en)**　·　[Download offline HTML](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Suggest a fix](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
+
+## [Start at room 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en&q=2304)
+
+1. Select 2304 in the results to see the third floor of Center 2. Expand the plan to see where the room sits along the corridor.
+2. Set the room as your starting point, then search for “ビッグさんど” and choose it as your destination. Compare the walkway and outdoor routes.
+
+| [Campus](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en&view=centerbridges) | [Floor plan](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en&q=2304) | Walking route | [Ito Guest House](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en&model=guest) |
+| :---: | :---: | :---: | :---: |
+| ![Campus](images/campus.jpg) | ![Floor plan](images/floor.jpg) | ![Walking route](images/route.jpg) | ![Ito Guest House](images/guest.jpg) |
+
+<sub>[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [PLATEAU 福岡市 · 国土地理院 · 九州大学](../DATA-LICENSE.md)</sub>
+
+## Using the map
+
+- Right-drag to rotate and tilt. Scroll to zoom. On a phone, twist, pinch or slide two fingers vertically.
+- Tap a category such as dining or toilets twice for a list sorted by distance. Pick a bus stop to see upcoming departures.
+
+## Before you go
+
+- Indoor guides cover selected buildings. Follow posted signs and floor plans. Bus positions are estimated from the timetable.
+- Open the saved HTML in a browser to search offline. External links require a connection.
+- Use the speech bubble to suggest a correction. GitHub Issues are public, so leave out personal details. A Star helps other students find the project.
+
+## Development and data
+
+```sh
+python -m http.server 8123 --bind 127.0.0.1
+```
+
+[localhost:8123](http://127.0.0.1:8123/?lang=en) · [MIT](../LICENSE) · [Data & credits](../DATA-LICENSE.md) · [中文详细指南](../GUIDE.zh-CN.md)

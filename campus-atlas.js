@@ -54,9 +54,8 @@ function wall(ctx,a,b,h,colors,profile,start,length,longFace,texture,eastEntranc
     switch(motif) {
       case 'library':
         if(texture && h>=8) {
-          const period=h*3.8, bandHeight=texture.height/4;
-          for(let x=-(start%period);x<length;x+=period)
-            ctx.drawImage(texture,0,bandHeight+1,texture.width,bandHeight-2,x,0,period,h);
+          const period=h*texture.width/texture.height;
+          for(let x=-(start%period);x<length;x+=period)ctx.drawImage(texture,x,0,period,h);
         } else floors(.72,.38);
         break;
       case 'glass':
@@ -539,7 +538,7 @@ const GroundSVG=L.SVG.extend({
 // 旋转后用四角包围盒处理视野、路线缩放与平移边界。
 const MapView=L.Map.extend({
   _createRenderer(options){
-    if(groundPanes.has(options?.pane) && L.Browser.svg && !this.options.preferCanvas)return new GroundSVG(options);
+    if(groundPanes.has(options?.pane) && L.Browser.svg && !this.options.preferCanvas)return new GroundSVG({padding:.25,...options});
     return L.Map.prototype._createRenderer.call(this,options);
   },
   getBounds() {
@@ -755,7 +754,6 @@ function attach(layer,meta) {
       }
     }
   }
-  const pavilion=TimberPavilions.get(meta.i,vertices);
   const footprint=geographicRings.map(r=>r.map(ll=>base.latLngToPoint(ll,14)));
   // 正交旋转和正俯仰比例不会翻转轮廓。以首点为原点计算，保留狭窄内院的方向。
   const signs=footprint.map(r=>Math.sign(area(r.map(p=>[p.x-r[0].x,p.y-r[0].y]))));
@@ -791,6 +789,7 @@ function attach(layer,meta) {
   // 体育馆的独立模型自带地下层与入口平台；多段体量保留各自的绝对标高。
   const ref=platform ? 41 : quantile(.2);
   const floor=platform ? 41 : ordinary && !parts && meta.i!==Gym.id && roof>ref ? Math.max(baseLevel,ref) : baseLevel;
+  const pavilion=TimberPavilions.get(meta.i,vertices) || SurveyShapes.get(meta.i,vertices,floor,roof);
   layer.atlasLevels={floor,roof,low:Math.min(heights[0],samples[0]),high:Math.max(heights.at(-1),samples.at(-1)),estimated};
   // 旋转后视野的地面包围盒在斜向会很大。先用楼体包围圆和高程范围排除屏幕外对象。
   const center=layer.atlasFootBounds.getCenter();

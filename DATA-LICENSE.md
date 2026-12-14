@@ -1,16 +1,41 @@
-# 数据与素材来源
+# 出典と利用条件 · Sources and reuse · 数据与素材来源
 
-本项目代码沿用 MIT 许可。第三方数据、素材和库各自保留原许可与署名。
+九州大学の学生が個人で制作した非公式マップです。大学や交通事業者の公式サービスではありません。現地の掲示と運行会社の最新情報を優先してください。
 
-| 内容 | 来源 |
+This independent student project is unofficial. The [MIT license](LICENSE) covers the project code. The source data, plans, photos and third-party software have their own terms. See the map’s information panel for credits, including in the offline edition.
+
+本项目为学生个人制作。代码使用 MIT 许可。第三方数据、图纸、照片和程序分别适用各自的许可及权利声明。
+
+## 地図・地形 · Map and terrain
+
+| 出典 / Source | 加工内容 / How it is used |
 | --- | --- |
-| 建筑轮廓、步行路网、设施点、公交站牌关系 | [© OpenStreetMap contributors · ODbL](https://www.openstreetmap.org/copyright)。公交站牌快照日期与关系编号见 `data/bus-platforms.json`。 |
-| 建筑标高与城市模型 | [Project PLATEAU · 福岡市 2024](https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024)。项目根据市模型和校园资料绘制建筑。 |
-| 地形、航片与绿化分布 | [日本国土地理院](https://maps.gsi.go.jp/development/ichiran.html)。绿化按正射影像生成示意树冠。 |
-| 停车区、楼层、建筑和设施资料 | 九州大学校园规划室、设施部及各院系公开资料。建筑和设施卡片中保留对应出处。 |
-| 班次与站点时刻表 | 昭和バス、西鉄バス等运营方。站牌详情链接到运营方时刻表。 |
-| 昭和巴士运行轨迹与班次 | [佐賀県バスのオープンデータ](http://opendata.sagabus.info/) · 昭和自動車株式会社，CC BY 4.0。从 GTFS 提取两条九大线路并匹配沿线站台，版本保存在 data/showa-trips.json。 |
-| 巴士外观参考 | [F.Kana0217 · 福岡200か 35-09 · CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg)，地图使用四向示意图。 |
-| 地图引擎 | [Leaflet · BSD-2-Clause](https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE)。 |
+| [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | 建物、道路、施設、停留所を抽出して編集。OSM-derived database portions are available under the ODbL. Machine-readable downloads are linked below. |
+| [国土交通省 Project PLATEAU・福岡市 3D都市モデル（2024年度）](https://www.geospatial.jp/ckan/dataset/plateau-40130-fukuoka-shi-2024) · [利用規約](https://www.mlit.go.jp/plateau/site-policy/) | 建物の形状・標高データを加工して作成。Building heights and selected footprints were adapted for this map. Roofs, façades and floor counts include estimates. |
+| [国土地理院・地理院タイル（標高・全国最新写真）](https://maps.gsi.go.jp/development/ichiran.html) · [利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) | 標高タイルと空中写真を加工し、地形と緑地を作成。Terrain and vegetation were derived from elevation tiles and aerial imagery. Tree locations are illustrative. |
 
-建筑实拍资料、校方配置图和其他参考素材的权利归相应权利人。代码许可仅适用于项目代码。
+OSM 数据可从仓库下载。建筑及路网等源自 OSM 的数据库部分按 ODbL 1.0 提供。福冈市城市模型用于校正楼高及部分建筑轮廓，国土地理院的高程和航片经过处理用于地形与植被。树木、屋顶与外观为示意。
+
+[Buildings](data/osm-buildings.geojson) · [Basemap](data/basemap.json) · [Walking graph](data/route-graph.json) · [Places](data/poi-points.json) · [Bus platforms](data/bus-platforms.json)
+
+## 学内資料 · Campus information
+
+[九州大学キャンパスマップ](https://campus.kyushu-u.ac.jp/map.php)および各部局の公開資料を参照して、建物、教室、駐車場や施設を案内しています。フロア図には簡略化と推定が含まれます。大学の原図・写真などの権利は各権利者に帰属します。図面の二次利用については、個別の利用条件をご確認ください。
+
+The [floor plan data](data/classroom-plans.json) contains references to individual source documents in the **url** fields of the floor sheets. The [detailed guide](GUIDE.zh-CN.md) explains coverage and uncertainties. This project does not grant rights to reuse university plans or photographs. See [Kyushu University’s website policy](https://www.kyushu-u.ac.jp/ja/website/sitepolicy) and the terms of each source.
+
+停车区、设施和教室参考校方公开资料。各楼层示意图包含简化和推断，请以该建筑室内平面图为准。未确认校方对全部图纸的改绘及再分发授权，引用来源不代表已获授权。
+
+## 交通 · Transit
+
+- [佐賀県バスのオープンデータ](http://opendata.sagabus.info/) · 昭和自動車株式会社（昭和バス） · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。九州大学関連の2路線を抽出し、停留所と対応付けました。The [processed timetable](data/showa-trips.json) records the source version in **version**. See the [GTFS importer](tools/import_showa_trips.py).
+- 公開版のバス位置は時刻表からの推定です。昭和バス、西鉄バスなどの最新情報は各社の時刻表をご確認ください。The public map estimates bus locations from schedules. 公交位置为班次推算，请向运营方确认最新时刻。
+
+## 画像とライブラリ · Artwork and software
+
+- 現行版の建物外壁、図書館のテラス、バスの4方向画像は[描画コード](tools/draw_map_assets.cjs)で生成しています。The current façade atlas, library terrace and bus sprites are drawn from geometric primitives with no photographic inputs. The previous bus illustration referenced [F.Kana0217, 福岡200か 35-09](https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). That credit is retained for earlier versions.
+- [Leaflet 1.9.4](https://github.com/Leaflet/Leaflet/tree/v1.9.4) · [BSD 2-Clause, full notice](LICENSES/Leaflet.txt). The full notice is also included in the map’s information panel.
+
+## 訂正・権利に関する連絡 · Corrections and rights
+
+[GitHub Issues](https://github.com/hanbinglei/KyudaiCampusMap/issues/new) は公開されます。該当ページと修正箇所のみお知らせください。Please identify the page and item. Avoid posting personal information or private documents. 请勿上传个人信息或非公开图纸。
