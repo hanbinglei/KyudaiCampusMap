@@ -6,6 +6,8 @@
 
 **[地図を開く ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja)**　·　[オフライン版を保存](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[改善を提案](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[この地図が役に立ったら、GitHub で「Star」を押して開発を応援してください！](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 [![九州大学 伊都キャンパス 3Dマップ](ito-campus-social.jpg)](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja)
 
 ## [2304 教室から歩いてみる ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ja&q=2304)
@@ -28,7 +30,7 @@
 
 - 教室やフロア図は一部の建物のみです。現地の案内を優先してください。バスの位置は時刻表による推定です。
 - 保存した HTML をブラウザで開くと通信なしで検索できます。外部リンクには接続が必要です。
-- 地図上の吹き出しから修正案を送れます。GitHub Issues は公開されるため、個人情報は書かないでください。役に立ったら Star で応援していただけるとうれしいです。
+- 地図上の吹き出しから修正案を送れます。GitHub Issues は公開されるため、個人情報は書かないでください。
 
 ## 開発とデータ
 

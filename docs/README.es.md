@@ -6,6 +6,8 @@ Busca un aula por su número, localiza la planta y compara rutas a pie hasta el 
 
 **[Abrir el mapa ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=es)**　·　[Descargar el HTML sin conexión](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Sugerir una corrección](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[¿Encontraste el aula? Pulsa Star en GitHub para apoyar las próximas mejoras del mapa.](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [Empieza en el aula 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=es&q=2304)
 
 1. Elige 2304 en los resultados para ver la tercera planta de Center 2. Amplía el plano para ubicar el aula en el pasillo.
@@ -26,7 +28,7 @@ Busca un aula por su número, localiza la planta y compara rutas a pie hasta el 
 
 - Solo algunos edificios tienen planos interiores. Sigue la señalización del campus. Las posiciones de los autobuses se estiman a partir de los horarios.
 - Abre el HTML guardado en tu navegador para buscar sin conexión. Los enlaces externos requieren internet.
-- Usa el bocadillo del mapa para sugerir cambios. Las incidencias de GitHub son públicas, así que evita los datos personales. Puedes apoyar el proyecto con una estrella en GitHub.
+- Usa el bocadillo del mapa para sugerir cambios. Las incidencias de GitHub son públicas, así que evita los datos personales.
 
 ## Desarrollo y datos
 

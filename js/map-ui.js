@@ -3,7 +3,7 @@ const MapUI = {
   "zh": {
     "routeTools": {"swap":"交换起点和终点","fit":"查看整条路线","start":"起点","end":"终点"},
     "feedback": {
-      "star": "地图帮到你了吗？欢迎去 GitHub 点个 Star",
+      "star": "地图帮你找到了教室？去 GitHub 点一下「Star」，支持我继续更新伊都地图！",
       "label": "地图反馈",
       "prompt": "哪里有误，或有什么建议？",
       "attach": "附上地点",
@@ -54,7 +54,7 @@ const MapUI = {
   "ja": {
     "routeTools": {"swap":"出発地と目的地を入れ替える","fit":"ルート全体を表示","start":"出発地","end":"目的地"},
     "feedback": {
-      "star": "地図が役に立ったら、GitHub で Star をいただけるとうれしいです。",
+      "star": "この地図が役に立ったら、GitHub で「Star」を押して開発を応援してください！",
       "label": "地図へのフィードバック",
       "prompt": "間違っている箇所や改善案を教えてください。",
       "attach": "場所を添付",
@@ -105,7 +105,7 @@ const MapUI = {
   "en": {
     "routeTools": {"swap":"Swap start and destination","fit":"Show entire route","start":"Start","end":"Destination"},
     "feedback": {
-      "star": "Found the map helpful? Give it a Star on GitHub.",
+      "star": "Found your classroom? Click Star on GitHub to support the next map update!",
       "label": "Map feedback",
       "prompt": "What needs correcting or improving?",
       "attach": "Include place",
@@ -156,7 +156,7 @@ const MapUI = {
   "ko": {
     "routeTools": {"swap":"출발지와 목적지 바꾸기","fit":"전체 경로 보기","start":"출발지","end":"목적지"},
     "feedback": {
-      "star": "지도가 유용했다면 GitHub에서 Star를 눌러 주세요.",
+      "star": "강의실을 찾으셨나요? GitHub에서 Star를 눌러 지도 업데이트를 응원해 주세요!",
       "label": "지도 피드백",
       "prompt": "잘못된 정보나 개선할 점을 알려 주세요.",
       "attach": "장소 첨부",
@@ -207,7 +207,7 @@ const MapUI = {
   "hi": {
     "routeTools": {"swap":"शुरुआत और मंज़िल बदलें","fit":"पूरा रास्ता दिखाएँ","start":"शुरुआत","end":"मंज़िल"},
     "feedback": {
-      "star": "नक्शा काम आया? GitHub पर Star देकर हमारा साथ दें।",
+      "star": "कक्षा मिल गई? नक्शे को बेहतर बनाने में साथ देने के लिए GitHub पर Star दबाएँ!",
       "label": "मानचित्र पर सुझाव",
       "prompt": "क्या गलत है या क्या सुधारना चाहिए?",
       "attach": "स्थान जोड़ें",
@@ -258,7 +258,7 @@ const MapUI = {
   "es": {
     "routeTools": {"swap":"Intercambiar origen y destino","fit":"Ver toda la ruta","start":"Origen","end":"Destino"},
     "feedback": {
-      "star": "¿Te ha servido el mapa? Dale una estrella (Star) en GitHub.",
+      "star": "¿Encontraste el aula? Pulsa Star en GitHub para apoyar las próximas mejoras del mapa.",
       "label": "Comentarios sobre el mapa",
       "prompt": "¿Qué habría que corregir o mejorar?",
       "attach": "Incluir lugar",
@@ -309,7 +309,7 @@ const MapUI = {
   "fr": {
     "routeTools": {"swap":"Inverser le départ et l’arrivée","fit":"Voir tout l’itinéraire","start":"Départ","end":"Arrivée"},
     "feedback": {
-      "star": "La carte vous a aidé ? Ajoutez une étoile (Star) sur GitHub.",
+      "star": "Vous avez trouvé votre salle ? Cliquez sur Star sur GitHub pour soutenir les prochaines améliorations de la carte.",
       "label": "Avis sur la carte",
       "prompt": "Que faut-il corriger ou améliorer ?",
       "attach": "Joindre le lieu",
@@ -360,7 +360,7 @@ const MapUI = {
   "vi": {
     "routeTools": {"swap":"Đổi điểm đi và điểm đến","fit":"Xem toàn bộ lộ trình","start":"Điểm đi","end":"Điểm đến"},
     "feedback": {
-      "star": "Bản đồ hữu ích với bạn? Hãy tặng dự án một Star trên GitHub nhé!",
+      "star": "Đã tìm thấy phòng học? Hãy nhấn Star trên GitHub để ủng hộ mình tiếp tục cập nhật bản đồ!",
       "label": "Góp ý bản đồ",
       "prompt": "Bạn muốn sửa hoặc cải thiện điều gì?",
       "attach": "Kèm địa điểm",
@@ -411,7 +411,7 @@ const MapUI = {
   "id": {
     "routeTools": {"swap":"Tukar titik awal dan tujuan","fit":"Lihat seluruh rute","start":"Titik awal","end":"Tujuan"},
     "feedback": {
-      "star": "Peta ini membantu? Beri proyek ini Star di GitHub.",
+      "star": "Sudah menemukan ruang kuliah? Klik Star di GitHub untuk mendukung pengembangan peta ini!",
       "label": "Masukan peta",
       "prompt": "Apa yang perlu diperbaiki?",
       "attach": "Sertakan tempat",
@@ -462,7 +462,7 @@ const MapUI = {
   "th": {
     "routeTools": {"swap":"สลับจุดเริ่มต้นและจุดหมาย","fit":"ดูเส้นทางทั้งหมด","start":"จุดเริ่มต้น","end":"จุดหมาย"},
     "feedback": {
-      "star": "ถ้าแผนที่นี้มีประโยชน์ ฝากกด Star บน GitHub ด้วยนะ",
+      "star": "เจอห้องเรียนแล้วใช่ไหม กด Star บน GitHub เพื่อสนับสนุนการพัฒนาแผนที่นี้ได้เลย",
       "label": "ข้อเสนอแนะแผนที่",
       "prompt": "พบข้อผิดพลาดหรืออยากให้ปรับปรุงอะไร",
       "attach": "แนบสถานที่",

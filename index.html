@@ -114,7 +114,7 @@
   #chips.more-left { --fade-l:20px; }
   #chips.more-right { --fade-r:20px; }
   #chips:is(.more-left,.more-right) { mask-image:linear-gradient(to right,transparent,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent); }
-  #chips button { display:inline-flex; flex:none; align-items:center; gap:5px; min-height:34px; border:0;
+  #chips button, #chips .researchers-link { display:inline-flex; flex:none; align-items:center; gap:5px; min-height:34px; border:0;
     border-radius:12px; padding:0 12px; font-size:13px; font-weight:550; background:var(--paper);
     color:#294640; box-shadow:0 1px 5px #132c2826,inset 0 0 0 1px #253e3210; white-space:nowrap; cursor:pointer; }
   #chips .map-symbol, .r-name .map-symbol, .result-header .map-symbol { color:var(--sea); }
@@ -295,10 +295,11 @@
     grid-area:1 / 2 / 3 / 3; font-weight:600; padding:4px 8px; max-width:min(118px,30vw); overflow-wrap:anywhere;
   }
   .result-item .r-tag { display:inline-block; margin-right:7px; vertical-align:1px; }
-  .faculty-pick { border: 0; background: transparent; color: inherit; text-align: start; font: inherit; width: 100%; padding: 0; cursor: pointer; }
-  .faculty-pick > span { display: block; }
-  .faculty-card > span { display: block; margin-bottom: 4px; }
-  .faculty-card .r-name { font-weight: 600; }
+  .researchers-link { color:var(--sea); font-weight:600; text-decoration:none; }
+  #chips .researchers-link { padding:0 11px; scroll-snap-align:end; white-space:nowrap; }
+  #results .researchers-link { display:block; padding:12px 14px; font-size:13px; background:var(--wash); }
+  .researchers-link:focus-visible { outline:2px solid var(--sea); outline-offset:-3px; }
+  .researchers-link:hover { text-decoration:underline; }
   /* 他校区：灰色 + 整条降透明度，视觉上就告诉你「这条你去不了」 */
   .result-item-off { opacity: .62; }
   /* 模糊兜底的结果必须显式标注，否则会被当成精确答案 */
@@ -764,11 +765,24 @@
 .project-star svg { flex:none; width:16px; height:16px; fill:#fff4cb; stroke:#99600b; stroke-width:1.7; stroke-linejoin:round; }
 .project-star::after { content:"↗"; margin-left:auto; }
 .project-star:hover span, .project-star:focus-visible span { text-decoration:underline; text-underline-offset:3px; }
-#legend .project-star { gap:4px; margin-bottom:-6px; }
-@media (max-width:360px) {
-  #legend .project-star::after { display:none; }
+/* 收起图例后保留入口，不占用地图上额外的一行。 */
+#legend .project-star,#feedback-dialog .project-star,#map-about .project-star {
+  padding:8px 10px; border:1px solid #e5b95e; background:#ffedba; color:#52350d;
+  border-radius:10px; font-weight:700; text-decoration:none; box-sizing:border-box;
 }
-#feedback-dialog .project-star { margin-top:16px; padding:12px 0 0; font-size:13px; font-weight:500; }
+.project-star svg { fill:#ffbc28; stroke:#82500a; }
+.project-star:focus-visible { outline:3px solid var(--sea); outline-offset:2px; }
+#feedback-dialog .project-star,#map-about .project-star { margin:12px 0; font-size:14px; min-height:44px; }
+#legend .project-star { margin:0 -6px 6px; gap:4px; white-space:nowrap; justify-content:center; }
+#legend:has(.legend-key[aria-expanded=false]) { max-width:calc(100vw - 88px); padding-right:4px; }
+#legend .legend-key[aria-expanded=false] { display:inline-flex; width:auto; vertical-align:middle; }
+#legend .legend-key[aria-expanded=false] ~ .project-star {
+  display:inline-flex; vertical-align:middle; margin:4px 0 4px 5px; padding:6px 8px;
+}
+@media (max-width:360px), (max-height:440px) {
+  #legend .project-star::after { display:none; }
+  #legend-body { max-height:34vh; }
+}
 #feedback-dialog .length { display:block; text-align:right; color:var(--muted); font-size:12px; }
 </style></head>
 <body>
@@ -1061,10 +1075,8 @@ fitPopupArea();
 /* ================= i18n：所有文案唯一入口 ================= */
 const I18N = {
   zh: {
-    facultyShared: '研究室公共联系点（共用）',
-    facultyUnverified: '伊都办公室尚待核实', facultyProfile: '校方档案',
     vending: "自动售货机",
-    directoryStatus: ["正在载入","暂时无法载入","教师联系地点","地点待核实的教师"],
+    directoryStatus: ["正在载入","暂时无法载入"],
     browseInstead: "没有可靠匹配。你也可以查看这些地点",
     holidaysThrough: "节假日数据截至",
     loading: "正在载入校园地图", language: "语言", emptySearch: "未找到匹配的地点，请试试房号或楼名。",
@@ -1095,8 +1107,9 @@ const I18N = {
     locate:'定位我的位置', locating:'正在定位…', meHere:'我在这里', fromHere:'从我这里出发',
     locDenied:'定位被拒绝。请在浏览器中允许此页面访问位置后重试。', locFail:'没能取到位置，室内或信号弱时常见',
     locOff:'这个浏览器不支持定位', locFar:(km)=>`你现在离伊都校区约 ${km} km，先到校区附近再用定位`, accuracy:'精度',
-    search: '搜索建筑 / 设施 / 教室 / 教师…',
-    facultyOffice: '个人办公室', facultyContact: '公开联系地点', facultyPick: '请选择要查找的教师', facultySource: '来源', facultyRoom: '房号',
+    search: "搜索建筑、设施或教室…",
+    researchers: "查教师", researchersLink: "九州大学官方教师查询（需联网）",
+    roomLabel: '房号',
     from: '从这里出发', to: '导航到这里',
     route: (d, t) => `步行约 <b>${t} 分钟</b>（${d} m）`,
     clear: '清除',
@@ -1109,10 +1122,8 @@ const I18N = {
     nameFallback: ['name_zh', 'name_ja', 'name_en'],
   },
   ja: {
-    facultyShared: '研究室の共用受付窓口',
-    facultyUnverified: '伊都キャンパスの研究室所在地は未確認です', facultyProfile: '大学の教員プロフィール',
     vending: "自動販売機",
-    directoryStatus: ["読み込み中","読み込めませんでした","教員の連絡先","所在地未確認の教員"],
+    directoryStatus: ["読み込み中","読み込めませんでした"],
     browseInstead: "一致する場所が見つかりません。こちらの場所も確認できます",
     holidaysThrough: "祝日データの最終日",
     loading: "キャンパスマップを読み込み中", language: "言語", emptySearch: "該当する場所がありません。部屋番号または建物名で検索してください。",
@@ -1143,8 +1154,9 @@ const I18N = {
     locate:'現在地', locating:'測位中…', meHere:'現在地', fromHere:'ここから出発',
     locDenied:'位置情報が拒否されました。ブラウザーのサイト設定で位置情報を許可してください。', locFail:'位置を取得できませんでした（屋内や電波が弱い場所では起きやすい）',
     locOff:'このブラウザは位置情報に対応していません', locFar:(km)=>`伊都キャンパスから約 ${km} km 離れています`, accuracy:'精度',
-    search: '建物・施設・教室・教員を検索…',
-    facultyOffice: '個人研究室', facultyContact: '公開連絡先', facultyPick: 'お探しの教員を選んでください', facultySource: '出典', facultyRoom: '部屋番号',
+    search: "建物・施設・教室を検索…",
+    researchers: "教員検索", researchersLink: "九州大学の研究者情報で検索（要ネット接続）",
+    roomLabel: '部屋番号',
     from: 'ここから出発', to: 'ここへ行く',
     route: (d, t) => `徒歩約 <b>${t} 分</b>（${d} m）`,
     clear: 'クリア',
@@ -1157,10 +1169,8 @@ const I18N = {
     nameFallback: ['name_ja', 'name_en', 'name_zh'],
   },
   en: {
-    facultyShared: 'Shared lab contact point',
-    facultyUnverified: 'Office location on Ito Campus unverified', facultyProfile: 'University profile',
     vending: "Vending machine",
-    directoryStatus: ["Loading","Could not load","Faculty contact locations","Faculty with unverified locations"],
+    directoryStatus: ["Loading","Could not load"],
     browseInstead: "No reliable match. Browse these places",
     holidaysThrough: "Holiday data through",
     loading: "Loading campus map", language: "Language", emptySearch: "No matching place. Try a room number or building name.",
@@ -1191,8 +1201,9 @@ const I18N = {
     locate:'My location', locating:'Locating…', meHere:'You are here', fromHere:'Start from here',
     locDenied:'Location access was denied. Allow location for this page in your browser and retry.', locFail:'Could not get your location — common indoors or with weak signal',
     locOff:'This browser does not support location', locFar:(km)=>`You are about ${km} km from Ito Campus`, accuracy:'accuracy',
-    search: 'Search buildings, facilities, rooms or faculty…',
-    facultyOffice: 'Personal office', facultyContact: 'Public contact location', facultyPick: 'Select the faculty member you mean', facultySource: 'Source', facultyRoom: 'Room',
+    search: "Search buildings, facilities or rooms…",
+    researchers: "Faculty", researchersLink: "Search Kyushu University researchers online",
+    roomLabel: 'Room',
     from: 'Start here', to: 'Go here',
     route: (d, t) => `~<b>${t} min</b> walk (${d} m)`,
     clear: 'Clear',
@@ -1205,10 +1216,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   ko: {
-    facultyShared: '연구실 공동 연락 창구',
-    facultyUnverified: '이토 캠퍼스 연구실 위치 미확인', facultyProfile: '대학 교원 프로필',
     vending: "자동판매기",
-    directoryStatus: ["불러오는 중","불러올 수 없음","교원 연락처","위치 미확인 교원"],
+    directoryStatus: ["불러오는 중","불러올 수 없음"],
     browseInstead: "일치하는 장소가 없습니다. 다음 장소를 확인해 보세요",
     holidaysThrough: "공휴일 데이터 종료일",
     loading: "캠퍼스 지도 불러오는 중", language: "언어", emptySearch: "일치하는 장소가 없습니다. 호실이나 건물명을 입력하세요.",
@@ -1239,8 +1248,9 @@ const I18N = {
     locate:'내 위치', locating:'위치 확인 중…', meHere:'현재 위치', fromHere:'여기서 출발',
     locDenied:'위치 권한이 거부되었습니다. 브라우저에서 이 페이지의 위치 권한을 확인해 주세요.', locFail:'위치를 가져오지 못했습니다 (실내나 신호가 약할 때 흔함)',
     locOff:'이 브라우저는 위치를 지원하지 않습니다', locFar:(km)=>`이토 캠퍼스에서 약 ${km} km 떨어져 있습니다`, accuracy:'정확도',
-    search: '건물 / 시설 / 강의실 / 교원 검색…',
-    facultyOffice: '개인 연구실', facultyContact: '공개 연락 장소', facultyPick: '찾으시는 교원을 선택하세요', facultySource: '출처', facultyRoom: '호실',
+    search: "건물·시설·강의실 검색…",
+    researchers: "교원 검색", researchersLink: "규슈대학교 공식 연구자 검색 (인터넷 연결 필요)",
+    roomLabel: '호실',
     from: '여기서 출발', to: '여기로 이동',
     route: (d, t) => `도보 약 <b>${t} 분</b> (${d} m)`,
     clear: '지우기',
@@ -1253,10 +1263,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   hi: {
-    facultyShared: 'प्रयोगशाला का साझा संपर्क स्थल',
-    facultyUnverified: 'इतो परिसर में कार्यालय के स्थान की पुष्टि नहीं हुई है', facultyProfile: 'विश्वविद्यालय प्रोफ़ाइल',
     vending: "वेंडिंग मशीन",
-    directoryStatus: ["लोड हो रहा है","लोड नहीं हो सका","शिक्षकों के संपर्क स्थान","अपुष्ट स्थान वाले शिक्षक"],
+    directoryStatus: ["लोड हो रहा है","लोड नहीं हो सका"],
     browseInstead: "कोई विश्वसनीय मिलान नहीं मिला। ये स्थान देखें",
     holidaysThrough: "अवकाश डेटा इस तारीख तक",
     loading: "परिसर का नक्शा लोड हो रहा है", language: "भाषा", emptySearch: "कोई स्थान नहीं मिला। कमरा संख्या या भवन का नाम आज़माएँ।",
@@ -1287,8 +1295,9 @@ const I18N = {
     locate:'मेरा स्थान', locating:'स्थान पता कर रहे हैं…', meHere:'आप यहाँ हैं', fromHere:'यहाँ से शुरू करें',
     locDenied:'स्थान अनुमति अस्वीकृत। अपने ब्राउज़र में इस पेज की स्थान अनुमति जाँचें।', locFail:'स्थान नहीं मिला — घर के अंदर या कमज़ोर सिग्नल में आम',
     locOff:'यह ब्राउज़र स्थान का समर्थन नहीं करता', locFar:(km)=>`आप इटो कैंपस से लगभग ${km} km दूर हैं`, accuracy:'सटीकता',
-    search: 'भवन, सुविधाएँ, कक्ष या शिक्षक खोजें…',
-    facultyOffice: 'निजी कार्यालय', facultyContact: 'सार्वजनिक संपर्क स्थल', facultyPick: 'संबंधित शिक्षक चुनें', facultySource: 'स्रोत', facultyRoom: 'कक्ष',
+    search: "भवन, सुविधाएँ या कक्ष खोजें…",
+    researchers: "शिक्षक खोजें", researchersLink: "क्यूशू विश्वविद्यालय की वेबसाइट पर शोधकर्ता खोजें (इंटरनेट आवश्यक)",
+    roomLabel: 'कक्ष',
     from: 'यहाँ से चलें', to: 'यहाँ जाएं',
     route: (d, t) => `पैदल लगभग <b>${t} मिनट</b> (${d} मी)`,
     clear: 'हटाएं',
@@ -1301,10 +1310,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   es: {
-    facultyShared: 'Punto de contacto compartido del laboratorio',
-    facultyUnverified: 'Ubicación del despacho en el campus de Ito sin verificar', facultyProfile: 'Perfil de la universidad',
     vending: "Máquina expendedora",
-    directoryStatus: ["Cargando","No se pudo cargar","Ubicaciones de contacto del profesorado","Docentes con ubicación sin verificar"],
+    directoryStatus: ["Cargando","No se pudo cargar"],
     browseInstead: "Sin coincidencias fiables. Explora estos lugares",
     holidaysThrough: "Festivos registrados hasta",
     loading: "Cargando el mapa del campus", language: "Idioma", emptySearch: "Sin resultados. Prueba con el número de aula o el edificio.",
@@ -1335,8 +1342,9 @@ const I18N = {
     locate:'Mi ubicación', locating:'Localizando…', meHere:'Estás aquí', fromHere:'Salir desde aquí',
     locDenied:'Ubicación denegada. Permite el acceso a la ubicación para esta página en tu navegador y reinténtalo.', locFail:'No se pudo obtener tu ubicación (frecuente en interiores o con señal débil)',
     locOff:'Este navegador no admite la ubicación', locFar:(km)=>`Estás a unos ${km} km del campus de Ito`, accuracy:'precisión',
-    search: 'Buscar edificios, servicios, aulas o docentes…',
-    facultyOffice: 'Despacho personal', facultyContact: 'Lugar de contacto público', facultyPick: 'Selecciona a la persona que buscas', facultySource: 'Fuente', facultyRoom: 'Sala',
+    search: "Buscar edificios, servicios o aulas…",
+    researchers: "Docentes", researchersLink: "Buscar investigadores en la web de la Universidad de Kyushu (requiere internet)",
+    roomLabel: 'Sala',
     from: 'Salir de aquí', to: 'Ir aquí',
     route: (d, t) => `~<b>${t} min</b> a pie (${d} m)`,
     clear: 'Limpiar',
@@ -1349,10 +1357,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   fr: {
-    facultyShared: 'Point de contact commun du laboratoire',
-    facultyUnverified: 'Emplacement du bureau sur le campus d’Ito à confirmer', facultyProfile: 'Profil universitaire',
     vending: "Distributeur automatique",
-    directoryStatus: ["Chargement en cours","Chargement impossible","Coordonnées des enseignants","Enseignants dont le lieu reste à confirmer"],
+    directoryStatus: ["Chargement en cours","Chargement impossible"],
     browseInstead: "Aucun résultat fiable. Découvrez ces lieux",
     holidaysThrough: "Jours fériés connus jusqu’au",
     loading: "Chargement de la carte du campus", language: "Langue", emptySearch: "Aucun résultat. Essayez un numéro de salle ou un bâtiment.",
@@ -1383,8 +1389,9 @@ const I18N = {
     locate:'Ma position', locating:'Localisation…', meHere:'Vous êtes ici', fromHere:'Partir d’ici',
     locDenied:'Position refusée. Autorisez cette page à accéder à votre position dans votre navigateur puis réessayez.', locFail:'Impossible d’obtenir votre position (fréquent en intérieur ou avec un signal faible)',
     locOff:'Ce navigateur ne gère pas la localisation', locFar:(km)=>`Vous êtes à environ ${km} km du campus d’Ito`, accuracy:'précision',
-    search: 'Rechercher un bâtiment, un service, une salle ou un enseignant…',
-    facultyOffice: 'Bureau personnel', facultyContact: 'Lieu de contact public', facultyPick: 'Choisissez la personne recherchée', facultySource: 'Source', facultyRoom: 'Salle',
+    search: "Chercher un bâtiment, un service ou une salle…",
+    researchers: "Enseignants", researchersLink: "Rechercher sur le site de l’université de Kyushu (connexion requise)",
+    roomLabel: 'Salle',
     from: 'Partir d\'ici', to: 'Aller ici',
     route: (d, t) => `~<b>${t} min</b> à pied (${d} m)`,
     clear: 'Effacer',
@@ -1397,11 +1404,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   vi: {
-    facultyShared: "Điểm liên hệ chung của phòng thí nghiệm",
-    facultyUnverified: "Chưa xác minh vị trí văn phòng tại cơ sở Ito",
-    facultyProfile: "Hồ sơ của trường",
     vending: "Máy bán hàng tự động",
-    directoryStatus: ["Đang tải","Không tải được","Điểm liên hệ giảng viên","Giảng viên chưa rõ vị trí"],
+    directoryStatus: ["Đang tải","Không tải được"],
     browseInstead: "Không tìm thấy kết quả phù hợp. Xem các địa điểm sau",
     holidaysThrough: "Dữ liệu ngày lễ đến",
     loading: "Đang tải bản đồ",
@@ -1443,12 +1447,9 @@ const I18N = {
     locOff: "Trình duyệt không hỗ trợ định vị",
     locFar: km => `Bạn cách cơ sở Ito khoảng ${km} km`,
     accuracy: "độ chính xác",
-    search: "Tìm tòa nhà, tiện ích, phòng học hoặc giảng viên…",
-    facultyOffice: "Văn phòng riêng",
-    facultyContact: "Điểm liên hệ công khai",
-    facultyPick: "Chọn giảng viên",
-    facultySource: "Nguồn",
-    facultyRoom: "Phòng",
+    search: "Tìm tòa nhà, tiện ích hoặc phòng học…",
+    researchers: "Giảng viên", researchersLink: "Tra cứu giảng viên trên trang Đại học Kyushu (cần kết nối mạng)",
+    roomLabel: "Phòng",
     from: "Đi từ đây",
     to: "Đến đây",
     route: (d,t) => `Đi bộ khoảng <b>${t} phút</b> (${d} m)`,
@@ -1465,11 +1466,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   id: {
-    facultyShared: "Kontak bersama laboratorium",
-    facultyUnverified: "Lokasi kantor di Kampus Ito belum terverifikasi",
-    facultyProfile: "Profil universitas",
     vending: "Mesin penjual otomatis",
-    directoryStatus: ["Memuat","Gagal memuat","Lokasi kontak dosen","Dosen dengan lokasi belum pasti"],
+    directoryStatus: ["Memuat","Gagal memuat"],
     browseInstead: "Tidak ada hasil yang cocok. Lihat tempat berikut",
     holidaysThrough: "Data hari libur hingga",
     loading: "Memuat peta kampus",
@@ -1511,12 +1509,9 @@ const I18N = {
     locOff: "Peramban ini tidak mendukung lokasi",
     locFar: km => `Anda sekitar ${km} km dari Kampus Ito`,
     accuracy: "akurasi",
-    search: "Cari gedung, fasilitas, ruang atau dosen…",
-    facultyOffice: "Kantor pribadi",
-    facultyContact: "Lokasi kontak publik",
-    facultyPick: "Pilih dosen",
-    facultySource: "Sumber",
-    facultyRoom: "Ruang",
+    search: "Cari gedung, fasilitas atau ruang…",
+    researchers: "Dosen", researchersLink: "Cari dosen di situs Universitas Kyushu (perlu internet)",
+    roomLabel: "Ruang",
     from: "Dari sini",
     to: "Ke sini",
     route: (d,t) => `Jalan kaki ±<b>${t} menit</b> (${d} m)`,
@@ -1533,11 +1528,8 @@ const I18N = {
     nameFallback: ['name_en', 'name_ja', 'name_zh'],
   },
   th: {
-    facultyShared: "จุดติดต่อร่วมของห้องปฏิบัติการ",
-    facultyUnverified: "ยังไม่ได้ยืนยันที่ตั้งสำนักงานในวิทยาเขตอิโตะ",
-    facultyProfile: "ประวัติจากมหาวิทยาลัย",
     vending: "ตู้จำหน่ายสินค้า",
-    directoryStatus: ["กำลังโหลด","โหลดไม่ได้","จุดติดต่ออาจารย์","อาจารย์ที่ยังไม่ยืนยันสถานที่"],
+    directoryStatus: ["กำลังโหลด","โหลดไม่ได้"],
     browseInstead: "ไม่พบข้อมูลที่ตรงกัน ลองดูสถานที่เหล่านี้",
     holidaysThrough: "ข้อมูลวันหยุดถึง",
     loading: "กำลังโหลดแผนที่",
@@ -1579,12 +1571,9 @@ const I18N = {
     locOff: "เบราว์เซอร์ไม่รองรับการระบุตำแหน่ง",
     locFar: km => `คุณอยู่ห่างจากวิทยาเขตอิโตะประมาณ ${km} กม.`,
     accuracy: "ความแม่นยำ",
-    search: "ค้นหาอาคาร สิ่งอำนวยความสะดวก ห้อง หรืออาจารย์…",
-    facultyOffice: "สำนักงานส่วนตัว",
-    facultyContact: "จุดติดต่อสาธารณะ",
-    facultyPick: "เลือกอาจารย์",
-    facultySource: "แหล่งข้อมูล",
-    facultyRoom: "ห้อง",
+    search: "ค้นหาอาคาร สิ่งอำนวยความสะดวก หรือห้อง…",
+    researchers: "ค้นหาอาจารย์", researchersLink: "ค้นหานักวิจัยบนเว็บไซต์มหาวิทยาลัยคิวชู (ต้องใช้อินเทอร์เน็ต)",
+    roomLabel: "ห้อง",
     from: "จากที่นี่",
     to: "ไปที่นี่",
     route: (d,t) => `เดินประมาณ <b>${t} นาที</b> (${d} ม.)`,
@@ -1630,8 +1619,8 @@ localizeLoading();
 document.documentElement.lang=lang;
 function setSearchHint(){
   const input=document.getElementById('q');
-  const short={zh:'搜索楼名、教室或教师',ja:'建物・教室・施設・教員',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus',vi:"Tìm trong trường",id:"Cari di kampus",th:"ค้นหาในวิทยาเขต"};
-  const tiny={zh:'搜索地点或教师',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher',vi:"Tìm kiếm",id:"Cari",th:"ค้นหา"};
+  const short={zh:'搜索楼名、教室或设施',ja:'建物・教室・施設',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus',vi:"Tìm trong trường",id:"Cari di kampus",th:"ค้นหาในวิทยาเขต"};
+  const tiny={zh:'搜索地点或教室',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher',vi:"Tìm kiếm",id:"Cari",th:"ค้นหา"};
   input.placeholder=(innerWidth<=360 && tiny[lang]) || (innerWidth<=540 && short[lang]) || T('search');
   input.setAttribute('aria-label',T('search'));
 }
@@ -1643,7 +1632,6 @@ let buildings = [], annotations = {}, pois = [], graph = null, classrooms = [], 
 // 办公室 / 学府事务室（offices.json，由 scripts/build_offices.js 生成）。
 // elsewhere = 不在伊都校区的学部学府：搜到时只弹说明、不导航，免得让人白跑一趟。
 let offices = [], elsewhere = [];
-let facultyOffices = [], facultyUnlocated = [];
 let buildingLayer, poiLayer, facilityLayer = null, activeCat = null;
 let campusBoundary = null;  // §1 校地边界
 let labelLayer = null;      // §3 常驻标签
@@ -1949,7 +1937,7 @@ Promise.all([
       } else {
         const hits = searchAll(fp);
         const exact = hits.filter(r => r.exact && r.kind !== 'category');
-        if (exact.length === 1 && exact[0].kind !== 'unlocated' && hits.filter(r=>r.kind==='faculty').length <= 1) { gotoResult(exact[0]); done = true; }
+        if (exact.length === 1) { gotoResult(exact[0]); done = true; }
       }
     }
     if (!done) {
@@ -1962,7 +1950,7 @@ Promise.all([
           if(qEl.value!==term || resultsDiv.style.display!=='block')return;
           const hits=searchAll(term);
           const exact=hits.filter(r=>r.exact && r.kind!=='category');
-          if(exact.length===1 && exact[0].kind!=='unlocated' && hits.filter(r=>r.kind==='faculty').length<=1)gotoResult(exact[0]);
+          if(exact.length===1)gotoResult(exact[0]);
         });
       }
     }
@@ -2520,7 +2508,10 @@ function renderLegend() {
   star.querySelector('span').textContent='GitHub Star';
   star.title=MapUI[lang].feedback.star;
   star.setAttribute('aria-label',star.title);
-  legend.querySelector('#legend-body').append(star);
+  legend.append(star);
+  const support=star.cloneNode(true);
+  support.querySelector('span').textContent=star.title;
+  document.querySelector('#map-about h3').before(support);
   legend.addEventListener('click',event=>{
     if(star.contains(event.target))return;
     legendVisible=!legendVisible;
@@ -2670,10 +2661,23 @@ $('more-chips').onclick=()=>{
 };
 $('chips').addEventListener('scroll',updateChipEdges,{passive:true});
 window.addEventListener('resize',updateChipEdges);
+// 只在用户点击时访问校方站点，不把本地关键词或地图地址发给校方。
+function researcherLink(compact=false) {
+  const link=document.createElement('a');
+  link.className='researchers-link';
+  link.href=lang==='ja' ? 'https://hyoka.ofc.kyushu-u.ac.jp/html/home_ja.html' : 'https://hyoka.ofc.kyushu-u.ac.jp/html/home_en.html';
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  link.title=T('researchersLink');
+  link.setAttribute('aria-label',link.title);
+  link.textContent=(compact?T('researchers'):link.title)+' ↗';
+  return link;
+}
 function renderChips() {
   // chipHidden 的类别不进片栏，但仍可被搜索命中（detectIntent → setCategory）
   $('chips').innerHTML = Object.entries(CATS).filter(([, c]) => !c.chipHidden).map(([k, c]) =>
     `<button type="button" data-cat="${k}" aria-pressed="${activeCat===k}" class="${activeCat===k?'active':''}">${c.icon} ${((I18N[lang].chip || I18N.en.chip)[k])}</button>`).join('');
+  $('chips').append(researcherLink(true));
   updateChipEdges();
   document.querySelectorAll('#chips button').forEach(b => {
     b.addEventListener('click', () => {
@@ -5131,11 +5135,6 @@ function doSetRoute(which, lon, lat, placeRef) {
 }
 function resolveRoutePlace(ref){
   if(ref?.office)return offices.find(o=>o.id===ref.office);
-  if(ref?.faculty){
-    const person=facultyOffices.find(p=>p.id===ref.faculty);
-    if(person)return {...person,building:person.buildingId};
-    return null;
-  }
   if(typeof ref==='string')return facilities.find(f=>f.id===ref);
   if(ref?.westRoom!=null){
     const room=classrooms[ref.westRoom];
@@ -5186,10 +5185,8 @@ function routePlaceLabel(place){
   }
   const n=/^(\d+)F?$/.exec(place.floor);
   const floor=n?T('floorPattern').replace('{n}',n[1]):busEsc(place.floor)||T('floorUnknown');
-  const name=place.buildingId
-    ? busEsc((!['zh','ja'].includes(lang) && place.english)||place.name)+' · '+facultyPlaceType(place)
-    : busEsc(place.code||facName(place));
-  const room=place.room && T('facultyRoom')+' '+busEsc(place.room);
+  const name=busEsc(place.code||facName(place));
+  const room=place.room && T('roomLabel')+' '+busEsc(place.room);
   return [name,floor,room].filter(Boolean).join(' · ');
 }
 function roomRouteHeader(){
@@ -5527,86 +5524,6 @@ const categoryTerms = {
 function words(s) { return s ? s.split('|') : []; }
 function names(o) { return [o.name_zh,o.name_ja,o.name_en,o.name]; }
 
-// 教师名单单独索引：同姓候选全部显示，不受普通地点的相似度和 30 条上限影响。
-let facultyIndex = [], facultyIndexDirty=false;
-const unlocatedByFullName = new Map();
-
-// 只对姓名的检索键折叠字形，展示保留校方原文。同键的不同教师仍分别保留。
-const facultyCharacters = new Map();
-for (const group of [
-  '广広廣','边辺邉邊','泽沢澤','高髙','崎﨑','滨浜濱濵','齐斉齊','斋斎齋',
-  '岛島嶋','桥橋','冈岡','樱桜櫻','龙竜龍','孙孫','净浄淨','静靜','德徳',
-  '树樹','杨楊','汤湯','东東','马馬','鸟鳥','鹤鶴','盐塩鹽','内內','宫宮',
-  '真眞','宽寛寬','贵貴','义義','丰豊豐','饭飯','达達','聪聡聰',
-  '荣栄榮','乐楽樂','绪緒緖','惠恵','续続續','继継繼','穗穂','稻稲','薰薫',
-  '远遠','仓倉','藏蔵','兴興','须須','赵趙','军軍','贤賢','启啓啟','宪憲',
-  '张張','陈陳','刘劉','黄黃','吴吳呉','郑鄭','钟鍾','钧鈞','伟偉'
-]) for (const ch of group) facultyCharacters.set(ch,group[0]);
-function facultyKey(value) {
-  return PlaceSearch.normalize(value).replace(/\p{Script=Han}/gu,ch=>facultyCharacters.get(ch) || ch);
-}
-
-/** 仅用资料中的全名生成键；英语换序保留复合名内部各词的顺序。 */
-function facultyFullNames(person) {
-  const english = person.english.trim().split(/[\s,，]+/u).filter(Boolean);
-  const full = [person.name, person.reading, person.english];
-  if (english.length > 1) {
-    full.push([...english.slice(1), english[0]].join(' '), [english.at(-1), ...english.slice(0,-1)].join(' '));
-  }
-  return [...new Set(full.map(facultyKey).filter(Boolean))];
-}
-
-function indexFaculty() {
-  facultyIndexDirty=false;
-  const byId = new Map(buildings.map(b => [String(b.properties.id), b]));
-  facultyIndex = [];
-  for (const person of facultyOffices) {
-    const building = byId.get(person.buildingId);
-    if (!building || !person.name || !['office', 'contact'].includes(person.kind)) continue;
-    const terms = facultyFullNames(person).concat((person.aliases || []).map(facultyKey).filter(Boolean));
-    facultyIndex.push({obj:person, building, terms});
-  }
-  unlocatedByFullName.clear();
-  const locatedIds = new Set(facultyIndex.map(hit=>hit.obj.id));
-  for (const person of facultyUnlocated) {
-    if (locatedIds.has(person.id)) continue;
-    for (const key of facultyFullNames(person)) {
-      if (!unlocatedByFullName.has(key)) unlocatedByFullName.set(key,[]);
-      unlocatedByFullName.get(key).push(person);
-    }
-  }
-}
-
-/** 称谓只用于解析人名。楼名和事务窗口仍用原查询检索。 */
-function findFaculty(query) {
-  if(facultyIndexDirty)indexFaculty();
-  const bare = query
-    .replace(/^(?:(?:associate\s+|assistant\s+)?prof(?:essor|esseure?|esora?)?|dr[a]?|doctor|docteur)(?:\.\s*|\s+)/iu, '')
-    .replace(/^(?:प्रोफेसर|प्रो\.|डॉ\.)\s*/u, '')
-    .replace(/(?:的办公室|的辦公室|の研究室)$/u, '')
-    .replace(/\s*(?:准教授|副教授|助教|教授|先生|老师|老師|博士|さん|교수님|교수|선생님)$/u, '');
-  // 「田島 博士」的名字本身就是「博士」。先认名单中的完整表记，再考虑剥除称谓。
-  const literal = facultyKey(query);
-  const literalName = bare !== query && (unlocatedByFullName.has(literal) || facultyIndex.some(r=>r.terms.includes(literal)));
-  const q = literalName ? literal : facultyKey(bare);
-  if (!q) return [];
-  const unlocated = unlocatedByFullName.get(q);
-  const matches = [];
-  for (const {obj, building, terms} of facultyIndex) {
-    const exact = terms.includes(q);
-    if (unlocated && !exact) continue;
-    const partial = exact || terms.some(term => term.includes(q));
-    // 近似只用于已定位的全名/别名；短姓须有实际包含关系，避免一字之差就误导。
-    const fuzzy = !partial && q.length >= 3 && q.length <= 64 && terms.some(term =>
-      Math.abs(term.length-q.length)<=1 && PlaceSearch.distance(q,term,1)<=1);
-    if (partial || fuzzy) matches.push({kind:'faculty', obj, building, exact, fuzzy, score:exact ? 132 : fuzzy ? 77 : 105});
-  }
-  if (!unlocated) return matches;
-  // 全名命中时只保留确实同名的人。部分匹配的已定位教师不应成为替代目的地。
-  return matches.concat(unlocated.map(obj=>({kind:'unlocated', obj, exact:true, score:132})));
-}
-
-/** 建索引时保留原始对象，结果点击继续走与地图标记相同的定位入口。 */
 // 房号和楼层采用目录中的明确记录。West 3、4 合列的条目仍保留两个楼名。
 const roomOrder=new Intl.Collator('ja',{numeric:true});
 const compareRoomCodes=(a,b)=>roomOrder.compare(a.code,b.code);
@@ -5631,7 +5548,7 @@ const roomBlock=/(west(?:\s*zone)?|ウエスト|西区?|w|east(?:\s*zone)?|イ�
 const separateBlock=new RegExp('(?:^|[\\s,·・/])'+roomBlock.source+'(?=$|[\\s,·・/])');
 const leadingBlock=new RegExp('^'+roomBlock.source);
 // 搜索框既能读课表里的 3F，也能读界面显示的楼层和教室名称。
-// 只对教室解析使用这些替换，保留地名、教师名和正式房号的原文。
+// 只对教室解析使用这些替换，保留地名和正式房号的原文。
 const searchDigits=s=>s.replace(/[०-९๐-๙]/g,c=>String(c.charCodeAt(0)-(c<'๐'?0x966:0xe50)));
 function wordAlternatives(labels){
   const terms=labels.flatMap(label=>{
@@ -5641,7 +5558,7 @@ function wordAlternatives(labels){
   return [...new Set(terms)].filter(Boolean).sort((a,b)=>b.length-a.length)
     .map(s=>s.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&').replace(/\s+/g,'\\s*')).join('|');
 }
-const roomWords=wordAlternatives(Object.values(I18N).flatMap(d=>[d.classroom,d.facultyRoom]));
+const roomWords=wordAlternatives(Object.values(I18N).flatMap(d=>[d.classroom,d.roomLabel]));
 const floorWords=wordAlternatives(Object.values(I18N).map(d=>d.floorPattern.split('{n}')[0]).concat('piso','मंज़िल'));
 const floorPrefix=new RegExp('(^|[\\s,·・/(])(?:'+floorWords+')\\s*(\\d{1,2})(?!\\d)','gu');
 const roomPrefix=new RegExp('^(?:'+roomWords+')\\s*(?=[a-z]?[- ]?\\d)','iu');
@@ -5737,9 +5654,8 @@ function alternateRoomFloors({block,floor,number}){
         room.code.startsWith(block.toUpperCase()+'-') ? room.code.slice(block.length+1) : room.code].filter(Boolean).join(' ')
     })).sort((a,b)=>compareRoomCodes(a.obj,b.obj));
 }
-function buildPlaceSearch(refreshFaculty=true) {
+function buildPlaceSearch() {
   roomsByNumber.clear();roomsByBlock.clear();
-  if(refreshFaculty)indexFaculty();
   placeIndexDirty=false;
   const records=[];
   const add=(kind,obj,names,aliases=[],context=[],exact=[])=>records.push({kind,obj,names,aliases,context,exact});
@@ -5833,7 +5749,7 @@ function placeQuery(input) {
 }
 
 function searchAll(input) {
-  if(placeIndexDirty && input.trim())buildPlaceSearch(false);
+  if(placeIndexDirty && input.trim())buildPlaceSearch();
   if(!rankedPlaces || !input.trim()) return [];
   let query=placeQuery(input);
   const rooms=findClassrooms(query);
@@ -5863,9 +5779,7 @@ function searchAll(input) {
   }
   const nearby=nearbyPlaces(query);
   if (nearby.length) return nearby;
-  const people=findFaculty(query);
-  if (people.some(r=>r.kind==='unlocated')) return people;
-  const hits=people.length ? [...people,...rankedPlaces(query)].sort((a,b)=>b.score-a.score) : rankedPlaces(query);
+  const hits=rankedPlaces(query);
   // 常见的房号录入错误：字母 O/I 与数字 0/1。保留原输入的精确匹配优先。
   const corrected=query.replace(/[\dOil]+$/i, tail =>
     /\d.*\d/.test(tail) ? tail.replace(/o/gi,'0').replace(/[il]/gi,'1') : tail);
@@ -5887,14 +5801,6 @@ const searchDirectories=[
   {label:()=>T('office'),read:signal=>loadData('offices',{signal}),apply(data){
     if(!Array.isArray(data?.offices) || !Array.isArray(data.elsewhere))throw Error('Invalid offices');
     offices=data.offices;elsewhere=data.elsewhere;placeIndexDirty=true;
-  }},
-  {label:()=>T('directoryStatus')[2],read:signal=>loadData('faculty-offices',{signal}),apply(data){
-    if(!Array.isArray(data))throw Error('Invalid faculty offices');
-    facultyOffices=data;facultyIndexDirty=true;
-  }},
-  {label:()=>T('directoryStatus')[3],read:signal=>loadData('faculty-unlocated',{signal}),apply(data){
-    if(!Array.isArray(data))throw Error('Invalid faculty directory');
-    facultyUnlocated=data;facultyIndexDirty=true;
   }}
 ];
 let directoryRefreshFrame=0;
@@ -6012,7 +5918,7 @@ $('q').addEventListener('input', () => {
   resultsDiv.scrollTop=0;
   if (!raw) { clearCategory(); return; }
   const hits = searchAll(raw);
-  if (hits[0]?.kind === 'category' && hits[0].exact && !hits.some(r=>r.kind==='faculty')) {
+  if (hits[0]?.kind === 'category' && hits[0].exact) {
     const key = hits[0].obj;
     if (activeCat !== key) setCategory(key);
     showCatResults(key);
@@ -6027,21 +5933,14 @@ $('q').addEventListener('input', () => {
   resultsDiv.style.display = 'block';
   if (!rs.length) {
     resultsDiv.textContent=incomplete?'':T(rankedPlaces ? 'emptySearch' : 'loading');
+    if(!scope)resultsDiv.prepend(researcherLink());
     showDirectoryStatus();return;
   }
-  const header = rs[0].alternate ? 'checkRoomFloor' : suggest ? 'browseInstead' : rs.filter(r=>r.kind==='faculty' || r.kind==='unlocated').length > 1 ? 'facultyPick' : '';
+  const header = rs[0].alternate ? 'checkRoomFloor' : suggest ? 'browseInstead' : '';
   resultsDiv.innerHTML = (header ? '<div class="result-header">' + T(header) + '</div>' : '') + rs.map((r, i) => {
     // 模糊兜底的结果必须标出来，否则用户会以为这是精确答案然后照着跑一趟
     const nearby = r.near ? `<div class="r-sub">${busEsc(r.near)} · ${Math.round(r.d)} m</div>` : '';
     const fz = r.fuzzy ? `<span class="r-fuzzy">${T('similar')}</span>` : '';
-    // 原生折叠详情留在结果列表内，没有坐标，也不绑定地图的 gotoResult。
-    if (r.kind === 'unlocated') return `<details class="result-item"><summary>
-      <span class="r-name">${facultyTitle(r.obj)}</span> · ${busEsc(r.obj.department)}
-      <span class="r-tag r-tag-away">${T('facultyUnverified')}</span></summary>
-      ${/^https?:\/\//i.test(r.obj.profile) ? `<a class="room-plan-link" href="${busEsc(r.obj.profile)}" target="_blank" rel="noopener noreferrer">${T('facultyProfile')} ↗</a>` : ''}
-      </details>`;
-    if (r.kind === 'faculty') return `<div class="result-item"><button type="button" class="faculty-pick" data-i="${i}">
-      ${facultyDetails(r,fz)}</button>${facultySources(r.obj)}</div>`;
     if (r.kind === 'shuttle') return `<div class="result-item" data-i="${i}"><div class="r-name">🚌 aimo · ${busEsc(r.obj.name)}${fz}</div></div>`;
     if (r.kind === 'category') {
       const key = r.obj;
@@ -6065,7 +5964,7 @@ $('q').addEventListener('input', () => {
       const b = buildings.find(f => f.properties.id === r.obj.building);
       const attr=r.alternate?'data-room-alternative':'data-i';
       return `<button type="button" class="result-item" ${attr}="${i}" data-room-index="${classrooms.indexOf(r.obj)}"${r.exact?' data-room-exact':''}>
-        <span class="r-name"><span class="r-tag">${r.obj.nonTeaching?T('facultyRoom'):T('classroom')}</span>${busEsc(r.obj.code)}${roomExtraName(r.obj)}${fz}</span>
+        <span class="r-name"><span class="r-tag">${r.obj.nonTeaching?T('roomLabel'):T('classroom')}</span>${busEsc(r.obj.code)}${roomExtraName(r.obj)}${fz}</span>
         <span class="r-sub">${roomBuilding(r.obj, b)}</span>
         <span class="r-floor">${roomFloor(r.obj)}</span></button>`;
     }
@@ -6092,6 +5991,7 @@ $('q').addEventListener('input', () => {
     return `<div class="result-item" data-i="${i}">
       <div class="r-name">${(POI_ICON[r.obj.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>')} ${poiName(r.obj)}${fz}</div></div>`;
   }).join('');
+  if(suggest || rs[0]?.fuzzy)resultsDiv.prepend(researcherLink());
   showDirectoryStatus();
   if(saved){
     resultsDiv.scrollTop=saved.scroll;
@@ -6125,27 +6025,6 @@ function roomFloor(room) {
 }
 
 /** 并列显示来源姓名与英文拼写，相同表记只显示一次。 */
-function facultyTitle(person) {
-  return [...new Set([person.name, person.english, ...(person.aliases || [])])].filter(Boolean).map(busEsc).join(' · ');
-}
-function facultyPlaceType(person){
-  return T(person.shared===true?'facultyShared':person.kind==='office'?'facultyOffice':'facultyContact');
-}
-/** 搜索和弹窗共用同一地点性质和地址。只给纯数字楼层套用楼层格式。 */
-function facultyDetails({obj, building}, fuzzyBadge = '') {
-  const floor = /^\d+$/.test(obj.floor) ? roomFloor(obj) : busEsc(obj.floor);
-  const where = [busEsc(obj.department), busEsc(nameOf(building)), floor, obj.room && T('facultyRoom')+' '+busEsc(obj.room)];
-  return `<span class="r-name"><span class="r-tag r-tag-office">${facultyPlaceType(obj)}</span> ${facultyTitle(obj)}${fuzzyBadge}</span>
-    <span class="r-sub">${where.filter(Boolean).join(' · ')}</span>`;
-}
-
-/** 来源可单独打开，链接点击不会同时选中搜索结果。 */
-function facultySources(person) {
-  return person.sources.filter(s=>/^https?:\/\//i.test(s.url)).map(s =>
-    `<a class="room-plan-link" href="${busEsc(s.url)}" target="_blank" rel="noopener noreferrer">${T('facultySource')}${s.label ? ' · '+busEsc(s.label) : ''} ↗</a>`
-  ).join(' · ');
-}
-
 function roomExtraName(room) {
   const name=poiName(room);
   // 课表用「房号／教室名」或括号补充名称，卡片和候选列表只显示一次房号。
@@ -6706,16 +6585,6 @@ function gotoResult(r) {
   resultsDiv.style.display = 'none';
   $('q').blur();
 
-  if (r.kind === 'faculty') {
-    const [lon,lat] = centroidOf(r.building);
-    // 先完成跨楼移动，再让 Leaflet 调整弹窗位置，避免连续选人时按钮停在视口外。
-    map.setView([lat,lon],18,{animate:false});
-    L.popup({minWidth:220}).setLatLng([lat,lon]).setContent(() =>
-      `<div class="faculty-card">${facultyDetails(r)}</div>${facultySources(r.obj)}
-      <div class="popup-sub">${T('buildingEnd')}</div>${routeButtons(lon,lat,{faculty:r.obj.id})}`
-    ).openOn(map);
-    return;
-  }
   if (r.kind === 'shuttle') {
     const ll=[r.obj.lat,r.obj.lon];
     map.setView(ll, 18, {animate:false});

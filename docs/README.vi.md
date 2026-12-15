@@ -6,6 +6,8 @@ Tìm phòng học theo số phòng, xem tầng và so sánh các lối đi bộ 
 
 **[Mở bản đồ ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=vi)**　·　[Tải bản HTML ngoại tuyến](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Góp ý chỉnh sửa](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[Đã tìm thấy phòng học? Hãy nhấn Star trên GitHub để ủng hộ mình tiếp tục cập nhật bản đồ!](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [Bắt đầu từ phòng 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=vi&q=2304)
 
 1. Chọn 2304 trong kết quả để xem tầng 3 của tòa Center 2. Phóng to sơ đồ để xác định vị trí phòng dọc hành lang.
@@ -26,7 +28,7 @@ Tìm phòng học theo số phòng, xem tầng và so sánh các lối đi bộ 
 
 - Chỉ một số tòa nhà có sơ đồ tầng. Hãy làm theo biển chỉ dẫn tại chỗ. Vị trí xe buýt được ước tính theo lịch chạy.
 - Mở tệp HTML đã lưu trong trình duyệt để tìm kiếm ngoại tuyến. Các liên kết bên ngoài cần kết nối mạng.
-- Dùng biểu tượng hội thoại để báo lỗi. Nội dung trên GitHub Issues là công khai, vui lòng tránh ghi thông tin cá nhân. Bạn có thể nhấn Star để ủng hộ dự án.
+- Dùng biểu tượng hội thoại để báo lỗi. Nội dung trên GitHub Issues là công khai, vui lòng tránh ghi thông tin cá nhân.
 
 ## Phát triển và dữ liệu
 

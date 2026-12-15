@@ -14,22 +14,8 @@ function section(start, end) {
 }
 const read = name => JSON.parse(fs.readFileSync(path.join(mapDir, 'data', name), 'utf8'));
 const { offices, elsewhere } = read('offices.json');
-// 虚构教师仅在测试上下文使用；以真实地图中的两个建筑验证坐标和路由按钮。
-const sampleOffice = {
-  id:'fixture-1', name:'例野 葵', reading:'レイノ アオイ', english:'Aoi Reino', department:'Fixture A',
-  buildingId:String(offices[0].building), floor:'3', room:'', kind:'office',
-  sources:[{url:'https://example.org/a?x=1&y=2', label:'A & B'}]
-};
-const sampleContact = {...sampleOffice, id:'fixture-2', name:'例野 光', reading:'れいの ひかる',
-  english:'Reino Hikari', department:'Fixture B', buildingId:String(offices.find(o=>o.building!==offices[0].building).building),
-  floor:'', room:'B-07', kind:'contact'};
-const facultyFixtures = [sampleOffice, sampleContact, {...sampleOffice,id:'fixture-missing',buildingId:'missing'}];
-const sampleUnlocated = {id:'fixture-u', name:'例野 綾', reading:'レイノ アヤ', english:'Reino Aya',
-  department:'Fixture C', profile:'https://example.org/profile/u'};
-const unlocatedFixtures = [sampleUnlocated, {...sampleUnlocated,id:'fixture-homonym',name:sampleContact.name},
-  {...sampleUnlocated,id:sampleOffice.id,name:sampleOffice.name}];
 const ctx = vm.createContext({
-  offices, elsewhere, facultyOffices:facultyFixtures, facultyUnlocated:unlocatedFixtures,
+  offices, elsewhere,
   classrooms: read('classrooms.json'), buildings: read('osm-buildings.geojson').features,
   annotations: read('annotations-claude.json'),
   facilities: read('facilities.json').filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(read('parking-areas.json')),
@@ -397,76 +383,6 @@ test('陌生输入不会当作准确命中；浏览建议来自真实地点',()=
   assert.ok(places.some(r=>r.kind==='room') && places.some(r=>r.kind==='office') && places.some(r=>r.kind==='facility'));
 });
 
-test('按教师全名、倒序英文、假名和带称谓的姓氏查找，忽略无对应楼栋的记录',()=>{
-  for (const q of ['例野葵','Aoi Reino','Reino, Aoi','レイノ アオイ','れいのあおい','Prof. Aoi Reino']) {
-    assert.equal(ctx.searchAll(q)[0].obj, sampleOffice, q);
-  }
-  for (const q of ['例野老师','例野先生の研究室','例野教授的办公室','例野准教授','Reino 교수님','Dr.Reino','Professeur Reino','Profesor Reino','डॉ. Reino','れいの','ﾚｲﾉ','Reino']) {
-    const hits = ctx.searchAll(q).filter(r=>r.kind==='faculty');
-    assert.deepEqual(Array.from(hits,r=>r.obj.id),['fixture-1','fixture-2'],q);
-  }
-});
-
-test('七语结果和弹窗分别标注两类地点，独立显示楼层、房号和可打开的来源',()=>{
-  const hits = ctx.searchAll('例野').filter(r=>r.kind==='faculty');
-  for (const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']) {
-    const dict = vm.runInContext(`lang='${lang}'; I18N[lang]`,ctx);
-    assert.ok(dict.facultyOffice && dict.facultyContact && dict.facultySource && dict.facultyRoom && dict.facultyPick);
-    assert.ok(dict.facultyUnverified && dict.facultyProfile);
-    assert.notEqual(dict.facultyOffice,dict.facultyContact);
-    for (const hit of hits) {
-      const personal = hit.obj.kind==='office';
-      const details = ctx.facultyDetails(hit);
-      assert.ok(details.includes(personal ? dict.facultyOffice : dict.facultyContact));
-      assert.equal(details.includes(dict.floorPattern.replace('{n}','3')),personal);
-      assert.equal(details.includes(dict.facultyRoom+' B-07'),!personal);
-      assert.ok(!details.includes(dict.floorUnknown));
-      assert.ok(details.includes(hit.obj.department) && details.includes(ctx.nameOf(hit.building)));
-      const source = ctx.facultySources(hit.obj);
-      assert.match(source,/href="https:\/\/example.org\/a\?x=1&amp;y=2"/);
-      assert.ok(source.includes(dict.facultySource) && source.includes('A &amp; B'));
-    }
-  }
-  vm.runInContext("lang='zh'",ctx);
-});
-
-test('全校未定位教师仅匹配全名，保留同名异人，按 ID 排除已定位的重复记录',()=>{
-  for (const q of ['例野 綾','例野綾先生','れいのあや','Prof. Aya Reino','REINO AYA']) {
-    const hits = ctx.searchAll(q);
-    assert.ok(hits.every(r=>r.kind==='unlocated' && r.exact && !r.building),q);
-    assert.ok(hits.some(r=>r.obj===sampleUnlocated),q);
-  }
-  for (const q of ['例野','例野教授','Reino','れいの','綾','Reino Ay','Reino Ayaa','Fixture C','中央图书馆']) {
-    assert.ok(!ctx.searchAll(q).some(r=>r.kind==='unlocated'),q);
-  }
-  assert.deepEqual(Array.from(ctx.searchAll('例野光'),r=>r.obj.id),[sampleContact.id,'fixture-homonym']);
-  assert.ok(!ctx.searchAll('例野葵').some(r=>r.kind==='unlocated'));
-});
-
-test('来源别名、假名和新旧汉字含简体可匹配，错字只标为相近，共用接待处独立标注',()=>{
-  const shared = {...sampleContact, id:'fixture-shared', shared:true, name:'SUN LINJING', english:'Sun Linjing',
-    aliases:['孫琳浄','ソン リンジン']};
-  const office = {...sampleOffice, name:'廣田 知良', aliases:['王健']};
-  ctx.facultyOffices=[office,shared];
-  try {
-    ctx.indexFaculty();
-    for (const [q,p] of [['广田知良',office],['広田知良',office],['王健',office],['孙琳净',shared],['そんりんじん',shared]]) {
-      assert.ok(ctx.searchAll(q).some(r=>r.obj===p && r.exact && !r.fuzzy),q);
-    }
-    assert.ok(ctx.searchAll('孙琳').some(r=>r.obj===shared && !r.exact));
-    assert.ok(ctx.searchAll('孫林浄').some(r=>r.obj===shared && !r.exact && r.fuzzy));
-    const hit=ctx.searchAll('孫琳浄')[0];
-    for (const lang of ['zh','ja','en','ko','hi','es','fr','vi','id','th']) {
-      const dict=vm.runInContext(`lang='${lang}'; I18N[lang]`,ctx);
-      assert.ok(dict.facultyShared && dict.facultyShared!==dict.facultyContact && dict.facultyShared!==dict.facultyOffice);
-      assert.ok(ctx.facultyDetails(hit).includes(dict.facultyShared));
-    }
-  } finally {
-    ctx.facultyOffices=facultyFixtures;
-    ctx.indexFaculty(); vm.runInContext("lang='zh'",ctx);
-  }
-});
-
 test('地图手势收起搜索，重新聚焦保留房号和滚动位置，换词则重置',()=>{
   const listeners={},gesture={};
   const input={value:'305室',addEventListener:(type,fn)=>{listeners[type]=fn;},
@@ -503,101 +419,27 @@ test('地图手势收起搜索，重新聚焦保留房号和滚动位置，换�
   assert.equal(vm.runInContext('selectedResult',app),null);
 });
 
-test('同姓选择列表点第二人，起终点按钮保留该联系点及其楼栋坐标',()=>{
-  const callbacks = [], views = [];
-  let input, popupContent, popupPoint;
-  const results = { style:{}, dataset:{}, querySelectorAll:()=>callbacks.map((_,i)=>({
-    dataset:{i:String(i)}, addEventListener:(_,fn)=>{callbacks[i]=fn;}
-  })) };
-  callbacks.push(null,null);
-  const query = {value:'例野教授',addEventListener:(_,fn)=>{input=fn;},blur(){}};
-  ctx.$ = id => id==='results' ? results : query;
-  ctx.activeCat = null;
-  ctx.adjIndex = {};
-  ctx.map.getContainer = ()=>({addEventListener(){}});
-  ctx.map.setView = point=>views.push(Array.from(point));
-  ctx.L = {popup:()=>({setLatLng(p){popupPoint=Array.from(p);return this;},
-    setContent(fn){popupContent=fn;return this;},openOn(){}})};
-  vm.runInContext(section('const resultsDiv =', 'const CAMPUS_TEXT'),ctx);
-  input();
-  assert.equal(views.length,0);
-  assert.match(results.innerHTML,/请选择要查找的教师/);
-  assert.match(results.innerHTML,/个人办公室/);
-  assert.match(results.innerHTML,/公开联系地点/);
-  assert.match(results.innerHTML,/href="https:\/\/example.org/);
-  callbacks[1]();
-  const building = ctx.buildings.find(b=>String(b.properties.id)===sampleContact.buildingId);
-  const [lon,lat] = ctx.centroidOf(building);
-  assert.deepEqual(views,[[lat,lon]]);
-  assert.deepEqual(popupPoint,[lat,lon]);
-  const content = popupContent();
-  for (const s of ['例野 光','公开联系地点','B-07','室外路线到建筑附近','A &amp; B'])
-    assert.ok(content.includes(s),s);
-  const ref=vm.runInContext('busEsc',ctx)(JSON.stringify({faculty:sampleContact.id}));
-  for(const side of ['from','to'])assert.ok(content.includes(`setRoute('${side}', ${lon}, ${lat}, ${ref})`));
-  assert.ok(!content.includes('个人办公室'));
-});
-
-// 发布所需的两份名单须同时存在，以实际数据检查建筑引用和姓名检索。
-test('正式教师名单可逐条关联楼栋、显示来源并通过姓名查询',()=>{
-  const people = read('faculty-offices.json');
-  assert.ok(Array.isArray(people) && people.length > 0);
-  ctx.facultyOffices = people;
-  try {
-    ctx.indexFaculty();
-    for (const p of people) {
-      const hit = ctx.findFaculty(p.name).find(r=>r.exact && r.obj===p);
-      assert.ok(hit, p.id);
-      assert.equal(String(hit.building.properties.id),p.buildingId);
-      assert.match(ctx.facultySources(p),/href="https?:\/\//,p.id);
-      for (const alias of p.aliases || []) {
-        assert.ok(ctx.findFaculty(alias).some(r=>r.exact && r.obj===p),alias);
-      }
-    }
-  } finally {
-    ctx.facultyOffices = facultyFixtures;
-    ctx.indexFaculty();
-  }
-});
-
-test('正式未定位全校名录的全名索引保留每条校方档案',()=>{
-  const people = read('faculty-unlocated.json');
-  assert.ok(Array.isArray(people) && people.length>0);
-  ctx.facultyUnlocated=people;
-  try {
-    ctx.indexFaculty();
-    for (const p of people) {
-      assert.ok(ctx.findFaculty(p.name).some(r=>r.obj===p && r.kind==='unlocated' && r.exact),p.id);
-      assert.match(p.profile,/^https?:\/\//,p.id);
-    }
-  } finally {
-    ctx.facultyUnlocated=unlocatedFixtures; ctx.indexFaculty();
-  }
-});
-
 test('搜索目录重试仅请求失败项，进行中的请求可独立完成',async()=>{
   const calls=[],responses=new Map();
   const app=vm.createContext({AbortController,setTimeout,clearTimeout,console:{warn(){}},
-    T:()=>['','','faculty','unlocated'],refreshDirectoryResults(){},map:{},loadData(name){
+    T:k=>k,refreshDirectoryResults(){},map:{},loadData(name){
       calls.push(name);
       return new Promise((resolve,reject)=>responses.set(name,{resolve,reject}));
     }});
-  vm.runInContext('let classrooms=[],offices=[],elsewhere=[],facultyOffices=[],facultyUnlocated=[],facultyIndexDirty=false,placeIndexDirty=false;'+
+  vm.runInContext('let classrooms=[],offices=[],elsewhere=[],placeIndexDirty=false;'+
     section('const searchDirectories=', 'let directoryRefreshFrame=')+
     section('function loadSearchDirectories(', 'function showDirectoryStatus()'),app);
   const first=app.loadSearchDirectories();
   responses.get('classrooms').reject(Error('offline'));
-  responses.get('offices').resolve({offices:[{id:'ok'}],elsewhere:[]});
-  responses.get('faculty-offices').resolve([{id:'known'}]);
   await new Promise(resolve=>setImmediate(resolve));
   const retry=app.loadSearchDirectories();
   await app.loadSearchDirectories();
-  assert.deepEqual(calls,['classrooms','offices','faculty-offices','faculty-unlocated','classrooms']);
+  assert.deepEqual(calls,['classrooms','offices','classrooms']);
   responses.get('classrooms').resolve([{code:'2304'}]);await retry;
   assert.equal(vm.runInContext('classrooms[0].code',app),'2304');
+  assert.equal(vm.runInContext("searchDirectories[1].state",app),"loading");
+  responses.get('offices').resolve({offices:[{id:'ok'}],elsewhere:[]});await first;
   assert.equal(vm.runInContext('offices[0].id',app),'ok');
-  assert.equal(vm.runInContext("searchDirectories[3].state",app),'loading');
-  responses.get('faculty-unlocated').resolve([]);await first;
   assert.equal(vm.runInContext("searchDirectories.every(d=>d.state==='ready')",app),true);
 });
 
@@ -872,4 +714,43 @@ test('缺少确切房间位置时仅提示查看楼内平面图，仍可按房�
   assert.equal(ctx.searchAll('W5 5F 556')[0].obj.code,'556');
   assert.equal(ctx.searchAll('W3 6F 605')[0].obj.code,'605');
   assert.equal(ctx.searchAll('W5 322')[0].obj.building,10012235222);
+});
+
+test('网页和离线包不包含个人目录、个人导航入口或第三方人员档案链接',()=>{
+  for (const filename of ['faculty-offices.json','faculty-unlocated.json']) {
+    assert.equal(fs.existsSync(path.join(mapDir,'data',filename)),false);
+  }
+  for (const data of [html,fs.readFileSync(path.join(mapDir,'dist/kyudaimap-offline.html'),'utf8')]) {
+    assert.equal(/faculty-(offices|unlocated)|findFaculty\(|facultyOffices|facultyUnlocated|facultyDetails|indexFaculty\(|data-faculty/.test(data),false);
+    assert.ok(data.includes('https://hyoka.ofc.kyushu-u.ac.jp/html/home_ja.html'));
+    assert.ok(data.includes('https://hyoka.ofc.kyushu-u.ac.jp/html/home_en.html'));
+    assert.ok(data.includes('researcherLink(true)'));
+  }
+});
+
+test('十语言只提供校方研究者检索入口，不拼接关键词、不传来源地址',()=>{
+  const i18n=vm.runInContext('I18N',ctx);
+  const document={createElement(tag){assert.equal(tag,'a');return {setAttribute(k,v){this[k]=v;}};}};
+  for(const [lang,dict] of Object.entries(i18n)){
+    const linkContext=vm.createContext({lang,T:k=>dict[k],document});
+    vm.runInContext(section('function researcherLink(', 'function renderChips()'),linkContext);
+    for(const compact of [true,false]){
+      const link=linkContext.researcherLink(compact);
+      assert.equal(link.href,'https://hyoka.ofc.kyushu-u.ac.jp/html/home_'+(lang==='ja'?'ja':'en')+'.html');
+      assert.equal(link.target,'_blank');
+      assert.equal(link.rel,'noopener noreferrer');
+      assert.ok(dict.researchers && dict.researchersLink);
+      assert.equal(link['aria-label'],dict.researchersLink);
+      assert.equal(link.textContent,(compact?dict.researchers:dict.researchersLink)+' ↗');
+    }
+  }
+});
+
+test('原教师姓名查询不再产生个人结果，房号和办事窗口仍能使用',()=>{
+  for(const query of ['例野 葵','Reino Aya','例野先生の研究室','教員検索','teacher']){
+    assert.ok(ctx.searchAll(query).every(r=>!['faculty','unlocated'].includes(r.kind)));
+  }
+  assert.ok(ctx.searchAll('2304').some(r=>r.kind==='room' && r.exact));
+  assert.ok(ctx.searchAll('工学部教務課').some(r=>r.kind==='office') ||
+    ctx.searchAll(offices.find(o=>o.id==='off-eng-kyomu').name_ja).some(r=>r.kind==='office'));
 });

@@ -6,6 +6,8 @@ Cari ruang kuliah berdasarkan nomor, lihat lantainya, lalu bandingkan jalur jala
 
 **[Buka peta ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=id)**　·　[Unduh HTML untuk akses luring](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Usulkan perbaikan](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[Sudah menemukan ruang kuliah? Klik Star di GitHub untuk mendukung pengembangan peta ini!](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [Mulai dari ruang 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=id&q=2304)
 
 1. Pilih 2304 di hasil pencarian untuk melihat lantai 3 gedung Center 2. Perbesar denah untuk melihat posisi ruang di sepanjang koridor.
@@ -26,7 +28,7 @@ Cari ruang kuliah berdasarkan nomor, lihat lantainya, lalu bandingkan jalur jala
 
 - Denah hanya tersedia untuk beberapa gedung. Ikuti petunjuk di lokasi. Posisi bus diperkirakan berdasarkan jadwal.
 - Buka berkas HTML yang disimpan di peramban untuk mencari secara luring. Tautan eksternal memerlukan internet.
-- Gunakan ikon percakapan untuk mengusulkan koreksi. Laporan GitHub Issues dapat dibaca siapa saja, jadi hindari data pribadi. Klik Star untuk mendukung proyek ini.
+- Gunakan ikon percakapan untuk mengusulkan koreksi. Laporan GitHub Issues dapat dibaca siapa saja, jadi hindari data pribadi.
 
 ## Pengembangan dan data
 

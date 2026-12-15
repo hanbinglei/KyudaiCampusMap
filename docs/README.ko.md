@@ -6,6 +6,8 @@
 
 **[지도 열기 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ko)**　·　[오프라인 HTML 저장](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[수정 제안](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[강의실을 찾으셨나요? GitHub에서 Star를 눌러 지도 업데이트를 응원해 주세요!](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [2304 강의실에서 출발하기 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=ko&q=2304)
 
 1. 검색 결과에서 2304를 선택하면 센터 2호관 3층이 열립니다. 평면도를 확대해 복도에서 강의실 위치를 확인하세요.
@@ -26,7 +28,7 @@
 
 - 일부 건물만 실내 안내를 제공합니다. 현장 표지를 우선하세요. 버스 위치는 시간표 기반 추정치이며 실시간 GPS가 아닙니다.
 - 저장한 HTML을 브라우저에서 열면 오프라인 검색이 가능합니다. 외부 링크는 인터넷이 필요합니다.
-- 말풍선으로 수정을 제안하세요. GitHub Issues는 공개되므로 개인정보는 적지 마세요. 도움이 되었다면 Star로 응원해 주세요.
+- 말풍선으로 수정을 제안하세요. GitHub Issues는 공개되므로 개인정보는 적지 마세요.
 
 ## 개발 및 데이터
 

@@ -6,6 +6,8 @@ Find your classroom by number, check the floor and compare ways to walk to lunch
 
 **[Open the map ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en)**　·　[Download offline HTML](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Suggest a fix](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[Found your classroom? Click Star on GitHub to support the next map update!](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [Start at room 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=en&q=2304)
 
 1. Select 2304 in the results to see the third floor of Center 2. Expand the plan to see where the room sits along the corridor.
@@ -26,7 +28,7 @@ Find your classroom by number, check the floor and compare ways to walk to lunch
 
 - Indoor guides cover selected buildings. Follow posted signs and floor plans. Bus positions are estimated from the timetable.
 - Open the saved HTML in a browser to search offline. External links require a connection.
-- Use the speech bubble to suggest a correction. GitHub Issues are public, so leave out personal details. A Star helps other students find the project.
+- Use the speech bubble to suggest a correction. GitHub Issues are public, so leave out personal details.
 
 ## Development and data
 

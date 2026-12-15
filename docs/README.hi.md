@@ -6,6 +6,8 @@
 
 **[नक्शा खोलें ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=hi)**　·　[ऑफ़लाइन HTML सहेजें](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[सुधार सुझाएँ](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[कक्षा मिल गई? नक्शे को बेहतर बनाने में साथ देने के लिए GitHub पर Star दबाएँ!](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [कक्षा 2304 से शुरुआत करें ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=hi&q=2304)
 
 1. खोज परिणामों में 2304 चुनें। सेंटर 2 की तीसरी मंज़िल का नक्शा बड़ा करके गलियारे में कक्षा की जगह देखें।
@@ -26,7 +28,7 @@
 
 - कुछ भवनों के ही अंदरूनी नक्शे हैं। परिसर के संकेत देखें। बस की स्थिति समय सारिणी से अनुमानित है, लाइव GPS से नहीं।
 - सहेजी गई HTML फ़ाइल ब्राउज़र में खोलकर ऑफ़लाइन खोजें। बाहरी लिंक के लिए इंटरनेट चाहिए।
-- संदेश चिह्न से सुधार सुझाएँ। GitHub Issues सार्वजनिक हैं, इसलिए निजी जानकारी न दें। मदद मिली तो Star दें।
+- संदेश चिह्न से सुधार सुझाएँ। GitHub Issues सार्वजनिक हैं, इसलिए निजी जानकारी न दें।
 
 ## विकास और डेटा
 

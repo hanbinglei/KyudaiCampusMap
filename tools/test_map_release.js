@@ -34,3 +34,15 @@ test('the published offline file embeds current credits and full Leaflet terms',
   assert.ok(credits.includes(JSON.stringify(read('LICENSES/Leaflet.txt').replace(/\r\n/g, '\n').trim())));
   assert.ok(html.includes('https://www.openstreetmap.org/copyright'));
 });
+
+test('GitHub Star is visible with the legend collapsed and in every localized introduction', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('legend.append(star)'));
+  assert.ok(!html.includes("legend.querySelector('#legend-body').append(star)"));
+  assert.ok(html.includes('if(star.contains(event.target))return;'));
+  for (const code of languages) {
+    const intro = read(page(code)).split('## ')[0];
+    assert.match(intro, /⭐ .*GitHub.*Star|⭐ .*Star.*GitHub/, code);
+    assert.ok(intro.includes('](https://github.com/hanbinglei/KyudaiCampusMap)'), code);
+  }
+});

@@ -6,6 +6,8 @@ Trouvez une salle par son numéro, repérez l’étage et comparez les itinérai
 
 **[Ouvrir le plan ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=fr)**　·　[Télécharger la version hors ligne](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[Signaler une erreur](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[Vous avez trouvé votre salle ? Cliquez sur Star sur GitHub pour soutenir les prochaines améliorations de la carte.](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [Partir de la salle 2304 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=fr&q=2304)
 
 1. Sélectionnez 2304 dans les résultats pour afficher le niveau 3F du bâtiment Center 2. Agrandissez le plan pour situer la salle le long du couloir.
@@ -26,7 +28,7 @@ Trouvez une salle par son numéro, repérez l’étage et comparez les itinérai
 
 - Les plans intérieurs couvrent certains bâtiments. Suivez les indications sur place. Les positions des bus sont estimées à partir des horaires.
 - Ouvrez le fichier HTML enregistré dans le navigateur pour effectuer une recherche hors ligne. Les liens externes nécessitent une connexion.
-- Utilisez la bulle sur la carte pour proposer une correction. Les signalements GitHub sont publics, évitez les données personnelles. Une étoile sur GitHub permet de soutenir le projet.
+- Utilisez la bulle sur la carte pour proposer une correction. Les signalements GitHub sont publics, évitez les données personnelles.
 
 ## Développement et données
 

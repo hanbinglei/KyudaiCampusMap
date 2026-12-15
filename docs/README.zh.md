@@ -6,6 +6,8 @@
 
 **[打开地图 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=zh)**　·　[下载离线版](https://github.com/hanbinglei/KyudaiCampusMap/raw/refs/heads/main/dist/kyudaimap-offline.html)　·　[提出反馈](https://github.com/hanbinglei/KyudaiCampusMap/issues/new)
 
+> ⭐ **[地图帮你找到了教室？去 GitHub 点一下「Star」，支持我继续更新伊都地图！](https://github.com/hanbinglei/KyudaiCampusMap)**
+
 ## [从 2304 教室出发 ↗](https://hanbinglei.github.io/KyudaiCampusMap/?lang=zh&q=2304)
 
 1. 在结果中点选 2304，打开 Center 2 号馆三楼。放大楼层图，看看教室在走廊的哪一侧。
@@ -26,7 +28,7 @@
 
 - 仅部分楼栋有室内导览，请以现场标识和平面图为准。公交位置由时刻表估算，网页不提供实时 GPS。
 - 下载 HTML 文件后，用浏览器打开即可离线搜索。访问外部链接需要联网。
-- 用地图上的对话气泡提交更正。GitHub Issues 公开可见，请勿填写个人信息。地图帮到了你，欢迎点个 Star。
+- 用地图上的对话气泡提交更正。GitHub Issues 公开可见，请勿填写个人信息。
 
 ## 开发与数据
 
