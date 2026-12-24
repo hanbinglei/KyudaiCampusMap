@@ -22,7 +22,9 @@ Trouvez une salle par son numéro, repérez l’étage et comparez les itinérai
 ## Utiliser la carte
 
 - Maintenez le bouton droit enfoncé et faites glisser pour tourner ou incliner la carte. Zoomez avec la molette. Sur mobile, pivotez, pincez ou glissez verticalement avec deux doigts.
-- Appuyez deux fois sur une catégorie comme les restaurants ou les toilettes pour afficher la liste par distance. Sélectionnez un arrêt de bus pour voir les prochains départs.
+- Touchez une catégorie pour afficher les distances à vol d’oiseau depuis le centre de la carte ou votre dernière position. Vérifiez les horaires des restaurants sur le site officiel.
+- Le marque-page ouvre les favoris, les lieux récents et l’emploi du temps. Ajoutez un cours depuis sa salle. Les données restent dans ce navigateur.
+- Les trajets à pied s’affichent de dessus. Privilégiez les passerelles par temps de pluie. Le partage exclut votre position GPS. Pour les bus, recherchez une destination comme Hakata.
 
 ## Avant de partir
 

@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
+// 独立测路网时隔离浏览器地址栏和相机副作用。
+const Student={endpointLabel:()=>'',begin(){},sync(){},mode:()=>'shorter',placeKey:()=>''};
 const mapDir = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(mapDir, 'index.html'), 'utf8');
 const start = html.indexOf('const MLON =');
@@ -157,7 +159,7 @@ test('慢网重试只发一次请求，按最新端点恢复，取消后不会�
 });
 
 test('定位可作为普通建筑的导航起点，手选起点优先', () => {
-  const context=vm.createContext({myPos:[130.22,33.60],routeFrom:null,routeTo:null,originPlace:null,destinationPlace:null,
+  const context=vm.createContext({Student,myPos:[130.22,33.60],routeFrom:null,routeTo:null,originPlace:null,destinationPlace:null,
     classrooms:[],map:{closePopup(){}},drawRoute(){},showPendingRoute(){}});
   vm.runInContext(html.slice(html.indexOf('function doSetRoute('), html.indexOf('function showRouteDisclaimer(')),context);
   context.doSetRoute('to',130.23,33.59);
@@ -313,7 +315,7 @@ test('西区馆内走法双向保留已知通行层，不把楼内接点画成�
 
 test('设施和教室保留端点身份，同楼双向只给楼层，共用楼号的目录保留不确定性',()=>{
   const {ctx}=campusRoutes();
-  Object.assign(ctx,{facilities:ctx.places,classrooms:require('../data/classrooms.json'),buildings:ctx.features,
+  Object.assign(ctx,{Student,facilities:ctx.places,classrooms:require('../data/classrooms.json'),buildings:ctx.features,
     map:{closePopup(){}},myPos:null,lang:'zh',busEsc:String,facName:p=>p.name_zh,nameOf:b=>String(b.properties.id),
     T:key=>({floorPattern:'{n}楼',sameBuilding:'同楼',floorUnknown:'楼层待核实'}[key]||key),
     clearRoute(){},showPendingRoute(){},setBarPart(_,html){ctx.card=html;}});
@@ -422,6 +424,26 @@ test('路线从台阶中途进入或离开，两种方向的标注长度相同',
   assert.deepEqual(first.stairs[0],reverse.stairs[0].slice().reverse());
   assert.ok(Math.abs(first.stairs[0][1][1]-130.001)<1e-8);
   assert.equal(ctx.outdoorRoute(b,[130.0018,33]).stairs.length,0);
+});
+
+
+test('雨天偏好允许有限绕行缩短室外路段，保留手动切换及反向路线',()=>{
+  const {ctx,point}=campusRoutes();
+  const f=ctx.places.find(p=>p.id==='n1772366059');
+  const p=[f.lon,f.lat],sand=point(166556363);
+  for(const [a,b] of [[p,sand],[sand,p]]){
+    const usual=ctx.routeBetween(a,b);
+    const rain=ctx.routeBetween(a,b,'rain');
+    const outdoor=ctx.routeBetween(a,b,'outside');
+    assert.equal(usual.bridges,undefined);
+    assert.ok(rain.bridges.length>0 && rain.groundDist<usual.dist);
+    assert.ok(rain.dist>usual.dist && rain.dist<=Math.min(usual.dist*1.35,usual.dist+150));
+    assert.equal(Math.round(outdoor.dist),Math.round(usual.dist));
+    assert.equal(Math.round(rain.alternative),Math.round(usual.dist));
+  }
+  const west=ctx.routeBetween(point(10019151271),point(167423390),'rain');
+  assert.ok(west.floorGuide);
+  assert.equal(ctx.routeBetween([130,33],p,'rain').error,'uncovered');
 });
 
 test('Big Orange 到 West 2 双向比较经入口的连廊和全室外路线',()=>{
@@ -862,7 +884,7 @@ test('昭和 GPS 匹配真实班次，坐标只覆盖一次，过期或无关定
 
 test('West 3、4 合列时跨区也须确认楼栋，选择只在本次生效',()=>{
   const {ctx,point}=campusRoutes();
-  Object.assign(ctx,{classrooms:require('../data/classrooms.json'),buildings:ctx.features,
+  Object.assign(ctx,{Student,classrooms:require('../data/classrooms.json'),buildings:ctx.features,
     map:{closePopup(){}},lang:'zh',busEsc:String,T:key=>key,showPendingRoute(){},clearRoute(){},
     setBarPart(_,html){ctx.card=html;}});
   const start=html.indexOf("function drawRoute(preference=");

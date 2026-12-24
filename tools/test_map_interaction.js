@@ -38,7 +38,7 @@ test('楼层栏合并两种图纸，地下层优先，不补不存在的楼层',
 
 test('路线返程交换坐标与楼层身份，保留用户所选走法并取消旧请求',()=>{
   const a={code:'2304',floor:'3'},b={id:'canteen',floor:'1'};
-  const ctx=vm.createContext({originPlace:a,destinationPlace:b,routeFrom:[3,2],routeTo:[7,5],
+  const ctx=vm.createContext({Student:{swap(){}},originPlace:a,destinationPlace:b,routeFrom:[3,2],routeTo:[7,5],
     routeRevision:10,pendingRouteView:{},routePreference:'outside',map:{closePopup(){}},
     $:()=>({querySelector:()=>null}),drawRoute(mode){ctx.mode=mode;}});
   vm.runInContext(functions('reverseRoute','routeFrame')+';reverseRoute()',ctx);

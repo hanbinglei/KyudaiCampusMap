@@ -22,7 +22,9 @@ Tìm phòng học theo số phòng, xem tầng và so sánh các lối đi bộ 
 ## Cách dùng bản đồ
 
 - Giữ nút chuột phải và kéo để xoay hoặc nghiêng. Dùng con lăn để thu phóng. Trên điện thoại, dùng hai ngón tay để xoay, chụm, kéo giãn hoặc vuốt theo chiều dọc.
-- Nhấn hai lần vào một mục như nhà ăn hoặc nhà vệ sinh để xem danh sách theo khoảng cách. Chọn trạm xe buýt để xem các chuyến sắp tới.
+- Chạm vào mục nhà ăn hoặc nhà vệ sinh để xem khoảng cách thẳng từ tâm bản đồ hoặc vị trí gần nhất. Xem giờ mở cửa trên trang chính thức.
+- Dấu trang bên ô tìm kiếm mở địa điểm đã lưu, lịch sử và thời khóa biểu. Thêm lớp từ thẻ phòng học. Dữ liệu chỉ lưu trên trình duyệt này.
+- Lộ trình đi bộ nhìn từ trên xuống. Có thể ưu tiên cầu nối khi mưa. Liên kết chia sẻ không chứa vị trí GPS. Tìm xe buýt theo điểm đến như Hakata.
 
 ## Trước khi đi
 

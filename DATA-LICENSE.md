@@ -36,6 +36,12 @@ The [floor plan data](data/classroom-plans.json) contains references to individu
 - 現行版の建物外壁、図書館のテラス、バスの4方向画像は[描画コード](tools/draw_map_assets.cjs)で生成しています。The current façade atlas, library terrace and bus sprites are drawn from geometric primitives with no photographic inputs. The previous bus illustration referenced [F.Kana0217, 福岡200か 35-09](https://commons.wikimedia.org/wiki/File:福岡200か_35-09.jpg) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). That credit is retained for earlier versions.
 - [Leaflet 1.9.4](https://github.com/Leaflet/Leaflet/tree/v1.9.4) · [BSD 2-Clause, full notice](LICENSES/Leaflet.txt). The full notice is also included in the map’s information panel.
 
+## 伊都の食堂 · Dining
+
+- [九大生協 2026年12月営業日程](https://www.coop.kyushu-u.ac.jp/schedule/schedule_202612.php) · [月間メニュー](https://www.coop.kyushu-u.ac.jp/menu-monthly/) · [週定食](https://www.coop.kyushu-u.ac.jp/set_menu-weekly/)
+- [九州大学の施設案内](https://www.kyushu-u.ac.jp/ja/education/life/institution/cafeteria/) · [Big Leaf](https://www.ito-bigleaf.com/gkitchen/)
+- Hours in `js/dining.js` are schedule estimates in Japan time. Menus open on the provider's site. Dates outside the verified calendar require checking official notices.
+
 ## 訂正・権利に関する連絡 · Corrections and rights
 
 [GitHub Issues](https://github.com/hanbinglei/KyudaiCampusMap/issues/new) は公開されます。該当ページと修正箇所のみお知らせください。Please identify the page and item. Avoid posting personal information or private documents. 请勿上传个人信息或非公开图纸。

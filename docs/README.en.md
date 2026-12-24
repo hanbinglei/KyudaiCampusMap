@@ -22,7 +22,9 @@ Find your classroom by number, check the floor and compare ways to walk to lunch
 ## Using the map
 
 - Right-drag to rotate and tilt. Scroll to zoom. On a phone, twist, pinch or slide two fingers vertically.
-- Tap a category such as dining or toilets twice for a list sorted by distance. Pick a bus stop to see upcoming departures.
+- Tap Food or Toilets once for a list. Switch straight-line distances between the map centre and your last location. Check official notices for dining hours.
+- Use the bookmark by the search field for saved places, recent visits and your timetable. Add classes from a room card. These stay in this browser.
+- Walking routes open from above. Prefer walkways on rainy days or share a link without GPS coordinates. Search for a bus destination such as Hakata.
 
 ## Before you go
 

@@ -22,7 +22,9 @@ Busca un aula por su número, localiza la planta y compara rutas a pie hasta el 
 ## Uso del mapa
 
 - Arrastra con el botón derecho para girar o inclinar el mapa. Usa la rueda para el zoom. En el móvil, gira, pellizca o desliza dos dedos en vertical.
-- Toca dos veces una categoría como comedores o aseos para ordenar los lugares por distancia. Selecciona una parada de autobús para ver las próximas salidas.
+- Toca Comida o Aseos para ver la distancia en línea recta desde el centro del mapa o tu última ubicación. Confirma los horarios en la página oficial.
+- El marcador junto al buscador abre tus favoritos, lugares recientes y horario. Añade clases desde el aula. Los datos se guardan solo en este navegador.
+- Los recorridos se muestran desde arriba. Puedes priorizar pasarelas si llueve y compartir sin coordenadas GPS. Busca autobuses por destino, por ejemplo Hakata.
 
 ## Antes de salir
 

@@ -22,7 +22,9 @@ Cari ruang kuliah berdasarkan nomor, lihat lantainya, lalu bandingkan jalur jala
 ## Cara menggunakan peta
 
 - Seret dengan tombol kanan tetikus untuk memutar atau memiringkan peta. Gunakan roda gulir untuk memperbesar atau memperkecil. Di ponsel, putar, cubit, atau geser dua jari secara vertikal.
-- Ketuk kategori seperti kantin atau toilet dua kali untuk melihat daftar berdasarkan jarak. Pilih halte bus untuk melihat jadwal keberangkatan berikutnya.
+- Ketuk kantin atau toilet untuk melihat jarak lurus dari pusat peta atau lokasi terakhir. Periksa jam buka di situs resmi.
+- Buka ikon penanda untuk tempat tersimpan, riwayat dan jadwal. Tambahkan kelas dari kartu ruang. Data hanya tersimpan di peramban ini.
+- Rute berjalan ditampilkan dari atas. Utamakan penghubung saat hujan. Tautan tidak menyertakan koordinat GPS. Cari bus berdasarkan tujuan seperti Hakata.
 
 ## Sebelum berangkat
 

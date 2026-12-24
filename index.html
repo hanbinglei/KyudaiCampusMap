@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kyushu University Ito Campus Map</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309635d'/%3E%3Cpath d='M16 27C13 23 7 17 7 12a9 9 0 1 1 18 0c0 5-6 11-9 15Z' fill='white'/%3E%3Ccircle cx='16' cy='12' r='4' fill='%23a22448'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hanbinglei.github.io/KyudaiCampusMap/">
 <meta property="og:title" content="九州大学 伊都キャンパス 3Dマップ（非公式）">
@@ -171,7 +172,7 @@
   .classroom-popup summary { display:block; padding-right:39px; cursor:pointer; overflow-wrap:anywhere; }
   .classroom-popup summary::-webkit-details-marker { display:none; }
   .room-heading { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; font-weight:600; }
-  .room-heading .room-level { color:var(--sea); background:var(--wash); border-radius:8px; padding:3px 8px; font-size:12px; font-weight:700; }
+  .room-heading .room-level { flex:none;white-space:nowrap;color:var(--sea); background:var(--wash); border-radius:8px; padding:3px 8px; font-size:12px; font-weight:700; }
   .room-heading::after { content:""; width:6px; height:6px; flex:none; border:solid #5e766e; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); margin:0 0 3px 2px; }
   details[open] .room-heading::after { transform:rotate(225deg); margin:4px 0 0 2px; }
   .classroom-popup .popup-name { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px; margin:6px 0 0; font-size:23px; color:var(--red); font-weight:730; letter-spacing:-.4px; line-height:1.22; }
@@ -784,6 +785,45 @@
   #legend-body { max-height:34vh; }
 }
 #feedback-dialog .length { display:block; text-align:right; color:var(--muted); font-size:12px; }
+  #student-hub,.place-actions button,#student-panel button,.distance-bar button {
+    border:0;background:transparent;color:var(--sea);cursor:pointer;font:600 13px/1.35 system-ui;min-height:36px;
+  }
+  #student-hub {padding:0;width:32px;flex:none;border-radius:10px;font-size:16px}
+  #student-hub:hover,.place-actions button:hover,#student-panel button:hover,.distance-bar button:hover{background:var(--wash)}
+  #student-panel {margin:auto;border:none;border-radius:20px;padding:0;color:var(--ink);background:var(--paper);width:min(410px,94vw);box-shadow:var(--panel)}
+  #student-panel::backdrop{background:#10373366}
+  #student-panel header,.student-row,.distance-bar,.place-actions {display:flex;align-items:center;justify-content:space-between;gap:6px}
+  #student-panel header {padding:10px 12px 10px 20px;border-bottom:1px solid var(--edge)}
+  #student-panel h3 {color:var(--sea);font-size:14px;margin:18px 0 5px}
+  #student-panel h3:first-child {margin-top:0}
+  .student-content{max-height:65vh;overflow:auto;overscroll-behavior:contain;padding:16px 20px}
+  .student-content small,.cat-place small{display:block;font:400 12px/1.55 system-ui;color:var(--muted)}
+  .student-content>small:last-child {border-top:1px solid var(--edge);margin-top:18px;padding-top:12px}
+  #student-panel header button,#student-panel .student-row button:last-child{width:38px;font-size:20px;flex:none;border-radius:12px}
+  .student-row{border-bottom:1px solid var(--edge)}
+  #student-panel .student-row button:first-child{color:var(--ink);text-align:left;flex:auto;padding:10px 0;overflow-wrap:anywhere;font-weight:500}
+  .student-row strong{display:block;color:var(--sea);margin-bottom:4px}
+  #student-panel label{display:block;font-size:13px;margin:14px 0}
+  #student-panel :is(input,select),#student-panel button.student-submit{box-sizing:border-box;border-radius:10px;width:100%;padding:10px;font:16px system-ui;border:1px solid var(--edge);background:white;color:inherit;display:block}
+  #student-panel button.student-submit,#routebar .rain-route[aria-pressed=true]{background:var(--sea);color:white}
+  .place-actions{margin-top:6px;border-top:1px solid var(--edge);gap:2px;flex-wrap:wrap}
+  .place-actions button{flex:1 1 auto;padding:4px;font-size:12px;border-radius:8px}
+  .place-actions button[aria-pressed=true]{color:#905608;background:#fff3cc}
+  #student-notice{position:fixed;z-index:3000;bottom:22%;left:50%;transform:translateX(-50%);background:#133e37;color:white;padding:10px 18px;border-radius:16px;font-size:14px}
+  .destination-bus a{color:var(--sea);text-underline-offset:3px}
+  #results .search-miss{padding:14px 16px;font-size:14px;line-height:1.65;color:var(--ink)}
+  .distance-bar,.meal-group{font-size:12px;color:var(--muted);padding:3px 14px}
+  .distance-bar button{padding:0 8px;border-radius:10px}
+  .meal-group{padding-block:6px;background:#f4f5ed;font-weight:600}
+  #results button.cat-place{display:flex;width:100%;text-align:left}
+  #results .cat-place small{margin:3px 0 0 22px}
+  #results .cat-place .r-name{min-width:0}
+  #results button.result-item{font-family:inherit}
+  #routebar .ground-distance{display:block;font-weight:500}
+  .route-first{font-weight:650;font-size:14px;color:var(--sea);margin:0 0 8px}
+  .route-first::before{content:"➜ ";color:#922244}
+  #routebar .route-summary .rain-route{white-space:normal;max-width:100%;font-size:12px;min-height:32px}
+  @media(max-width:400px){#searchbox{gap:4px;padding-left:10px}#langswitch{max-width:88px}}
 </style></head>
 <body>
 <!-- 地图界面的线条图标。颜色由所在按钮、列表或点位继承。 -->
@@ -850,6 +890,9 @@ window.addEventListener('error',showMapScriptError,true);
 <script src="js/map-credits.js"></script>
 <script src="js/map-feedback.js"></script>
 <script src="js/place-search.js"></script>
+<script src="js/student.js"></script>
+<script src="js/destination-bus.js"></script>
+<script src="js/dining.js"></script>
 <div id="map" class="atlas-active"></div>
 <div id="he10-drag" hidden></div>
 <section id="he10-controls" aria-label="HE10" hidden>
@@ -868,12 +911,15 @@ window.addEventListener('error',showMapScriptError,true);
   <div id="searchbox">
     <svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-search"/></svg>
     <input id="q" type="search" enterkeyhint="search" aria-controls="results" placeholder="Search campus" autocomplete="off">
+    <button type="button" id="student-hub"><svg viewBox="0 0 24 24" class="map-symbol" aria-hidden="true"><path d="M5 4Q5 2 7 2H17Q19 2 19 4V21L12 16 5 21Z"/></svg></button>
     <select id="langswitch"></select>
   </div>
   <div class="category-strip"><div id="chips"></div><button id="more-chips" type="button" aria-controls="chips"></button></div>
   <div id="results"></div>
 </div>
 
+<dialog id="student-panel" aria-labelledby="student-title"></dialog>
+<div id="student-notice" role="status" hidden></div>
 <div id="hover-label"></div>
 <div id="routebar"><div id="route-status"></div><div id="location-status" role="status"></div></div>
 
@@ -1622,6 +1668,7 @@ function setSearchHint(){
   const short={zh:'搜索楼名、教室或设施',ja:'建物・教室・施設',en:'Search campus',ko:'캠퍼스 검색',hi:'परिसर में खोजें',es:'Buscar en el campus',fr:'Rechercher sur le campus',vi:"Tìm trong trường",id:"Cari di kampus",th:"ค้นหาในวิทยาเขต"};
   const tiny={zh:'搜索地点或教室',ja:'キャンパス内を検索',es:'Buscar',fr:'Rechercher',vi:"Tìm kiếm",id:"Cari",th:"ค้นหา"};
   input.placeholder=(innerWidth<=360 && tiny[lang]) || (innerWidth<=540 && short[lang]) || T('search');
+  if(innerWidth>=360 && innerWidth<=540)input.placeholder=T('classroom')+' 2304 · W2 305';
   input.setAttribute('aria-label',T('search'));
 }
 setSearchHint();
@@ -1877,6 +1924,7 @@ Promise.all([
   renderBasemap(basemap);
   buildPlaceSearch();
   buildLangSwitch();
+  Student.install();
   applyLang();
   window.removeEventListener('error',showMapScriptError,true);
   const loading=document.getElementById('dataload');
@@ -1909,6 +1957,11 @@ Promise.all([
      而不是一片空白让人以为跳失败了。 */
   try {
     const params = new URLSearchParams(location.search);
+    if(params.has('place') || params.has('from') && params.has('to')){
+      const initial=location.search;
+      directoriesReady.then(()=>{if(location.search===initial && !$('q').value)Student.restore(params);});
+      return;
+    }
     const fp = (params.get('focus') || '').trim();
     const qp = params.get('q');
     let done = false;
@@ -2682,54 +2735,52 @@ function renderChips() {
   document.querySelectorAll('#chips button').forEach(b => {
     b.addEventListener('click', () => {
       const key = b.dataset.cat;
-      if (activeCat === key) {
-        // 同一类别再次点击：列表正显示 -> 第三次点击消除；否则 -> 第二次点击出列表
-        if (resultsDiv.style.display === 'block') {
-          clearCategory();            // 第三次：取消选中 + 收起列表
-        } else {
-          showCatResults(key);        // 第二次：弹出列表
-        }
-      } else {
-        setCategory(key);             // 第一次：选中并铺设施标记
-        resultsDiv.style.display = 'none';
-      }
+      if(activeCat===key && resultsDiv.style.display==='block'){clearCategory();return;}
+      map.closePopup();
+      $('q').blur();$('q').value='';
+      if(activeCat!==key)setCategory(key);
+      showCatResults(key);
     });
   });
 }
 /** 类别结果列表（意图查询与点片共用） */
 function showCatResults(key) {
-  const all = catItems(key);
-  const items = key==='parking' ? all : all.slice(0,20);
-  const cat = CATS[key];
-  resultsDiv.style.display = items.length ? 'block' : 'none';
-  const chipName = (I18N[lang].chip || I18N.en.chip)[key];
-  resultsDiv.innerHTML = `<div class="result-header">
-    <span>${cat.icon} ${chipName}</span>
-    <button class="close-results" title="${I18N[lang].clear}">×</button>
-  </div>` + items.map((it, i) => {
-    const nm = it.kind === 'facility'
-      ? (facName(it.obj) || chipName)
-      : nameOf(it.obj);
-    return `<div class="result-item cat-place" data-i="${i}">
-      <div class="r-name">${cat.icon} ${busEsc(nm)}</div>
-      <div class="r-sub">${Math.round(it.d)} m</div></div>`;
-  }).join('');
-  resultsDiv.querySelector('.close-results').addEventListener('click', clearCategory);
-  resultsDiv.querySelectorAll('.result-item').forEach(el => {
-    el.addEventListener('click', () => {
-      const it = items[+el.dataset.i];
-      if (it.kind === 'facility') {
-        const ll = [it.obj.lat, it.obj.lon];
-        map.setView(ll, 18, {animate:false});
-        // 与地图上直接点巴士站保持一致：列表里点进来也给时刻表
-        if (key === 'bus') openBusStopPopup(L.latLng(ll), it.obj);
-        else openFacilityPopup(it.obj);
-      } else {
-        gotoResult({ kind: 'building', obj: it.obj });
-      }
-      resultsDiv.style.display = 'none';
-    });
-  });
+  const all=catItems(key,studentOrigin());
+  // 同一实体在 OSM 轮廓和店铺目录中各有一条时，优先保留含楼层的店铺。
+  const stores=new Set(all.filter(r=>r.kind==='facility').map(r=>String(r.obj.building||r.obj.id.replace(/^w/,''))));
+  const list=key==='eat'?all.filter(r=>r.kind!=='building'||!stores.has(String(r.obj.properties.id))):all;
+  const items=key==='parking'?list:list.slice(0,20);
+  const chipName=T('chip')[key];
+  resultsDiv.style.display='block';
+  resultsDiv.scrollTop=0;
+  resultsDiv.innerHTML='<div class="result-header"><span>'+CATS[key].icon+' '+chipName+'</span>'+
+    '<button class="close-results" title="'+T('clear')+'">×</button></div>';
+  const head=resultsDiv.firstElementChild;
+  head.querySelector('button').onclick=clearCategory;
+  Student.distanceBar(resultsDiv,()=>showCatResults(key));
+  if(key==='bus')DestinationBus.render(resultsDiv,'');
+  const groups=new Map();
+  const hosts=new Map(buildings.map(b=>[String(b.properties.id),b]));
+  for(const [i,it] of items.entries()){
+    const f=it.kind==='facility'?it.obj:null;
+    const group=key==='eat' && hosts.has(f?.building) ? f.building : null;
+    const name=f?facName(f):nameOf(it.obj);
+    if(group&&!groups.has(group)){
+      const label=document.createElement('div');
+      label.className='meal-group';
+      label.textContent=nameOf(hosts.get(group))||name;
+      resultsDiv.append(label);
+      groups.set(group,label);
+    }
+    const note=f?[group?f.floor:Student.reference(f),key==='eat'?Dining.brief(f,lang):''].filter(Boolean).join(' · '):'';
+    const row=document.createElement('button');
+    row.type='button';row.className='result-item cat-place';row.dataset.i=i;
+    row.innerHTML='<span class="r-name">'+CATS[key].icon+' '+busEsc(name||chipName)+
+      (note?'<small>'+busEsc(note)+'</small>':'')+'</span><span class="r-sub">'+Math.round(it.d)+' m</span>';
+    row.onclick=()=>gotoResult(it);
+    if(group){groups.get(group).after(row);groups.set(group,row);}
+    else resultsDiv.append(row);
+  }
 }
 /* 设施 type → 分类 key 的反查（CATS 里存的是正查 types）。
    给搜索结果配图标和类别名用：搜到「ローソン」要能标出它是便利店。
@@ -2770,9 +2821,9 @@ function nearbyRoofReference(id) {
 
 }
 /** 路网缺失时保留地点信息，同时说明原因。 */
-function routeButtons(lon, lat, placeRef = -1) {
+function routeButtons(lon, lat, placeRef = -1, key=Student.placeKey(placeRef,[lon,lat])) {
   const ref=busEsc(JSON.stringify(placeRef));
-  return `<div class="popup-btns" style="margin-top:6px">
+  return Student.buttons(key)+`<div class="popup-btns" style="margin-top:6px">
     <button onclick="setRoute('from', ${lon}, ${lat}${placeRef!==-1?', '+ref:''})">${T('from')}</button>
     <button class="primary" onclick="setRoute('to', ${lon}, ${lat}, ${ref})">${T('to')}</button>
   </div>`;
@@ -2936,6 +2987,11 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
     indoorHtml = `<details class="indoor-list"><summary>${indoorText('list')} · ${children.length}</summary><div class="indoor-body">`
       + children.map(f => `<button data-indoor-id="${busEsc(f.id)}">${busEsc(facName(f))}<br><small>${busEsc(f.floor || indoorText('floorUnknown'))} ›</small></button>`).join('') + '</div></details>';
   }
+  if(facility?.type==='toilets'&&!facility.building)indoorHtml='<div class="popup-sub">'+busEsc(Student.reference(facility))+'</div>';
+  if(facility && catOfType(facility.type)==='eat'){
+    const details=Dining.detail(facility,lang);
+    if(details)indoorHtml='<div class="popup-sub">'+busEsc(facilityWhere(facility))+'</div>'+details;
+  }
   const indoor=facility?.building && (facility.position_precision==='building' || facility.type==='entrance');
   const placeRef=directoryRef ?? (indoor?facility.id:osmId?{building:osmId}:-1);
   const html = `
@@ -2952,7 +3008,7 @@ function openFeaturePopup(latlng, title, osmId, lonlat, facility, directoryRef) 
     ${TimberPavilions.models[osmId] && !facility ? '<button type="button" onclick="enterHE10(TimberPavilions.models['+osmId+'])">'+ui.spin+'</button>' : ''}
     ${CompoundBuildings[osmId] && !facility ? '<button type="button" onclick="enterHE10(CompoundBuildings['+osmId+'])">'+ui.spin+'</button>' : ''}
     ${String(osmId)===Gym.id && !facility ? '<button type="button" onclick="enterHE10(Gym)">'+ui.spin+'</button>' : ''}
-    ${routeButtons(pt[0], pt[1], placeRef)}`;
+    ${routeButtons(pt[0], pt[1], placeRef, facility?"f:"+facility.id:Student.placeKey(placeRef,pt))}`;
   // 用 DOM 内容保留 details 的展开状态与监听器；popup.update() 不能重新写 HTML。
   const content = document.createElement('div');
   content.innerHTML = html;
@@ -4459,7 +4515,7 @@ function openBusStopPopup(latlng, f) {
     const label=facName(f)||f.name||'';
     const sign=f.name && f.name!==label && !label.includes(f.name) ? '<div class="popup-sub" lang="ja">'+busEsc(f.name)+'</div>' : '';
     const head=`<div class="popup-name">🚌 ${busEsc(label)}</div>`+sign;
-    const btns=routeButtons(f.lon, f.lat);
+    const btns=routeButtons(f.lon, f.lat,-1,'f:'+f.id);
     if(!busRoutes || !busHolidaySet)return head+btns;
     if(!busStopNames.has(name))return head+`<div class="popup-sub">${busEsc(TB('noData'))}</div>`+btns;
     return renderBusStopBoard(f,name,head,btns);
@@ -4723,9 +4779,11 @@ function walkwayRoute(from,to){
   return {lls,dist,connector,bridges,spans,inside,entry:entranceAt(from),exit:entranceAt(to)};
 }
 // 街道路网只通过有入口资料的点接入楼内网。桥头本身不作地面入口。
-function mixedWalkwayRoute(from,to,outside){
+function mixedWalkwayRoute(from,to,outside,rain=false){
   if(!indoorNetwork || outside?.dist===0)return null;
-  const outsideDistance=outside?.dist??Infinity;
+  // 雨天允许小幅绕行，优先缩短已知的露天步行段。没有资料的入口仍然不接入。
+  const direct=outside?.dist??Infinity;
+  const outsideDistance=rain?direct+Math.min(150,direct*0.35):direct;
   const known=p=>indoorNetwork.starts.has(p.join(','));
   if(known(from) && known(to))return null;
   const latLng=p=>[p[1],p[0]];
@@ -4746,12 +4804,13 @@ function mixedWalkwayRoute(from,to,outside){
   let best=null;
   for(const start of starts)for(const end of ends){
     const groundDist=(start.leg?.dist||0)+(end.leg?.dist||0);
-    const limit=best?.dist??outsideDistance;
+    const limit=rain?outsideDistance:(best?.dist??outsideDistance);
     if(groundDist+routeDistance(start.point,end.point)>=limit)continue;
     const walk=walkwayRoute(start.point,end.point);
     if(!walk || groundDist+walk.dist>=limit)continue;
+    if(rain && (groundDist>=direct || groundDist>(best?.groundDist??Infinity) || (groundDist===best?.groundDist && groundDist+walk.dist>=best.dist)))continue;
     const legs=[start,end].filter(s=>s.leg);
-    best={...walk,dist:groundDist+walk.dist,
+    best={...walk,groundDist,dist:groundDist+walk.dist,
       connector:walk.connector+legs.reduce((sum,s)=>sum+s.leg.connector,0),
       lls:[latLng(from),...(start.leg?.lls||[]),...walk.lls,...(end.leg?.lls||[]),latLng(to)],
       ground:legs.map(s=>s.leg.lls),groundLinks:legs.flatMap(s=>s.links),
@@ -4808,16 +4867,16 @@ function routeBetween(from,to,preference='shorter',fromPlace=null,toPlace=null){
     return westInteriorRoute(from,to) || walkwayRoute(from,to) || outside;
   }
   const guide=westInteriorRoute(from,to);
-  if(guide && (preference==='indoor' || !outside || outside.error)){
+  if(guide && (preference==='rain' || preference==='indoor' || !outside || outside.error)){
     guide.alternative=outside?.dist;
     return guide;
   }
   if(guide)outside.hasFloorGuide=true;
-  const inside=walkwayRoute(from,to) || mixedWalkwayRoute(from,to,outside);
+  const inside=walkwayRoute(from,to) || mixedWalkwayRoute(from,to,outside,preference==='rain' || preference==='bridge');
   if(guide && inside)inside.hasFloorGuide=true;
   if(!inside)return outside;
   if(!outside || outside.error)return inside;
-  const useBridge=preference==='bridge' || (preference==='shorter' && inside.dist<outside.dist);
+  const useBridge=preference==='rain' || preference==='bridge' || (preference==='shorter' && inside.dist<outside.dist);
   const choice=useBridge ? inside : outside;
   choice.alternative=useBridge ? outside.dist : inside.dist;
   return choice;
@@ -4912,6 +4971,7 @@ function meDistanceKm(lon, lat) {
 
 function drawMe(lon, lat, acc) {
   myPos = [lon, lat];
+  Student.located();
   if (myMark) map.removeLayer(myMark);
   if (myRing) map.removeLayer(myRing);
   /* 精度圈画在点下面。不画的话，5m 和 80m 的定位在屏幕上长得一模一样，
@@ -4957,6 +5017,7 @@ function reverseRoute(){
   pendingRouteView=null;
   [routeFrom,routeTo]=[routeTo,routeFrom];
   [originPlace,destinationPlace]=[destinationPlace,originPlace];
+  Student.swap();
   map.closePopup();
   drawRoute(routePreference);
   $('route-status').querySelector('.route-swap')?.focus({preventScroll:true});
@@ -5011,6 +5072,7 @@ function appendRouteTools(head){
   head.classList.add('route-ready');
   head.append(routeControl('route-swap',copy.swap,
     '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-5 5 5-5 5 5m5-5v16m-5-5 5 5 5-5"/></svg>',reverseRoute));
+  Student.routeTools(head);
   if(!routePoints.length)return;
   head.append(routeControl('route-focus',copy.fit,
     '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-fit"/></svg>',fitWalkingRoute));
@@ -5038,6 +5100,23 @@ function setBarPart(id, html) {
     const switches=body.querySelectorAll('button[data-route-mode]');
     const summary=body.querySelector('.route-summary');
     if(summary && switches.length)summary.append(...switches);
+    const ground=body.querySelector('.ground-distance');
+    if(ground && summary)summary.querySelector('span').append(ground);
+    const first=body.querySelector('.route-steps li');
+    if(first && summary){
+      const lead=document.createElement('div');lead.className='route-first';
+      lead.append(...first.childNodes);
+      // 换层后马上经过连廊时，把桥口房号提到卡片首行。
+      if(lead.querySelector('.floor-change')){
+        const landmark=first.nextElementSibling?.querySelector('.bridge-landmark');
+        if(landmark)lead.append(landmark);
+      }
+      const list=first.parentNode;
+      first.remove();
+      if(list.children.length)list.start=2;
+      else list.remove();
+      summary.before(lead);
+    }
     if(routePoints.length){
       const toggle=document.createElement('button');
       toggle.type='button';toggle.className='route-toggle';
@@ -5095,6 +5174,7 @@ function locateMe(fromPopup) {
       + (acc ? ' <span style="color:#888">±' + Math.round(acc) + ' m</span>' : '')
       + '<button onclick="routeFromMe()">' + T('fromHere') + '</button>', 6000);
     if (fromPopup === true) routeFromMe();
+    if(typeof fromPopup==='function')fromPopup();
   }, function (err) {
     if(request!==locationRequest)return;
     locBtn('');
@@ -5110,13 +5190,14 @@ function setRoute(which, lon, lat, placeRef = -1) {
   const ACK = 'kyudai_route_disclaimer_ack';
   let acked = false;
   try { acked = localStorage.getItem(ACK) === '1'; } catch (e) {}
-  if (!acked) {
+  if (!acked && !routeFrom && !routeTo) {
     showRouteDisclaimer(function () { doSetRoute(which, lon, lat, placeRef); });
     return;
   }
   doSetRoute(which, lon, lat, placeRef);
 }
 function doSetRoute(which, lon, lat, placeRef) {
+  const key=map._popup?.getElement()?.querySelector('[data-place-key]')?.dataset.placeKey;
   map.closePopup();
   const place=resolveRoutePlace(placeRef);
   if (which === 'from') {
@@ -5127,11 +5208,13 @@ function doSetRoute(which, lon, lat, placeRef) {
     destinationPlace = place || null;
     if (!routeFrom && myPos) routeFrom = [...myPos];
   }
+  Student.begin(which,key||Student.placeKey(placeRef));
+  Student.sync();
   if (!routeFrom || !routeTo) {
     showPendingRoute();
     return;
   }
-  drawRoute();
+  drawRoute(Student.mode());
 }
 function resolveRoutePlace(ref){
   if(ref?.office)return offices.find(o=>o.id===ref.office);
@@ -5176,7 +5259,8 @@ function showRouteDisclaimer(onAck) {
 function showPendingRoute() {
   const useLocation = routeTo && navigator.geolocation
     ? `<button onclick="routeFromMe()">${T('fromHere')}</button>` : '';
-  setBarPart('route-status',roomRouteHeader() + T(routeTo ? 'pickStart' : 'pickEnd') + useLocation);
+  const manual=routeTo?'<button onclick="Student.manual()">'+Student.t('manual')+'</button>':'';
+  setBarPart('route-status',roomRouteHeader() + T(routeTo ? 'pickStart' : 'pickEnd') + useLocation+manual);
 }
 function routePlaceLabel(place){
   if(!place.code && !place.id){
@@ -5194,7 +5278,7 @@ function roomRouteHeader(){
     if(!(i?routeTo:routeFrom))return '';
     const building=p?.building && buildings.find(f=>Number(f.properties.id)===Number(p.building));
     const label=building && (p.code||p.id)?roomBuilding(p,building).replace(/\s*[（(][^()（）]*[）)]\s*$/,''):'';
-    const title=p?routePlaceLabel(p):MapUI[lang].routeTools[i?'end':'start'];
+    const title=p?routePlaceLabel(p):busEsc(Student.endpointLabel(i))||MapUI[lang].routeTools[i?'end':'start'];
     return '<span class="waypoint'+(i?' end':'')+'"><span><b>'+title+'</b>'+(label?' · '+label:'')+'</span></span>';
   });
   const button=destinationPlace?.code?` <button onclick="openRoom(destinationPlace)">${T('showRoom')}</button>`:'';
@@ -5310,10 +5394,14 @@ function routeOptions(r,fromPlace=null,toPlace=null){
     if(r.exit)steps.push(busEsc(facName(r.exit)));
     html='<ol class="route-steps">'+steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+guides.join('')+'<small>'+note+'</small>';
   }
-  if(r.hasFloorGuide)html+='<button data-route-mode="indoor" onclick="drawRoute(this.dataset.routeMode)">'+indoorLabel+'</button>';
+  if(r.groundDist!=null && r.bridges){
+    const length=({zh:'室外段',ja:'屋外区間',en:'Outdoor legs',ko:'실외 구간',hi:'बाहरी भाग',es:'Tramo exterior',fr:'Parcours extérieur',vi:'Đoạn ngoài trời',id:'Bagian luar',th:'ช่วงกลางแจ้ง'})[lang];
+    html='<small class="ground-distance">'+length+' ≈ '+Math.round(r.groundDist)+' m</small>'+html;
+  }
+  if(r.hasFloorGuide)html+='<button data-route-mode="indoor" onclick="Student.chooseMode(this.dataset.routeMode)">'+indoorLabel+'</button>';
   if(r.alternative!=null){
     const mode=r.bridges?'outside':'bridge';
-    html+='<button data-route-mode="'+mode+'" onclick="drawRoute(this.dataset.routeMode)">'+
+    html+='<button data-route-mode="'+mode+'" onclick="Student.chooseMode(this.dataset.routeMode)">'+
       (r.bridges?outdoor:bridge)+' · '+Math.round(r.alternative)+' m</button>';
   }
   return html;
@@ -5363,6 +5451,7 @@ function drawRoute(preference='shorter',fit=true) {
     return;
   }
   const r=routeBetween(routeFrom,routeTo,preference,originPlace,destinationPlace);
+  Student.sync();
   const currentView=()=>({center:map.getCenter(),zoom:map.getZoom(),angle:CampusAtlas.camera.angle,pitch:CampusAtlas.camera.pitch});
   let networkNote='';
   if(!adjIndex){
@@ -5434,6 +5523,7 @@ function drawRoute(preference='shorter',fit=true) {
     + (networkNote?'<br><small>'+networkNote+'</small>':'')
     + stairRouteNote(r.stairs)
     + (Math.round(r.connector) ? `<br><small>${T('connector')} · ${Math.round(r.connector)} m</small>` : ''));
+  Student.weather($('route-status').querySelector('.route-summary'),r);
   if(fit){
     fitWalkingRoute();
     if(!adjIndex)pendingRouteView=currentView();
@@ -5449,7 +5539,7 @@ function clearRoute(reset) {
     labelScene=null;
     updateLabels();
   }
-  if (reset) { pendingRouteView=null; routeRevision++; originPlace = destinationPlace = null; routeFrom = routeTo = null; setBarPart('route-status',''); }
+  if (reset) { pendingRouteView=null; routeRevision++; originPlace = destinationPlace = null; routeFrom = routeTo = null; setBarPart('route-status',''); Student.reset(); }
 }
 
 /* ================= 搜索 ================= */
@@ -5705,7 +5795,7 @@ function buildPlaceSearch() {
   }
   rankedPlaces=PlaceSearch.create(records, (a,b)=>{
     if (a.kind!=='facility' || b.kind!=='facility') return 0;
-    const origin=map.getCenter();
+    const origin=studentOrigin();
     return distM(a.obj.lon,a.obj.lat,origin.lng,origin.lat)-distM(b.obj.lon,b.obj.lat,origin.lng,origin.lat);
   });
   // 无匹配时给真实可定位的例子。此列表不参与相似度排序。
@@ -5896,7 +5986,7 @@ $('q').addEventListener('keydown',e=>{
     e.preventDefault();hideSearch();clearCategory();return;
   }
   if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
-  const rows=[...resultsDiv.querySelectorAll('[data-i],[data-room-alternative]')];
+  const rows=[...resultsDiv.querySelectorAll('[data-i],[data-room-alternative]')].filter(el=>!el.closest?.('details:not([open])'));
   if(!rows.length)return;
   e.preventDefault();
   if(e.key==='Enter'){
@@ -5911,13 +6001,28 @@ $('q').addEventListener('keydown',e=>{
 $('q').addEventListener('input', () => {
   rememberSearch();
   const raw = $('q').value.trim();
+  if(map._popup)map.closePopup();
   const saved=searchPosition?.query===raw ? searchPosition : null;
   searchPosition=null;
   resultsDiv.dataset.query=raw;
   selectedResult=null;
   resultsDiv.scrollTop=0;
   if (!raw) { clearCategory(); return; }
-  const hits = searchAll(raw);
+  if (DestinationBus.matches(raw)) {
+    clearCategory();
+    resultsDiv.style.display='block';
+    resultsDiv.replaceChildren();
+    DestinationBus.render(resultsDiv,raw);
+    Student.distanceBar(resultsDiv,()=>searchCampusMap(raw));
+    return;
+  }
+  const hits = searchAll(raw.replace(/^(?:一番近い|最寄りの|近くの)(?=トイレ|食堂|バス停)/u,''));
+  // 搜食堂名时，带楼层和营业时间的店铺先于同名楼体。
+  if(hits[0]?.kind==='building' && hits[0].exact && annotations[hits[0].obj.properties.id]?.cat==='dining'){
+    const id=String(hits[0].obj.properties.id);
+    const shops=hits.filter(h=>h.kind==='facility' && catOfType(h.obj.type)==='eat' && (h.obj.building===id||h.obj.id==='w'+id));
+    if(shops.length)hits.splice(0,hits.length,...shops,...hits.filter(h=>!shops.includes(h)));
+  }
   if (hits[0]?.kind === 'category' && hits[0].exact) {
     const key = hits[0].obj;
     if (activeCat !== key) setCategory(key);
@@ -5928,12 +6033,16 @@ $('q').addEventListener('input', () => {
   if (activeCat) clearCategory();
   const incomplete=searchDirectories.some(d=>!d.optional && (d.state==='loading' || d.state==='failed'));
   const scope = hits.length ? null : roomScope(placeQuery(raw));
-  const suggest = !hits.length && !incomplete && !scope;
+  const numeric=/[0-9０-９]/.test(raw);
+  const suggest = !hits.length && !incomplete && !scope && !numeric && !/駅|バス|トイレ|bus|station|厕所|车站/i.test(raw);
   const rs = scope ? alternateRoomFloors(scope) : suggest ? suggestedPlaces : hits;
   resultsDiv.style.display = 'block';
   if (!rs.length) {
-    resultsDiv.textContent=incomplete?'':T(rankedPlaces ? 'emptySearch' : 'loading');
-    if(!scope)resultsDiv.prepend(researcherLink());
+    const message=document.createElement('div');message.className='search-miss';
+    message.textContent=incomplete?'':T(rankedPlaces?'emptySearch':'loading');
+    if(numeric && !incomplete)message.append(document.createElement('br'),Student.t('miss')+' · C2 2304 / W2 305');
+    resultsDiv.replaceChildren(message);
+    if(!numeric && /教授|先生|教員|研究者|研究員|professor|faculty|teacher|老师|教员/i.test(raw))resultsDiv.append(researcherLink());
     showDirectoryStatus();return;
   }
   const header = rs[0].alternate ? 'checkRoomFloor' : suggest ? 'browseInstead' : '';
@@ -5979,11 +6088,11 @@ $('q').addEventListener('input', () => {
     if (r.kind === 'facility') {
       const c = catOfType(r.obj.type);
       // 副行写类别名，让「ローソン」一眼看出是便利店，而不是又一栋不知道干嘛的楼
-      const center=map.getCenter();
+      const center=studentOrigin();
       const meters=Math.round(distM(r.obj.lon,r.obj.lat,center.lng,center.lat));
-      const sub = r.obj.building ? facilityWhere(r.obj) : c ? T('chip')[c] : '';
+      const sub = Student.reference(r.obj) || (c ? T('chip')[c] : '');
       const title=facName(r.obj) || sub;
-      const detail=[sub!==title && sub,!r.near && meters+' m'].filter(Boolean).join(' · ');
+      const detail=[sub!==title && sub,c==='eat'&&Dining.brief(r.obj,lang),!r.near && meters+' m'].filter(Boolean).join(' · ');
       return `<div class="result-item" data-i="${i}">
         <div class="r-name">${c ? CATS[c].icon : '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>'} ${busEsc(title)}${fz}</div>
         ${detail ? '<div class="r-sub">'+busEsc(detail)+'</div>' : ''}${nearby}</div>`;
@@ -5991,7 +6100,15 @@ $('q').addEventListener('input', () => {
     return `<div class="result-item" data-i="${i}">
       <div class="r-name">${(POI_ICON[r.obj.type] || '<svg class="map-symbol" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>')} ${poiName(r.obj)}${fz}</div></div>`;
   }).join('');
-  if(suggest || rs[0]?.fuzzy)resultsDiv.prepend(researcherLink());
+  if(suggest){
+    const block=document.createElement('details');
+    const label=document.createElement('summary');label.textContent=T('browseInstead');
+    label.className='search-miss';block.append(label,...resultsDiv.querySelectorAll('[data-i]'));
+    resultsDiv.replaceChildren(block);
+  }
+  if(!numeric && (suggest||rs[0]?.fuzzy) && /教授|先生|教員|研究者|研究員|professor|faculty|teacher|老师|教员/i.test(raw))resultsDiv.prepend(researcherLink());
+  if(!suggest && rs.some(r=>r.kind==='facility'&&!r.near))
+    Student.distanceBar(resultsDiv,()=>searchCampusMap(raw));
   showDirectoryStatus();
   if(saved){
     resultsDiv.scrollTop=saved.scroll;
@@ -6811,6 +6928,7 @@ const feedback=MapFeedback.install($('feedback-dialog'),$('btn-feedback'),()=>{
 function applyLang() {
   document.documentElement.lang = lang;
   feedback.localize();
+  Student.localize();
   syncMapCredits();
   const ui=MapUI[lang];
   document.title=ui.mapTitle;

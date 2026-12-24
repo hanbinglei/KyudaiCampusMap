@@ -15,7 +15,7 @@ function section(start, end) {
 const read = name => JSON.parse(fs.readFileSync(path.join(mapDir, 'data', name), 'utf8'));
 const { offices, elsewhere } = read('offices.json');
 const ctx = vm.createContext({
-  offices, elsewhere,
+  offices, elsewhere, myPos:null,
   classrooms: read('classrooms.json'), buildings: read('osm-buildings.geojson').features,
   annotations: read('annotations-claude.json'),
   facilities: read('facilities.json').filter(f=>!/^off_parking_\d+$/.test(f.id)).concat(read('parking-areas.json')),
@@ -23,6 +23,7 @@ const ctx = vm.createContext({
   map: {getCenter: () => ({lng:130.2185,lat:33.5955})}
 });
 vm.runInContext([
+  fs.readFileSync(path.join(mapDir,'js/student.js'),'utf8'),
   fs.readFileSync(path.join(mapDir,'js/place-search.js'),'utf8'),
   section('const I18N =', 'let lang ='), section('const CATS =','const $ ='),
   section('function nameOf(f)', 'function styleOf(f)'), section('function distM(', 'function setCategory('),
@@ -394,7 +395,7 @@ test('地图手势收起搜索，重新聚焦保留房号和滚动位置，换�
     querySelector:sel=>rows.find(r=>sel==='[data-room-index="'+r.dataset.roomIndex+'"]')};
   const map={getContainer:()=>({addEventListener:(type,fn)=>{gesture[type]=fn;}})};
   const rooms=ctx.classrooms.filter(r=>r.code==='305');
-  const app=vm.createContext({map,document:doc,$:()=>input,resultsDiv:results,Event,
+  const app=vm.createContext({map,document:doc,$:()=>input,resultsDiv:results,Event,DestinationBus:{matches:()=>false},
     classrooms:rooms,buildings:ctx.buildings,activeCat:null,searchDirectories:[],
     searchAll:()=>rooms.map(obj=>({obj,kind:'room',exact:true})),
     T:s=>s,busEsc:String,roomExtraName:()=>'',roomBuilding:()=>'',roomFloor:()=>'',showDirectoryStatus(){}});
